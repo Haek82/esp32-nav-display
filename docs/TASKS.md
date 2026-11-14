@@ -1,0 +1,80 @@
+# Task breakdown — Chart Table Display v1.0
+
+Source: [SPEC.md](SPEC.md) v0.3. Orchestrator: Opus (coordination, interfaces, review, integration).
+Model choice rule: **Haiku** = mechanical, fully specified, low risk · **Sonnet** = standard implementation + tests · **Opus** = architecture, safety-critical logic, hard debugging. Escalate one level only after a failed attempt or when review finds design problems.
+
+## Ground rules for parallel work
+
+- Each task owns **one directory** (a component). Agents never edit another task's directory. Shared headers in `components/common/include/` are written by T00 and changed only by the orchestrator.
+- Logic components (`navmath`, `navcore`, `n2k` decoding, `ais`, `victron` parsing, `alarm`, `engine`) are **pure C with no ESP-IDF dependencies**, so they build and test on the PC (`test/host/`, Unity + CMake + gcc).
+- Every task delivers: code, host tests (where the code is pure logic), and a short note in its component `README.md`. Firmware tasks must pass `tools/build.ps1` with zero warnings.
+- Hardware-gated steps (**HW-n**) are done by the owner with the board. Agents can't flash, so the code is written for them to verify.
+
+## Waves and dependencies
+
+```
+W0  T00 ──┬── T01
+          │
+W1        ├── T10 scaffold ─────────────┐
+          ├── T11 navmath ──┬── T12 WMM │
+          ├── T13 n2k codec │           │
+          ├── T14 victron parse         │
+          ├── T15 boatdata              │
+          └── T16 settings              │
+W2  T20 board (T10) ── HW-1             │
+    T21 n2k bus (T13,T20) ── HW-2       │
+    T22 navcore (T11,T12,T15) ★          │
+    T23 ais (T11,T15)   T24 alarm (T15)  │
+    T25 logger (T10,T15) T26 ble (T14,T20) ── HW-4
+    T27 engine (T14)    T28 scenarios (T13)
+W3  UI — needs mockup approval + T20/HW-1
+    T30 ui core ── T31…T37 pages (parallel)
+W4  T40 integration ★ ── T41 perf/drift ★ (HW) ── T42 replay suite ── T43 docs
+    HW-3 Orca heading test · HW-5 sea trial
+```
+★ = Opus.
+
+## Tasks
+
+| ID | Task | Depends on | Model | Why this model | Acceptance criteria |
+|---|---|---|---|---|---|
+| **T00** | Architecture skeleton: component layout, `common/` headers (units, `boat_state` field IDs, timestamps/staleness, source/NAME IDs, event queue), task/core map, coding rules | — | **Opus** (orchestrator) | System-wide interfaces; every later task depends on them, so mistakes here are expensive | Headers compile; `docs/ARCHITECTURE.md` maps every SPEC requirement ID to a component |
+| T01 | Host test harness: `test/host/CMakeLists.txt`, Unity, `tools/test.ps1` | T00 | Haiku | Boilerplate, fully specified | `tools/test.ps1` builds and runs one sample test with gcc |
+| T10 | ESP-IDF project scaffold: CMake, `sdkconfig.defaults` (OPI PSRAM 120 MHz, QIO flash, `CONFIG_LCD_RGB_ISR_IRAM_SAFE`, bounce-buffer settings, UART0 console, NimBLE, Wi-Fi off), `partitions.csv`, `idf_component.yml` (lvgl 9, esp_lcd_touch_gt911), `tools/build.ps1` | T00 | Sonnet | sdkconfig choices interact (PSRAM/cache/IRAM safety); Haiku likely to miss one | Clean build of an empty `app_main` with the v5.5.4 environment; zero warnings |
+| T11 | `navmath`: geodesy (local tangent plane, distance/bearing), unit conversion, angle helpers, true/ground wind, heel correction, VMG, CPA/TCPA | T00, T01 | Sonnet | Well-known formulas, needs careful tests | Host tests against hand-calculated cases incl. wrap-around at 0/360° and the antimeridian; CPA cases head-on, crossing, overtaking, diverging |
+| T12 | `navmath/wmm`: WMM2025 declination from official coefficients | T11 | Sonnet | Spherical-harmonic code + coefficient table; correctness checked against NOAA test values | Matches the WMM2025 test-value table to ±0.1° |
+| T13 | `n2k` codec: frame→fast-packet reassembly, decoders for all PGNs in SPEC §4.1, NAME/126996 parsing, "not available" handling | T00, T01 | Sonnet | Big but mechanical with canboat as reference; fast-packet edge cases need care | Host tests decode recorded/canboat sample frames to the expected values; out-of-order and missing fast-packet frames rejected |
+| T14 | `victron` parsing: AES-128-CTR decrypt, key-check byte, records 0x02 BMV, 0x0F Orion XS, 0x08 AC charger (1-output) | T00, T01 | Sonnet | Bit-packed fields + crypto; Victron publishes test vectors | Host tests pass Victron's published example payloads; wrong key detected |
+| T15 | `boatdata`: thread-safe store, per-field timestamp/staleness, source selection by NAME, snapshot API | T00 | Sonnet | Concurrency-sensitive but small | Host tests for staleness and source switch; no locks held during callbacks |
+| T16 | `settings`: NVS-backed settings with defaults from SPEC, `config.json` import from SD (Victron keys), batched writes ≤ 1/min | T00 | Sonnet | Flash-write timing matters for display drift (NF-4) | Defaults table matches SPEC §5–9; keys never logged (NF-9) |
+| T20 | `board`: IO-extension driver (0x24, PWM backlight), RGB panel with SPEC §2.5 pins/timings, GT911 touch, SD over SPI, CAN/USB select, colour test pattern | T10 | Sonnet | Port of proven code (touch-poc) to plain IDF; low ambiguity | Builds; test-pattern firmware ready for **HW-1** |
+| HW-1 | Owner: flash test-pattern firmware; check colours, touch, backlight steps, SD read/write | T20 | owner | — | Pure R/G/B and gradients correct; touch coordinates correct; SD file written |
+| T21 | `n2k` bus: TWAI driver, listen-only/normal modes, address claim, ISO request/response (60928, 126996, 126464), heartbeat, device registry by NAME, bus statistics, `candump` writer | T13, T20 | Sonnet | Address claim is a clear standard state machine; escalate to Opus only if bus behaviour gets odd | Host tests for claim/conflict logic; **HW-2**: all 8 boat devices listed with model + SW version, 0 dropped frames |
+| **T22** | `navcore`: DR/EP integration, current estimate, leeway, EP uncertainty, checks G1–G11, integrity state machine, DR legs, Orca single-point-of-failure handling (SPEC §6) | T11, T12, T15 | **Opus** | Safety-critical core with interacting thresholds and state; wrong behaviour here is the failure the whole project guards against | Host tests for every state transition; scenario tests from T28 all pass (state, alarm, EP error ≤ r(t)) |
+| T23 | `ais`: target table (300), merge static/dynamic, lost/remove timers, CPA/TCPA, risk levels, SART, harbour mode, per-target ack, "pos?" jump flag | T11, T15 | Sonnet | Clear rules in SPEC §7 | Host tests for each alarm rule and the ack re-trigger rule |
+| T24 | `alarm`: priorities, raise/ack/clear lifecycle, visual-only outputs (banner, backlight boost, page jump), buzzer output stub on GPIO6, event log hook | T15 | Sonnet | State machine, moderate | Host tests for lifecycle incl. "ack but condition still active" |
+| T25 | `logger`: PSRAM tiered rings (1 s/10 s/1 min), SD CSV writer with batching/fsync, daily dirs, cleanup, ring refill at boot, raw capture | T10, T15 | Sonnet | Standard but power-loss-safe file handling needs care | Host tests for rings; power-cut test on HW loses ≤ 60 s |
+| T26 | `victron` BLE: NimBLE passive scan, MAC filter, feed T14 parser, RSSI/last-seen | T14, T20 | Sonnet | Standard NimBLE observer | **HW-4**: live values match VictronConnect for all three devices |
+| T27 | `engine`: engine on/off from Orion state (SPEC F-VIC-7), hour counters, NVS-saved total with offset, service reminder, sail/motor split, `engine.csv` daily line | T14 | Haiku | Small state machine, every rule spelled out in the spec | Host tests: on after 10 s, off after 30 s, stale → unknown + paused, service reset |
+| T28 | Scenario generator: Python script producing N2K logs for the 6 jamming scenarios (SPEC §13.2) + AIS geometries | T13 | Sonnet | Needs to simulate consistent boat motion | Generated logs replay through T13 decoders without errors |
+| T30 | UI core: LVGL port (direct mode + bounce buffer), theme tokens Day/Dusk/Night from the mockup, fonts, status bar, tab bar, banner layer | T20, mockup approved | Sonnet | Sets the patterns all pages copy | Screenshot on HW matches the mockup layout; theme switch works |
+| T31 | Dash page (3×3 tiles, long-press tile picker) | T30 | Haiku | Repetitive widget grid following T30 patterns | Matches mockup; stale values show `---` |
+| T32 | Nav page incl. GNSS-vs-EP plot and Manual fix / Accept GNSS dialogs | T30, T22 | Sonnet | Custom drawing + confirmation flows | Matches mockup in both normal and GNSS-rejected states |
+| T33 | Wind page: dial, stats, 1-h graph, Orca comparison | T30 | Sonnet | Custom canvas drawing | Matches mockup; needle ≥ 4 Hz (NF-2) |
+| T34 | AIS page: list + plot, detail card, range/orientation | T30, T23 | Sonnet | Custom plot + sorting | Matches mockup; 300 targets without frame drops |
+| T35 | Energy page: summary, 3 Victron cards, engine card | T30 | Haiku | Cards with label/value pairs | Matches mockup |
+| T36 | Graphs page: channel picker, spans, min/max band, cursor | T30, T25 | Sonnet | Chart widget + tier selection | Matches mockup; 7-day graph renders < 500 ms |
+| T37a | Settings framework + simple setting rows (boat, alarms, display, logging, about) | T30, T16 | Haiku | Repetitive rows over the settings API | All settings from SPEC editable and persisted |
+| T37b | Settings → NMEA 2000 bus diagnostics, Victron devices, DR calibration | T30, T21, T22 | Sonnet | Live tables + detail cards | Matches mockup; F-N2K-1…7 |
+| **T40** | Integration: `app_main`, task creation/core pinning, queues, watchdogs, boot sequence ≤ 5 s | all W2 | **Opus** (orchestrator) | Cross-component wiring and timing | Full firmware builds; boots on HW |
+| **T41** | Performance and drift tuning: pixel clock, bounce size, PSRAM budget, BLE+SD+NVS load test | T40 | **Opus** | Hard, hardware-dependent debugging | NF-2, NF-3, NF-4 met on HW |
+| T42 | Replay suite: on-target "replay from SD", all scenario logs, pass/fail report | T40, T28 | Sonnet | Glue + reporting | All §13.2 scenarios pass on HW |
+| T43 | Docs: README, build/flash guide, install guide (wiring, DIP switch, power), user guide | T40 | Haiku | Writing from existing spec text | Owner can build, flash and install from the docs alone |
+| HW-3 | Owner: Orca heading-independence test (SPEC §13.7) | T21 | owner | — | Sets `heading_is_gnss_based` |
+| HW-5 | Owner: sea trial (SPEC §13.6) | T42 | owner | — | DR parameters tuned |
+
+## Cost control
+
+- Opus is used for 4 tasks only (T00, T22, T40, T41), plus reviews by the orchestrator.
+- Review per wave, not per file. Small fixes go back to the same agent through SendMessage, with its context intact.
+- Agents get the SPEC sections they need by reference, not the whole conversation.

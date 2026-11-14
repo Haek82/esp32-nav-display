@@ -1,0 +1,477 @@
+<title>Chart Table Display</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: page wrapper (theme-aware) around a fixed 1024x600 device screen scaled to fit; device has its own Day/Dusk/Night themes. */
+:root{
+  --pg-bg:#eef1f3; --pg-fg:#17212a; --pg-dim:#5b6873; --pg-line:#cfd6dc; --pg-btn:#ffffff; --pg-accent:#0b6e99;
+  --f-num:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
+  --f-ui:Inter,"Segoe UI",system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--pg-bg:#0f1418;--pg-fg:#e3e9ee;--pg-dim:#93a1ad;--pg-line:#2a343d;--pg-btn:#1a2229;--pg-accent:#5cc0ea;color-scheme:dark}}
+:root[data-theme="dark"]{--pg-bg:#0f1418;--pg-fg:#e3e9ee;--pg-dim:#93a1ad;--pg-line:#2a343d;--pg-btn:#1a2229;--pg-accent:#5cc0ea;color-scheme:dark}
+body{background:var(--pg-bg);color:var(--pg-fg);font-family:var(--f-ui);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 40px}
+.wrap{max-width:1100px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+header h1{font-size:22px;margin:0 0 4px;text-wrap:balance}
+header p{margin:0;color:var(--pg-dim);font-size:14px;max-width:70ch;line-height:1.5}
+.controls{display:flex;flex-wrap:wrap;gap:16px;align-items:center}
+.ctl{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.ctl span{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--pg-dim);margin-right:4px}
+.ctl button{font:500 13px var(--f-ui);padding:7px 12px;border-radius:6px;border:1px solid var(--pg-line);background:var(--pg-btn);color:var(--pg-fg);cursor:pointer}
+.ctl button[aria-pressed="true"]{border-color:var(--pg-accent);color:var(--pg-accent);box-shadow:inset 0 0 0 1px var(--pg-accent)}
+.ctl button:focus-visible,.dev button:focus-visible{outline:2px solid var(--pg-accent);outline-offset:2px}
+.stage{width:100%;position:relative}
+.bezel{position:absolute;top:0;left:0;transform-origin:0 0;padding:14px;background:#050607;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px 24px;font-size:13.5px;line-height:1.5;color:var(--pg-dim)}
+.notes b{color:var(--pg-fg)}
+.notes p{margin:0}
+
+/* ---------- device ---------- */
+.dev{width:1024px;height:600px;overflow:hidden;position:relative;display:grid;grid-template-rows:44px 1fr 68px;font-family:var(--f-ui);
+  --bg:#0d1318;--panel:#141c23;--panel2:#1a242d;--line:#26323d;--tx:#e8eef3;--dim:#8193a2;--acc:#5cc8f5;--ok:#3fd18f;--warn:#f6b73c;--al:#ff5d55;--port:#ff5d55;--stbd:#3fd18f;--grid:#1f2a33;
+  background:var(--bg);color:var(--tx)}
+.dev[data-t="dusk"]{--bg:#07090b;--panel:#0d1115;--panel2:#11171c;--line:#1a2229;--tx:#9eadb8;--dim:#56636d;--acc:#3a8db5;--ok:#2c9466;--warn:#b0832b;--al:#c0453f;--port:#c0453f;--stbd:#2c9466;--grid:#141b21}
+.dev[data-t="night"]{--bg:#000;--panel:#0b0000;--panel2:#120201;--line:#2b0805;--tx:#e0362b;--dim:#7a1a14;--acc:#ff4436;--ok:#c22b21;--warn:#e0362b;--al:#ff5a4c;--port:#ff5a4c;--stbd:#a3241b;--grid:#1d0503}
+.dev *{box-sizing:border-box}
+.num{font-family:var(--f-num);font-variant-numeric:tabular-nums;letter-spacing:.01em}
+.lbl{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);font-weight:600}
+/* status bar */
+.sb{display:flex;align-items:center;gap:18px;padding:0 14px;border-bottom:1px solid var(--line);background:var(--panel)}
+.sb .time{font-family:var(--f-num);font-size:22px;font-weight:600}
+.sb .time small{font-size:15px;color:var(--dim);font-weight:500;margin-left:8px}
+.badge{font:700 14px var(--f-ui);padding:4px 10px;border-radius:5px;letter-spacing:.04em}
+.b-ok{background:color-mix(in srgb,var(--ok) 20%,transparent);color:var(--ok);border:1px solid var(--ok)}
+.b-warn{background:color-mix(in srgb,var(--warn) 20%,transparent);color:var(--warn);border:1px solid var(--warn)}
+.b-al{background:var(--al);color:#000;border:1px solid var(--al)}
+.dev[data-t="night"] .b-al{color:#000}
+.sb .grow{flex:1}
+.leds{display:flex;gap:14px;font-size:12px;font-weight:600;color:var(--dim)}
+.leds i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok);margin-right:5px;vertical-align:1px}
+.sbbtn{height:32px;min-width:44px;border-radius:6px;border:1px solid var(--line);background:var(--panel2);color:var(--tx);font:600 12px var(--f-ui);padding:0 10px;cursor:pointer}
+/* content */
+.content{position:relative;overflow:hidden}
+.page{position:absolute;inset:0;padding:12px}
+.banner{position:absolute;left:12px;right:12px;top:8px;z-index:5;border-radius:8px;padding:10px 16px;display:flex;align-items:center;gap:16px;font-weight:600;box-shadow:0 6px 18px rgba(0,0,0,.5)}
+.banner.al{background:var(--al);color:#000}
+.banner.wa{background:var(--warn);color:#000}
+.banner .bt{font-size:12px;text-transform:uppercase;letter-spacing:.1em;opacity:.8}
+.banner .bm{font-size:18px;flex:1}
+.banner button{height:44px;padding:0 18px;border-radius:6px;border:2px solid #000;background:transparent;font:700 14px var(--f-ui);color:#000;cursor:pointer}
+/* tab bar */
+.tabs{display:grid;grid-template-columns:repeat(7,1fr);border-top:1px solid var(--line);background:var(--panel)}
+.tabs button{background:none;border:0;color:var(--dim);font:600 15px var(--f-ui);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border-top:3px solid transparent}
+.tabs button svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8}
+.tabs button[aria-selected="true"]{color:var(--acc);border-top-color:var(--acc);background:var(--panel2)}
+.tabs .dot{position:relative}
+.tabs .dot::after{content:"";position:absolute;top:-2px;right:-6px;width:9px;height:9px;border-radius:50%;background:var(--al)}
+/* tiles */
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:10px;height:100%}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 14px;display:grid;grid-template-columns:1fr auto;grid-template-rows:auto 1fr;position:relative;overflow:hidden}
+.tile .lbl{grid-column:1}
+.tile .src{grid-column:2;font-size:11px;color:var(--dim);font-weight:600}
+.tile .v{grid-column:1/3;display:flex;align-items:baseline;gap:8px;align-self:center}
+.tile .v b{font-family:var(--f-num);font-size:76px;line-height:.95;font-weight:600;font-variant-numeric:tabular-nums}
+.tile .v u{text-decoration:none;font-size:20px;color:var(--dim);font-weight:500}
+.tile .v em{font-style:normal;font-family:var(--f-num);font-size:24px;font-weight:600}
+.tile svg.sp{position:absolute;right:10px;bottom:8px;width:120px;height:34px;opacity:.85}
+.stale b{color:var(--dim)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 14px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;align-items:baseline}
+.kv .k{font-size:13px;color:var(--dim)}
+.kv .v{font-family:var(--f-num);font-size:24px;font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
+.btn{height:56px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);color:var(--tx);font:600 15px var(--f-ui);cursor:pointer;padding:0 14px}
+.btn.pri{border-color:var(--acc);color:var(--acc)}
+.btn.dng{border-color:var(--al);color:var(--al)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{height:44px;padding:0 16px;background:var(--panel2);border:0;border-right:1px solid var(--line);color:var(--dim);font:600 14px var(--f-ui);cursor:pointer}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed="true"]{background:var(--acc);color:#000}
+.c-ok{color:var(--ok)}.c-warn{color:var(--warn)}.c-al{color:var(--al)}.c-dim{color:var(--dim)}.c-acc{color:var(--acc)}
+svg text{font-family:var(--f-num)}
+/* AIS table */
+.ais-t{width:100%;border-collapse:collapse;font-size:15px}
+.ais-t th{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);text-align:right;padding:6px 8px;border-bottom:1px solid var(--line);font-weight:600}
+.ais-t th:first-child,.ais-t td:first-child{text-align:left}
+.ais-t td{padding:0 8px;height:46px;border-bottom:1px solid var(--line);text-align:right;font-family:var(--f-num);font-size:21px;font-weight:500;font-variant-numeric:tabular-nums}
+.ais-t td .nm{font-family:var(--f-ui);font-size:15px;font-weight:600;display:block}
+.ais-t td .mm{font-family:var(--f-ui);font-size:11px;color:var(--dim)}
+.ais-t tr.r-al td{background:color-mix(in srgb,var(--al) 16%,transparent)}
+.ais-t tr.r-al td:first-child{box-shadow:inset 4px 0 0 var(--al)}
+.ais-t tr.r-wa td:first-child{box-shadow:inset 4px 0 0 var(--warn)}
+.ais-t tr.r-lost td{color:var(--dim)}
+.pill{font:700 11px var(--f-ui);padding:2px 6px;border-radius:4px;border:1px solid currentColor;margin-left:6px;vertical-align:2px}
+/* victron */
+.vcard{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.vcard h3{margin:0;font-size:15px;display:flex;justify-content:space-between;align-items:center}
+.state{font:700 12px var(--f-ui);padding:3px 8px;border-radius:4px;letter-spacing:.05em;text-transform:uppercase}
+.st-on{background:color-mix(in srgb,var(--warn) 22%,transparent);color:var(--warn)}
+.st-ok{background:color-mix(in srgb,var(--ok) 22%,transparent);color:var(--ok)}
+.st-off{background:var(--panel2);color:var(--dim)}
+.socbar{height:18px;border-radius:4px;background:var(--panel2);overflow:hidden;border:1px solid var(--line)}
+.socbar i{display:block;height:100%;background:var(--ok)}
+/* settings */
+.slist{display:flex;flex-direction:column;gap:4px}
+.slist button{height:52px;text-align:left;padding:0 14px;border-radius:6px;border:0;background:none;color:var(--tx);font:500 15px var(--f-ui);cursor:pointer}
+.slist button[aria-pressed="true"]{background:var(--panel2);color:var(--acc);box-shadow:inset 3px 0 0 var(--acc)}
+.srow{display:grid;grid-template-columns:1fr 150px 110px;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.srow .d{font-size:12px;color:var(--dim);margin-top:2px}
+.srow .val{font-family:var(--f-num);font-size:24px;font-weight:600;text-align:right}
+.stepper{display:flex;gap:6px}
+.stepper button{width:52px;height:44px;border-radius:6px;border:1px solid var(--line);background:var(--panel2);color:var(--tx);font:600 20px var(--f-ui)}
+.toggle{width:64px;height:34px;border-radius:17px;background:var(--acc);position:relative;justify-self:end}
+.toggle::after{content:"";position:absolute;right:4px;top:4px;width:26px;height:26px;border-radius:50%;background:#000}
+.toggle.off{background:var(--panel2);border:1px solid var(--line)}
+.toggle.off::after{left:4px;right:auto;background:var(--dim)}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+@keyframes blink{50%{opacity:.55}}
+.banner.al{animation:blink 1s steps(1) infinite}
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Chart Table Display — UI mockup v0.3</h1>
+    <p>Mockup of the 7-inch 1024×600 screen (Waveshare ESP32-S3-Touch-LCD-7B) for review against SPEC.md before any firmware is written. All values are example data. Tap the tabs on the screen; use the controls below to switch the screen's light theme and play the alarm scenarios.</p>
+  </header>
+  <div class="controls">
+    <div class="ctl" id="ctlTheme"><span>Screen theme</span>
+      <button id="th-day" data-v="day" aria-pressed="true">Day</button>
+      <button id="th-dusk" data-v="dusk" aria-pressed="false">Dusk</button>
+      <button id="th-night" data-v="night" aria-pressed="false">Night (red)</button>
+    </div>
+    <div class="ctl" id="ctlScen"><span>Scenario</span>
+      <button id="sc-normal" data-v="normal" aria-pressed="true">Normal sailing</button>
+      <button id="sc-gnss" data-v="gnss" aria-pressed="false">GNSS jump (spoofing)</button>
+      <button id="sc-ais" data-v="ais" aria-pressed="false">AIS collision alarm</button>
+    </div>
+  </div>
+  <div class="stage" id="stage">
+    <div class="bezel" id="bezel">
+      <div class="dev" id="dev" data-t="day">
+        <div class="sb" id="sb"></div>
+        <div class="content" id="content"></div>
+        <nav class="tabs" id="tabs" role="tablist"></nav>
+      </div>
+    </div>
+  </div>
+  <div class="notes">
+    <p><b>Status bar</b> is on every page: UTC and local time, the position-source badge (GPS / GPS? / EP), N2K, BLE and SD status, and the Day/Dusk/Night switch.</p>
+    <p><b>Dash</b> has nine tiles. Long-press a tile to pick what it shows. The numbers are 76 px high so they can be read from the companionway.</p>
+    <p><b>Nav</b> puts the GNSS and dead-reckoning (EP) positions side by side. In the GNSS jump scenario, the screen switches to EP and asks before it trusts GNSS again.</p>
+    <p><b>AIS</b> has a list of nearest targets and a radar-style plot. Dangerous targets go to the top in red. Targets whose own positions jump are marked "pos?" and give no alarm.</p>
+    <p><b>Energy</b> shows the BMV-712, Orion XS and IP22 from Victron Instant Readout, with today's Ah totals and a 24-hour SOC graph.</p>
+    <p><b>NMEA 2000 bus</b> is under Settings. It lists every device on the bus with its address, model and software version, plus a live PGN monitor and recording to the SD card. The device list and PGN rows are example data.</p>
+    <p><b>Alarms are visual only in v1.0</b> because there is no buzzer yet. A high-priority alarm flashes the banner, turns the backlight to full (even in Night theme) and jumps to the relevant page.</p>
+    <p><b>Touch targets</b> are at least 44 px, and 56 px or more for main actions, because the boat moves. Colour always comes with a text label, so the red-only night theme still works.</p>
+  </div>
+</div>
+
+<script>
+(function(){
+const $=s=>document.querySelector(s);
+const NS='http://www.w3.org/2000/svg';
+let tab='dash', theme='day', scen='normal', aisView='list', setSec='alarms', n2kView='dev', ack=false;
+
+/* ---- deterministic sample series ---- */
+function rng(seed){return()=>{seed=(seed*16807)%2147483647;return(seed-1)/2147483646}}
+function series(n,base,amp,seed,drift=0){const r=rng(seed);let v=base,out=[];for(let i=0;i<n;i++){v+=(r()-.5)*amp+drift;v+= (base-v)*.04;out.push(v)}return out}
+const S={sog:series(60,6.4,.5,3),stw:series(60,6.1,.4,5),hdg:series(60,247,4,7),cog:series(60,251,4,9),tws:series(60,14,2.2,11),awa:series(60,38,4,13),dep:series(60,18,1.6,17,-.02),heel:series(60,14,3,19),soc:series(60,87,.6,23)};
+const tws1h=series(360,14,1.8,31), twd1h=series(360,222,3,37,.015);
+
+/* ---- helpers ---- */
+function spark(a,color){const mn=Math.min(...a),mx=Math.max(...a),w=120,h=34;const p=a.map((v,i)=>`${(i/(a.length-1)*w).toFixed(1)},${(h-3-(v-mn)/(mx-mn||1)*(h-6)).toFixed(1)}`).join(' ');
+  return `<svg class="sp" viewBox="0 0 ${w} ${h}"><polyline points="${p}" fill="none" stroke="${color}" stroke-width="1.6"/><circle cx="${w}" cy="${p.split(' ').pop().split(',')[1]}" r="2.6" fill="${color}"/></svg>`}
+const pol=(cx,cy,r,a)=>[cx+r*Math.sin(a*Math.PI/180),cy-r*Math.cos(a*Math.PI/180)];
+function arc(cx,cy,r,a0,a1){const [x0,y0]=pol(cx,cy,r,a0),[x1,y1]=pol(cx,cy,r,a1);return `M${x0},${y0} A${r},${r} 0 ${Math.abs(a1-a0)>180?1:0} 1 ${x1},${y1}`}
+function lineGraph(o){ // {w,h,series:[{d,color,band}],ymin,ymax,yticks,xlabels,unit}
+  const {w,h,ymin,ymax}=o,L=44,R=o.right||12,T=10,B=26,iw=w-L-R,ih=h-T-B;
+  const X=i=>L+i*iw,Y=v=>T+ih-(v-ymin)/(ymax-ymin)*ih;let g='';
+  o.yticks.forEach(t=>{g+=`<line x1="${L}" x2="${w-R}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--grid)" stroke-width="1"/><text x="${L-8}" y="${Y(t)+5}" text-anchor="end" font-size="14" fill="var(--dim)">${t}</text>`});
+  o.xlabels.forEach((t,i)=>{const x=L+i/(o.xlabels.length-1)*iw;g+=`<text x="${x}" y="${h-6}" text-anchor="${i==0?'start':i==o.xlabels.length-1?'end':'middle'}" font-size="14" fill="var(--dim)">${t}</text>`});
+  o.series.forEach(s=>{const n=s.d.length;
+    if(s.band){const up=s.d.map((v,i)=>`${X(i/(n-1))},${Y(v+s.band[i])}`),dn=s.d.map((v,i)=>`${X(i/(n-1))},${Y(v-s.band[i]*.6)}`).reverse();g+=`<polygon points="${up.concat(dn).join(' ')}" fill="${s.color}" opacity=".16"/>`}
+    const p=s.d.map((v,i)=>`${X(i/(n-1)).toFixed(1)},${Y(v).toFixed(1)}`);
+    if(s.area)g+=`<polygon points="${L},${T+ih} ${p.join(' ')} ${w-R},${T+ih}" fill="${s.color}" opacity=".12"/>`;
+    g+=`<polyline points="${p.join(' ')}" fill="none" stroke="${s.color}" stroke-width="${s.sw||2}"/>`;
+    const last=p[p.length-1].split(',');g+=`<circle cx="${last[0]}" cy="${last[1]}" r="4" fill="${s.color}"/>`});
+  if(o.cursor!=null){const x=L+o.cursor*iw;g+=`<line x1="${x}" x2="${x}" y1="${T}" y2="${T+ih}" stroke="var(--tx)" stroke-dasharray="3 3" opacity=".6"/>`}
+  return `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">${g}</svg>`}
+
+/* ---- status bar ---- */
+function renderSB(){
+  const b= scen==='gnss' ? '<span class="badge b-al">EP ±0.2 NM</span><span class="lbl c-al">GNSS rejected</span>' : '<span class="badge b-ok">GPS</span><span class="lbl">12 sats · HDOP 0.8</span>';
+  const al= scen==='ais'&&!ack ? '<span class="badge b-al">1 ALARM</span>' : scen==='gnss'&&!ack ? '<span class="badge b-al">1 ALARM</span>' : '<span class="lbl">No alarms</span>';
+  $('#sb').innerHTML=`<span class="time">12:47 UTC<small>14:47 EET</small></span>${b}<span class="grow"></span>${al}
+   <span class="badge b-warn">ENGINE 0:38</span>
+   <span class="leds"><span><i></i>N2K</span><span><i></i>BLE 3/3</span><span><i></i>SD</span></span>
+   <button class="sbbtn" id="sbTheme" aria-label="Change theme">${theme==='day'?'DAY':theme==='dusk'?'DUSK':'NIGHT'}</button>`;
+  $('#sbTheme').onclick=()=>setTheme(theme==='day'?'dusk':theme==='dusk'?'night':'day');
+}
+
+/* ---- tabs ---- */
+const icons={dash:'<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/>',
+ nav:'<circle cx="12" cy="12" r="9"/><path d="M12 5l3 9-3-2-3 2z"/>',wind:'<path d="M3 8h11a3 3 0 1 0-3-3M3 12h16a3 3 0 1 1-3 3M3 16h8"/>',
+ ais:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12l6-6"/>',energy:'<rect x="3" y="7" width="16" height="10" rx="1.5"/><path d="M21 10v4M8 12h6M11 9v6"/>',
+ graphs:'<path d="M3 20h18M5 16l4-5 4 3 6-8"/>',settings:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>'};
+const names={dash:'Dash',nav:'Nav',wind:'Wind',ais:'AIS',energy:'Energy',graphs:'Graphs',settings:'Settings'};
+function renderTabs(){
+  $('#tabs').innerHTML=Object.keys(names).map(k=>{const dot=(k==='ais'&&scen==='ais'&&!ack)||(k==='nav'&&scen==='gnss'&&!ack);
+    return `<button role="tab" id="tab-${k}" aria-selected="${k===tab}"><span class="${dot?'dot':''}"><svg viewBox="0 0 24 24">${icons[k]}</svg></span>${names[k]}</button>`}).join('');
+  Object.keys(names).forEach(k=>$('#tab-'+k).onclick=()=>{tab=k;render()});
+}
+
+/* ---- pages ---- */
+function tile(l,v,u,src,s,extra=''){return `<div class="tile"><span class="lbl">${l}</span><span class="src">${src}</span><div class="v"><b>${v}</b><u>${u}</u>${extra}</div>${s?spark(s,'var(--acc)'):''}</div>`}
+function pDash(){
+  const g=scen==='gnss';
+  return `<div class="page"><div class="grid3">
+   ${tile('SOG',g?'6.2':'6.4','kn',g?'EP':'Orca GPS',S.sog)}
+   ${tile('STW','6.1','kn','GST 43',S.stw)}
+   ${tile('Heading','247','°M','Orca',S.hdg,'<em class="c-dim">257°T</em>')}
+   ${tile('COG',g?'259':'251','°T',g?'EP':'Orca GPS',S.cog)}
+   ${tile('TWS','14.2','kn','Calc',S.tws,'<em class="c-dim">Bf 4</em>')}
+   ${tile('AWA','38','°','GND 10',S.awa,'<em class="c-ok">STBD</em>')}
+   ${tile('Depth','18.4','m','GDT 43 · keel',S.dep)}
+   ${tile('Heel','14','°','Orca',S.heel,'<em class="c-al">PORT</em>')}
+   ${tile('Battery','87','%','BMV-712',S.soc,'<em class="c-dim">13.72 V</em>')}
+  </div></div>`}
+
+function navPlot(){
+  const w=470,h=440,cx=w/2,cy=h/2,sc=56; // px per NM
+  const r=rng(41);let gps=[],ep=[];let gx=1.8,gy=-1.4,ex=gx,ey=gy;
+  const n=30;for(let i=0;i<n;i++){const a=(250+(r()-.5)*8)*Math.PI/180,d=0.105;gx+=Math.sin(a)*d;gy+=Math.cos(a)*d;gps.push([gx,gy]);
+    const a2=(252)*Math.PI/180;ex+=Math.sin(a2)*d*.99;ey+=Math.cos(a2)*d*.99;ep.push([ex,ey])}
+  const toS=([x,y])=>[cx+(x)*sc,cy-(y)*sc];
+  // shift so last EP is centred
+  const last=ep[n-1];const sh=p=>toS([p[0]-last[0],p[1]-last[1]]);
+  let g='';
+  for(let i=-4;i<=4;i++){g+=`<line x1="${cx+i*sc}" x2="${cx+i*sc}" y1="0" y2="${h}" stroke="var(--grid)"/><line y1="${cy+i*sc}" y2="${cy+i*sc}" x1="0" x2="${w}" stroke="var(--grid)"/>`}
+  g+=`<text x="8" y="${h-10}" font-size="14" fill="var(--dim)">grid 1 NM · north up · last 30 min</text>`;
+  const gp=scen==='gnss'?gps.slice(0,20):gps;
+  g+=`<polyline points="${gp.map(sh).map(p=>p.join(',')).join(' ')}" fill="none" stroke="var(--ok)" stroke-width="3"/>`;
+  g+=`<polyline points="${ep.map(sh).map(p=>p.join(',')).join(' ')}" fill="none" stroke="var(--acc)" stroke-width="2.2" stroke-dasharray="7 5"/>`;
+  const rad=scen==='gnss'?0.2*sc:0.05*sc;
+  g+=`<circle cx="${cx}" cy="${cy}" r="${rad}" fill="var(--acc)" fill-opacity=".12" stroke="var(--acc)" stroke-width="1.5"/>`;
+  g+=`<path d="M${cx},${cy-14} l8,20 -8,-5 -8,5z" fill="var(--acc)" transform="rotate(252 ${cx} ${cy})"/>`;
+  if(scen==='gnss'){const j=sh(gps[19]);g+=`<circle cx="${j[0]}" cy="${j[1]}" r="6" fill="var(--al)"/><line x1="${j[0]}" y1="${j[1]}" x2="${w-20}" y2="18" stroke="var(--al)" stroke-width="2.5" stroke-dasharray="4 4"/><path d="M${w-20},18 l-14,2 6,8z" fill="var(--al)"/>
+    <text x="${w-24}" y="44" text-anchor="end" font-size="17" fill="var(--al)">GNSS jumped 23.4 NM → 058°</text><text x="${w-24}" y="64" text-anchor="end" font-size="15" fill="var(--al)">rejected (G3 jump, G4 speed, G7 time)</text>`}
+  else{const gl=sh(gps[n-1]);g+=`<circle cx="${gl[0]}" cy="${gl[1]}" r="6" fill="var(--ok)"/>`}
+  g+=`<g font-size="15"><rect x="${w-170}" y="${h-62}" width="160" height="52" rx="6" fill="var(--panel2)" stroke="var(--line)"/>
+   <line x1="${w-158}" x2="${w-128}" y1="${h-44}" y2="${h-44}" stroke="var(--ok)" stroke-width="3"/><text x="${w-120}" y="${h-39}" fill="var(--tx)">GNSS track</text>
+   <line x1="${w-158}" x2="${w-128}" y1="${h-22}" y2="${h-22}" stroke="var(--acc)" stroke-width="2.2" stroke-dasharray="7 5"/><text x="${w-120}" y="${h-17}" fill="var(--tx)">EP track</text></g>`;
+  return `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" style="display:block">${g}</svg>`}
+function pNav(){
+  const g=scen==='gnss';
+  const pos=g?['60° 04.391′ N','022° 11.506′ E']:['60° 04.412′ N','022° 11.538′ E'];
+  return `<div class="page" style="display:grid;grid-template-columns:1fr 494px;gap:12px">
+   <div style="display:flex;flex-direction:column;gap:10px;min-width:0">
+    <div class="panel"><div style="display:flex;justify-content:space-between;align-items:center"><span class="lbl">${g?'Estimated position (EP)':'Position'}</span>${g?'<span class="badge b-al">EP · since 12:31 UTC</span>':'<span class="badge b-ok">GPS · trusted</span>'}</div>
+     <div class="num" style="font-size:52px;font-weight:600;line-height:1.05;margin-top:6px">${pos[0]}<br>${pos[1]}</div>
+     <div class="lbl" style="margin-top:6px;text-transform:none;letter-spacing:0;font-weight:500">${g?'Orca GNSS (rejected): 60° 16.02′ N 022° 42.88′ E · 3D · 11 sats · time +3 h vs AIS base station · heading OK (Orca, magnetic)':'3D fix · 12 sats · HDOP 0.8 · fix age 0.4 s · source Orca Core 2 · heading Orca (magnetic)'}</div></div>
+    <div class="panel" style="display:grid;grid-template-columns:1fr 1fr;gap:6px 24px">
+     <div class="kv"><span class="k">Integrity</span><span class="v ${g?'c-al':'c-ok'}">${g?'REJECTED':'TRUSTED'}</span>
+      <span class="k">GNSS − EP</span><span class="v ${g?'c-al':''}">${g?'23.4 NM':'0.02 NM'}</span>
+      <span class="k">EP uncertainty</span><span class="v">±${g?'0.20':'0.01'} NM</span></div>
+     <div class="kv"><span class="k">Current set</span><span class="v">212°T</span>
+      <span class="k">Drift</span><span class="v">0.4 kn</span>
+      <span class="k">DR leg error</span><span class="v">1.8 %</span></div>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:auto">
+     <button class="btn">Start DR leg</button><button class="btn">Manual fix…</button><button class="btn ${g?'dng':''}" ${g?'':'disabled style="opacity:.4"'}>Accept GNSS…</button>
+    </div>
+   </div>
+   <div class="panel" style="padding:0;overflow:hidden">${navPlot()}</div></div>`}
+
+function windDial(){
+  const s=400,c=s/2,R=176;let g='';
+  g+=`<circle cx="${c}" cy="${c}" r="${R+14}" fill="var(--panel2)" stroke="var(--line)"/>`;
+  g+=`<path d="${arc(c,c,R,20,60)}" stroke="var(--stbd)" stroke-width="14" fill="none"/><path d="${arc(c,c,R,300,340)}" stroke="var(--port)" stroke-width="14" fill="none"/>`;
+  g+=`<path d="${arc(c,c,R,120,160)}" stroke="var(--stbd)" stroke-width="5" fill="none" opacity=".5"/><path d="${arc(c,c,R,200,240)}" stroke="var(--port)" stroke-width="5" fill="none" opacity=".5"/>`;
+  for(let a=0;a<360;a+=10){const [x0,y0]=pol(c,c,R-10,a),[x1,y1]=pol(c,c,R-(a%30?20:28),a);g+=`<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" stroke="var(--dim)" stroke-width="${a%30?1.2:2.4}"/>`;
+    if(a%30==0){const [tx,ty]=pol(c,c,R-44,a);g+=`<text x="${tx}" y="${ty+6}" text-anchor="middle" font-size="18" fill="var(--dim)">${a<=180?a:360-a}</text>`}}
+  g+=`<path d="M${c},${c-70} C${c+26},${c-40} ${c+26},${c+30} ${c+18},${c+68} L${c-18},${c+68} C${c-26},${c+30} ${c-26},${c-40} ${c},${c-70}z" fill="none" stroke="var(--dim)" stroke-width="2"/>`;
+  const [tx,ty]=pol(c,c,R+4,52);g+=`<path d="M${tx},${ty} l-9,-18 h18z" fill="var(--warn)" transform="rotate(52 ${tx} ${ty})"/>`;
+  const [ax,ay]=pol(c,c,R-12,38),[bx,by]=pol(c,c,40,38);g+=`<line x1="${bx}" y1="${by}" x2="${ax}" y2="${ay}" stroke="var(--acc)" stroke-width="7" stroke-linecap="round"/>`;
+  g+=`<text x="${c}" y="${c-6}" text-anchor="middle" font-size="20" fill="var(--dim)">AWS</text><text x="${c}" y="${c+34}" text-anchor="middle" font-size="44" font-weight="600" fill="var(--tx)">19.6</text>`;
+  g+=`<g font-size="15"><circle cx="16" cy="${s-36}" r="0"/><line x1="10" x2="34" y1="${s-30}" y2="${s-30}" stroke="var(--acc)" stroke-width="6" stroke-linecap="round"/><text x="40" y="${s-25}" fill="var(--tx)">AWA 38° S</text>
+   <path d="M${s-112},${s-38} l7,14 h-14z" fill="var(--warn)"/><text x="${s-98}" y="${s-25}" fill="var(--tx)">TWA 52° S</text></g>`;
+  return `<svg viewBox="0 0 ${s} ${s}" width="${s+22}" height="${s+22}" style="display:block">${g}</svg>`}
+function pWind(){
+  const band=tws1h.map((v,i)=>2+Math.abs(Math.sin(i/7))*2.5);
+  return `<div class="page" style="display:grid;grid-template-columns:430px 1fr;gap:12px">
+   <div class="panel" style="display:flex;align-items:center;justify-content:center;padding:4px">${windDial()}</div>
+   <div style="display:flex;flex-direction:column;gap:10px;min-width:0">
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px">
+     ${[['TWS','14.2','kn','Bf 4 · Orca 14.0'],['TWD','223','°T','10-min mean 219°'],['Gust (10 min)','19.8','kn','at 12:41']].map(x=>`<div class="panel"><div class="lbl">${x[0]}</div><div class="num" style="font-size:52px;font-weight:600;line-height:1">${x[1]}<span style="font-size:18px;color:var(--dim);margin-left:4px">${x[2]}</span></div><div class="lbl" style="text-transform:none;letter-spacing:0;font-weight:500">${x[3]}</div></div>`).join('')}
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px">
+     <div class="panel" title="TWA own 52° · Orca 51°"><div class="lbl">Shift</div><div class="num c-ok" style="font-size:34px;font-weight:600">+4° LIFT</div></div>
+     <div class="panel"><div class="lbl">VMG</div><div class="num" style="font-size:34px;font-weight:600">3.8 <span style="font-size:16px;color:var(--dim)">kn</span></div></div>
+     <div class="panel"><div class="lbl">Ground wind</div><div class="num" style="font-size:34px;font-weight:600">13.6 <span style="font-size:16px;color:var(--dim)">kn</span> 218°</div></div>
+    </div>
+    <div class="panel" style="flex:1;padding:8px 10px;display:flex;flex-direction:column">
+     <div style="display:flex;justify-content:space-between;align-items:center"><span class="lbl">TWS, gust band · last 1 h</span><div class="seg"><button aria-pressed="false">10m</button><button aria-pressed="true">1h</button><button aria-pressed="false">6h</button><button aria-pressed="false">24h</button></div></div>
+     ${lineGraph({w:546,h:210,ymin:5,ymax:25,yticks:[5,10,15,20,25],xlabels:['11:47','12:07','12:27','12:47'],series:[{d:tws1h,color:'var(--acc)',band}]})}
+    </div>
+   </div></div>`}
+
+const targets=[
+ {n:'BALTIC TRADER',m:'230 114 870 · A · Cargo 189 m',r:2.8,b:262,cpa:0.31,t:8.4,sog:14.1,cog:78,lvl:'al'},
+ {n:'NORDIC PIONEER',m:'266 330 112 · A · Tanker 144 m',r:3.9,b:205,cpa:0.9,t:17,sog:11.0,cog:40,lvl:'wa'},
+ {n:'SY KAJAVA',m:'230 041 552 · B · Sailing 11 m',r:0.9,b:310,cpa:null,t:null,sog:5.2,cog:300,lvl:''},
+ {n:'SY ILMATAR',m:'230 077 913 · B · Sailing 12 m',r:1.6,b:140,cpa:1.4,t:12,sog:6.0,cog:205,lvl:''},
+ {n:'TUG HAUKKA',m:'230 990 314 · A · Tug 24 m',r:4.6,b:30,cpa:2.1,t:31,sog:8.0,cog:190,lvl:''},
+ {n:'230 998 877',m:'B · no static data yet · anchored',r:5.2,b:95,cpa:null,t:null,sog:0.0,cog:0,lvl:''},
+ {n:'KARIN',m:'265 512 090 · A · Cargo 90 m',r:7.4,b:330,cpa:null,t:null,sog:12.5,cog:120,lvl:'pos'},
+];
+function pAIS(){
+  const danger=scen==='ais';
+  const tg=targets.map(t=>({...t,lvl: t.lvl==='al'&&!danger?'wa':t.lvl, cpa: t.lvl==='al'&&!danger?0.8:t.cpa}));
+  const sorted=danger?[tg[0],...tg.slice(1).sort((a,b)=>a.r-b.r)]:tg.slice().sort((a,b)=>a.r-b.r);
+  const fmt=(v,d=1)=>v==null?'—':v.toFixed(d);
+  const list=`<table class="ais-t"><thead><tr><th>Target</th><th>Range NM</th><th>Brg °T</th><th>CPA NM</th><th>TCPA min</th><th>SOG kn</th><th>COG °T</th></tr></thead><tbody>
+    ${sorted.map(t=>`<tr class="${t.lvl==='al'?'r-al':t.lvl==='wa'?'r-wa':t.lvl==='pos'?'r-lost':''}"><td><span class="nm">${t.n}${t.lvl==='al'?'<span class="pill c-al">DANGER</span>':t.lvl==='wa'?'<span class="pill c-warn">WARN</span>':t.lvl==='pos'?'<span class="pill c-warn">POS?</span>':''}</span><span class="mm">${t.m}</span></td>
+     <td>${fmt(t.r)}</td><td>${String(t.b).padStart(3,'0')}</td><td class="${t.lvl==='al'?'c-al':t.lvl==='wa'?'c-warn':''}">${fmt(t.cpa,2)}</td><td>${t.t==null?'—':t.t.toFixed(0)}</td><td>${fmt(t.sog)}</td><td>${t.sog<0.5?'—':String(t.cog).padStart(3,'0')}</td></tr>`).join('')}</tbody></table>`;
+  const plot=(()=>{const w=488,h=488,c=w/2,R=226,rng=8;let g='';
+    [2,4,6,8].forEach(k=>{g+=`<circle cx="${c}" cy="${c}" r="${R*k/rng}" fill="none" stroke="var(--grid)" stroke-width="1.5"/><text x="${c+4}" y="${c-R*k/rng+16}" font-size="14" fill="var(--dim)">${k} NM</text>`});
+    g+=`<text x="${c}" y="18" text-anchor="middle" font-size="16" fill="var(--dim)">N</text>`;
+    const [hx,hy]=pol(c,c,R,257);g+=`<line x1="${c}" y1="${c}" x2="${hx}" y2="${hy}" stroke="var(--acc)" stroke-width="1.5" stroke-dasharray="6 6"/>`;
+    g+=`<path d="M${c},${c-14} l9,24 -9,-6 -9,6z" fill="var(--acc)" transform="rotate(257 ${c} ${c})"/>`;
+    tg.forEach(t=>{const [x,y]=pol(c,c,R*t.r/rng,t.b);const col=t.lvl==='al'?'var(--al)':t.lvl==='wa'?'var(--warn)':t.lvl==='pos'?'var(--dim)':'var(--tx)';
+      if(t.sog>0.5){const [vx,vy]=pol(x,y,R*t.sog*0.1/rng,t.cog);g+=`<line x1="${x}" y1="${y}" x2="${vx}" y2="${vy}" stroke="${col}" stroke-width="2"/>`}
+      g+= t.sog<0.5?`<circle cx="${x}" cy="${y}" r="7" fill="none" stroke="${col}" stroke-width="2"/>`:`<path d="M${x},${y-11} l7,18 h-14z" fill="${t.lvl==='al'?col:'none'}" stroke="${col}" stroke-width="2" transform="rotate(${t.cog} ${x} ${y})"/>`;
+      g+=`<text x="${x+12}" y="${y+5}" font-size="14" fill="${col}">${t.n.length>12?t.n.slice(0,11)+'…':t.n}</text>`});
+    if(danger){const [px,py]=pol(c,c,R*0.31/rng,340);g+=`<circle cx="${px}" cy="${py}" r="6" fill="none" stroke="var(--al)" stroke-width="2.5"/><text x="${px-10}" y="${py-10}" text-anchor="end" font-size="14" fill="var(--al)">CPA 0.31</text>`}
+    return `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" style="display:block;margin:-6px auto 0">${g}</svg>`})();
+  return `<div class="page" style="display:flex;flex-direction:column;gap:10px">
+   <div style="display:flex;gap:12px;align-items:center">
+    <div class="seg"><button id="av-list" aria-pressed="${aisView==='list'}">List</button><button id="av-plot" aria-pressed="${aisView==='plot'}">Plot</button></div>
+    <span class="lbl" style="text-transform:none;letter-spacing:0;font-weight:500">23 targets · 7 within 8 NM · sorted by ${danger?'risk, then range':'range'}${scen==='gnss'?' · <span class="c-al">CPA based on EP</span>':''}</span>
+    <span style="flex:1"></span>
+    ${aisView==='plot'?'<div class="seg"><button aria-pressed="false">2</button><button aria-pressed="false">4</button><button aria-pressed="true">8 NM</button></div><div class="seg"><button aria-pressed="true">N-up</button><button aria-pressed="false">H-up</button></div>':''}
+    <button class="btn" style="height:44px">Harbour mode</button>
+   </div>
+   <div class="panel" style="flex:1;padding:${aisView==='list'?'2px 6px':'0'};overflow:hidden">${aisView==='list'?list:plot}</div></div>`}
+
+function pEnergy(){
+  const soc24=series(144,80,1.2,51,.06);
+  return `<div class="page" style="display:grid;grid-template-rows:auto 1fr;gap:10px">
+   <div class="panel" style="display:grid;grid-template-columns:repeat(5,1fr) 1.5fr;gap:16px;align-items:center">
+    ${[['House LiFePO4','13.72','V',''],['Current','+28.4','A','c-ok'],['Power','+365','W','c-ok'],['SOC','87','%',''],['Starter batt','13.62','V','']].map(x=>`<div><div class="lbl">${x[0]}</div><div class="num ${x[3]}" style="font-size:42px;font-weight:600;line-height:1">${x[1]}<span style="font-size:17px;color:var(--dim);margin-left:4px">${x[2]}</span></div></div>`).join('')}
+    <div><div class="lbl" style="display:flex;justify-content:space-between"><span>Charging from</span><span class="c-warn">ALTERNATOR · ORION</span></div><div class="socbar" style="margin-top:8px"><i style="width:87%"></i></div><div class="lbl" style="text-transform:none;letter-spacing:0;font-weight:500;margin-top:6px">Today: +46 Ah in · −38 Ah out</div></div>
+   </div>
+   <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1.25fr;gap:10px;min-height:0">
+    <div class="vcard" style="grid-column:4;grid-row:1"><h3>Engine<span class="state st-on">Running 0:38</span></h3>
+     <div class="kv"><span class="k">Today</span><span class="v">1 h 42</span><span class="k">Total</span><span class="v">1 284.6 h</span><span class="k">Service</span><span class="v c-warn">in 16 h</span><span class="k">Today sail / motor</span><span class="v">31.4 / 9.8 NM</span></div>
+     <div class="lbl" style="margin-top:auto;text-transform:none;letter-spacing:0;font-weight:500">detected from: Orion XS charging</div></div>
+    <div class="vcard"><h3>BMV-712<span class="state st-ok">OK</span></h3>
+     <div class="kv"><span class="k">Voltage</span><span class="v">13.72 V</span><span class="k">Current</span><span class="v">+28.4 A</span><span class="k">Consumed</span><span class="v">−36.2 Ah</span><span class="k">Starter batt</span><span class="v">13.62 V</span><span class="k">Alarm</span><span class="v c-dim">none</span></div>
+     <div class="lbl" style="margin-top:auto;text-transform:none;letter-spacing:0;font-weight:500">seen 1 s ago · −68 dBm</div></div>
+    <div class="vcard"><h3>Orion XS · alternator<span class="state st-on">Bulk</span></h3>
+     <div class="kv"><span class="k">Input</span><span class="v">13.61 V</span><span class="k"></span><span class="v">38.2 A</span><span class="k">Output</span><span class="v">14.12 V</span><span class="k"></span><span class="v">34.8 A</span><span class="k">Efficiency</span><span class="v">94.5 %</span></div>
+     <div class="lbl" style="margin-top:auto;text-transform:none;letter-spacing:0;font-weight:500">seen 1 s ago · −72 dBm</div></div>
+    <div class="vcard"><h3>IP22 · shore<span class="state st-off">Off</span></h3>
+     <div class="kv"><span class="k">Output</span><span class="v c-dim">0.0 A</span><span class="k">Battery</span><span class="v c-dim">13.71 V</span><span class="k">AC</span><span class="v c-dim">no shore</span><span class="k">Error</span><span class="v c-dim">none</span><span class="k">Today</span><span class="v c-dim">0 Ah</span></div>
+     <div class="lbl" style="margin-top:auto;text-transform:none;letter-spacing:0;font-weight:500">seen 2 s ago · −81 dBm</div></div>
+    <div class="panel" style="display:none"><div class="lbl" style="padding:0 4px">SOC · last 24 h</div>
+     ${lineGraph({w:318,h:300,ymin:60,ymax:100,yticks:[60,70,80,90,100],xlabels:['13:00','01:00','12:47'],right:14,series:[{d:soc24,color:'var(--ok)',area:true}]})}</div>
+   </div></div>`}
+
+function pGraphs(){
+  const band=tws1h.map((v,i)=>1.5+Math.abs(Math.cos(i/9))*2.2);
+  const chips=['TWS','TWD','AWA','SOG','STW','Depth','Heel','Batt V','Batt A','SOC','Orion A','Water °C'];
+  return `<div class="page" style="display:grid;grid-template-columns:220px 1fr;gap:12px">
+   <div class="panel" style="display:flex;flex-direction:column;gap:6px;overflow:hidden"><div class="lbl">Channels (max 2)</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">${chips.map((c,i)=>`<button class="btn" style="height:46px;font-size:14px;${i==0?'border-color:var(--acc);color:var(--acc)':i==1?'border-color:var(--warn);color:var(--warn)':''}">${c}</button>`).join('')}</div></div>
+   <div class="panel" style="display:flex;flex-direction:column;gap:6px;padding:10px 10px 4px">
+    <div style="display:flex;gap:12px;align-items:center"><div class="seg">${['10m','1h','6h','24h','7d'].map(s=>`<button aria-pressed="${s==='1h'}">${s}</button>`).join('')}</div>
+     <span style="flex:1"></span><span class="num" style="font-size:20px">12:19 UTC · <span class="c-acc">TWS 16.1 kn (max 19.4)</span> · <span class="c-warn">TWD 214°</span></span></div>
+    ${lineGraph({w:744,h:404,ymin:0,ymax:25,yticks:[0,5,10,15,20,25],xlabels:['11:47','12:02','12:17','12:32','12:47'],right:46,cursor:.53,series:[{d:tws1h,color:'var(--acc)',band},{d:twd1h.map(v=>(v-200)/2),color:'var(--warn)',sw:1.6}]})}
+    <div class="lbl" style="text-transform:none;letter-spacing:0;font-weight:500;margin-top:-4px">Right axis TWD 200–250°T · shaded band = min/max per 10 s · touch and hold for the cursor · pinch to zoom</div>
+   </div></div>`}
+
+function pSettings(){
+  const secs={boat:'Boat',alarms:'Alarms',sources:'Data sources',n2k:'NMEA 2000 bus',victron:'Victron devices',display:'Display & units',dr:'DR calibration',log:'Logging',about:'About'};
+  if(setSec==='n2k') return pN2K(secs);
+  const rows=[['AIS danger CPA','Alarm below this CPA when TCPA is in range','0.50 NM'],['AIS danger TCPA','','12 min'],['AIS warning CPA','Amber warning','1.00 NM'],['Proximity range','Any moving target closer than this','0.25 NM'],['Shallow water','Below keel, 0.3 m hysteresis','2.5 m'],['House SOC low','LiFePO4','20 %'],['House voltage low','LiFePO4','12.8 V']];
+  return `<div class="page" style="display:grid;grid-template-columns:240px 1fr;gap:12px">
+   <div class="panel slist">${Object.entries(secs).map(([k,v])=>`<button id="ss-${k}" aria-pressed="${k===setSec}">${v}</button>`).join('')}</div>
+   <div class="panel" style="padding:4px 18px;overflow:hidden">
+    ${setSec==='alarms'?rows.map(r=>`<div class="srow"><div><div style="font-weight:600">${r[0]}</div>${r[1]?`<div class="d">${r[1]}</div>`:''}</div><div class="val">${r[2]}</div><div class="stepper"><button>−</button><button>+</button></div></div>`).join('')+
+     `<div class="srow"><div><div style="font-weight:600">GNSS integrity alarm</div><div class="d">Sounds when GNSS is rejected or lost</div></div><div></div><div class="toggle"></div></div>
+      <div class="srow" style="border:0"><div><div style="font-weight:600">Night mute</div><div class="d">Mutes medium and low alarms 22–07</div></div><div></div><div class="toggle off"></div></div>`
+    :`<div style="padding:40px 0;color:var(--dim)">The ${secs[setSec]} screen comes in the next mockup round. Its contents are listed in SPEC.md §11.2.</div>`}
+   </div></div>`}
+
+const n2kDev=[
+ ['0x05','Orca','Core 2','2.14.1','Navigation · Attitude','129025 129026 129029 129539 129540 127250 127251 127257 126992',41,'on'],
+ ['0x0E','Raymarine','AIS 350','4.02','AIS receiver','129038 129039 129040 129041 129793 129794 129809 129810',9,'on'],
+ ['0x12','Garmin','GST 43','2.40','Speed / temp','128259 128275 130312',3,'on'],
+ ['0x13','Garmin','GDT 43','3.10','Depth / temp','128267 130316',2,'on'],
+ ['0x15','Garmin','GND 10','5.60','Bridge (gWind)','130306',10,'on'],
+ ['0x20','Garmin','GNX Wind','4.70','Display','126993',0.1,'on'],
+ ['0x21','Garmin','GNX 20','4.70','Display','126993',0.1,'on'],
+ ['0x22','Garmin','GMI 20','5.90','Display','126993',0.1,'on'],
+ ['0x80','This display','Chart Table','0.1.0','Display','60928 126993 126996',0.02,'self'],
+];
+const n2kPgn=[
+ ['127250','Vessel Heading','0x05','10.0','247.3° M, dev —, var —'],
+ ['127257','Attitude','0x05','10.0','roll −14.1°, pitch 1.8°, yaw —'],
+ ['129025','Position, Rapid','0x05','10.0','60°04.412′N 022°11.538′E'],
+ ['129026','COG & SOG, Rapid','0x05','4.0','251.2° T, 6.42 kn'],
+ ['130306','Wind Data','0x15','10.0','AWS 19.6 kn, AWA 38.2°, apparent'],
+ ['128259','Speed, Water Ref.','0x12','1.0','STW 6.11 kn, paddle wheel'],
+ ['128267','Water Depth','0x13','1.0','19.80 m, offset −1.40 m'],
+ ['129029','GNSS Position Data','0x05','1.0','3D, 12 sats, HDOP 0.8, 12:47:03Z'],
+ ['129039','AIS Class B Position','0x0E','2.3','MMSI 230041552, 5.2 kn'],
+ ['129540','GNSS Sats in View','0x05','1.0','14 in view, SNR 31–47 dB-Hz'],
+];
+function pN2K(secs){
+  const stats=[['Bus load','18 %'],['Frames/s','412'],['Devices','9'],['RX errors','0'],['Dropped','0'],['Mode','Addr 0x80']];
+  const dev=`<table class="ais-t"><thead><tr><th>Addr</th><th>Device</th><th>Function</th><th>Sends PGNs</th><th>Msg/s</th><th>Status</th></tr></thead><tbody>
+    ${n2kDev.map(d=>`<tr><td>${d[0]}</td><td style="text-align:left"><span class="nm">${d[1]} ${d[2]}</span><span class="mm">SW ${d[3]}</span></td><td style="text-align:left;font-family:var(--f-ui);font-size:13px">${d[4]}</td>
+     <td style="text-align:left;font-size:14px;font-family:var(--f-ui);color:var(--dim);max-width:260px;white-space:normal;line-height:1.25">${d[5]}</td><td>${d[6]}</td><td>${d[7]==='self'?'<span class="pill c-acc">THIS</span>':'<span class="pill c-ok">ONLINE</span>'}</td></tr>`).join('')}</tbody></table>`;
+  const pg=`<table class="ais-t"><thead><tr><th>PGN</th><th>Name</th><th>Src</th><th>Hz</th><th>Last decoded value</th></tr></thead><tbody>
+    ${n2kPgn.map(p=>`<tr><td>${p[0]}</td><td style="text-align:left;font-family:var(--f-ui);font-size:14px;font-weight:600">${p[1]}</td><td>${p[2]}</td><td>${p[3]}</td><td style="text-align:left;font-size:18px">${p[4]}</td></tr>`).join('')}</tbody></table>`;
+  return `<div class="page" style="display:grid;grid-template-columns:240px 1fr;gap:12px">
+   <div class="panel slist">${Object.entries(secs).map(([k,v])=>`<button id="ss-${k}" aria-pressed="${k===setSec}">${v}</button>`).join('')}</div>
+   <div style="display:flex;flex-direction:column;gap:8px;min-width:0">
+    <div class="panel" style="display:grid;grid-template-columns:repeat(6,1fr);gap:8px;padding:8px 14px">${stats.map(s=>`<div><div class="lbl">${s[0]}</div><div class="num" style="font-size:26px;font-weight:600">${s[1]}</div></div>`).join('')}</div>
+    <div style="display:flex;gap:10px;align-items:center">
+     <div class="seg"><button id="nv-dev" aria-pressed="${n2kView==='dev'}">Devices</button><button id="nv-pgn" aria-pressed="${n2kView==='pgn'}">PGN monitor</button></div>
+     <span style="flex:1"></span>
+     ${n2kView==='pgn'?'<button class="btn" style="height:44px">Pause</button><button class="btn" style="height:44px">Filter: all</button>':'<button class="btn" style="height:44px">Request device info</button>'}
+     <button class="btn" style="height:44px">Record to SD</button>
+    </div>
+    <div class="panel" style="flex:1;padding:2px 6px;overflow:hidden">${n2kView==='dev'?dev:pg}</div>
+   </div></div>`}
+
+function banner(){
+  if(ack) return '';
+  if(scen==='ais') return `<div class="banner al"><div><div class="bt">AIS danger</div><div class="bm">BALTIC TRADER · CPA 0.31 NM in 8 min · brg 262° · 2.8 NM</div></div><button id="ackBtn">ACK</button></div>`;
+  if(scen==='gnss') return `<div class="banner al"><div><div class="bt">GNSS rejected</div><div class="bm">Position jumped 23.4 NM. Using EP since 12:31 UTC (±0.20 NM)</div></div><button id="ackBtn">ACK</button></div>`;
+  return '';
+}
+
+const pages={dash:pDash,nav:pNav,wind:pWind,ais:pAIS,energy:pEnergy,graphs:pGraphs,settings:pSettings};
+function render(){
+  $('#dev').dataset.t=theme;
+  renderSB();renderTabs();
+  $('#content').innerHTML=pages[tab]()+banner();
+  const a=$('#ackBtn');if(a)a.onclick=()=>{ack=true;render()};
+  const l=$('#av-list'),p=$('#av-plot');if(l){l.onclick=()=>{aisView='list';render()};p.onclick=()=>{aisView='plot';render()}}
+  document.querySelectorAll('[id^="ss-"]').forEach(b=>b.onclick=()=>{setSec=b.id.slice(3);render()});
+  const nd=$('#nv-dev'),np=$('#nv-pgn');if(nd){nd.onclick=()=>{n2kView='dev';render()};np.onclick=()=>{n2kView='pgn';render()}}
+  ['day','dusk','night'].forEach(t=>$('#th-'+t).setAttribute('aria-pressed',t===theme));
+  ['normal','gnss','ais'].forEach(s=>$('#sc-'+s).setAttribute('aria-pressed',s===scen));
+}
+function setTheme(t){theme=t;try{localStorage.setItem('ctd-theme',t)}catch(e){}render()}
+document.querySelectorAll('#ctlTheme button').forEach(b=>b.onclick=()=>setTheme(b.dataset.v));
+document.querySelectorAll('#ctlScen button').forEach(b=>b.onclick=()=>{scen=b.dataset.v;ack=false;if(scen==='gnss')tab='nav';if(scen==='ais')tab='ais';render()});
+try{const t=localStorage.getItem('ctd-theme');if(t&&['day','dusk','night'].includes(t))theme=t}catch(e){}
+
+function fit(){const st=$('#stage'),bz=$('#bezel');const W=1024+28,H=600+28;const s=Math.min(1,st.clientWidth/W);bz.style.transform=`scale(${s})`;st.style.height=(H*s)+'px'}
+window.addEventListener('resize',fit);
+render();fit();
+})();
+</script>

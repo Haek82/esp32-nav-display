@@ -1,0 +1,142 @@
+# Architecture
+
+Companion to [SPEC.md](SPEC.md) and [TASKS.md](TASKS.md). Owned by the orchestrator (T00). Agents follow this document. If something here is wrong or missing, report it in the hand-back and do not work around it.
+
+## 1. Repository layout
+
+```
+esp32-nav-display/
+├── CMakeLists.txt, sdkconfig.defaults, partitions.csv     T10
+├── main/                    app_main, task wiring          T40
+│   └── ui/                  LVGL screens                    T30–T37
+├── components/
+│   ├── common/              shared types, field ids, events, port   T00 (orchestrator only)
+│   ├── navmath/             geodesy, units, wind, CPA, WMM          T11, T12   (pure C)
+│   ├── n2k/
+│   │   ├── codec/           fast packet, PGN decoders, NAME         T13        (pure C)
+│   │   └── bus/             TWAI, address claim, registry           T21
+│   ├── victron/
+│   │   ├── parse/           AES-CTR, record decoders                T14        (pure C)
+│   │   └── ble/             NimBLE scanner                          T26
+│   ├── boatdata/            live value store                         T15        (pure C)
+│   ├── settings/            settings model (pure) + NVS/SD backend   T16
+│   ├── board/               IO-extension, LCD, touch, SD, CAN select T20
+│   ├── navcore/             DR/EP, current, GNSS integrity           T22        (pure C)
+│   ├── ais/                 targets, CPA, AIS alarms                 T23        (pure C)
+│   ├── alarm/               alarm lifecycle                          T24        (pure C)
+│   ├── logger/              rings (pure) + SD writer                 T25
+│   └── engine/              engine hours, service                    T27        (pure C)
+├── test/host/               PC test harness (gcc + Unity)            T01
+├── tools/                   build.ps1 (T10), test.ps1 (T01), scenarios/ (T28)
+└── docs/
+```
+
+**Ownership rule:** a task edits only its own directories (above), plus its own `README.md` inside them. `components/common/` is changed only by the orchestrator. If you need a new field, event or type there, say so in the hand-back.
+
+## 2. Coding rules
+
+- C11, `-Wall -Wextra -Werror` on the host. Target builds must be warning-free.
+- **Prefixes:** `nm_` navmath, `n2k_` n2k, `vic_` victron, `bd_` boatdata, `set_` settings, `brd_` board, `nc_` navcore, `ais_` ais, `alm_` alarm, `log_` logger, `eng_` engine. Shared types are `nd_`.
+- **Pure C components** (marked above) include only the C standard library, `components/common/include/*`, and other pure components' public headers. They never include ESP-IDF, FreeRTOS or LVGL headers. Platform services go through `nd_port.h` (mutex only).
+- **No clocks in logic:** time comes in as `nd_time_ms_t now` (nd_types.h).
+- **Units:** SI internally, latitude/longitude in degrees (nd_types.h). Angles are radians and normalized: bearings `[0, 2π)`, relative angles `(-π, π]`, starboard positive.
+- **Memory:** no `malloc` after init in pure components. Tables are fixed-size (e.g. AIS 300 targets), and a caller-provided storage struct is allowed. Large tables are placed in PSRAM by the platform code that owns the instance.
+- **Errors:** pure code returns `nd_err_t`. Platform code returns `esp_err_t`.
+- Public API in `include/<prefix>_*.h` with Doxygen-style comments. Internals in `src/`.
+- No secrets in logs. Victron keys and the signing key are never printed.
+
+## 3. Host tests
+
+- Every pure component has `host_sources.cmake` (see `components/common/host_sources.cmake`), setting `HOST_SOURCES` and `HOST_INCLUDES` relative to that file. Platform-only `.c` files are not listed.
+- Tests live in `components/<comp>/test/host/test_*.c`, with one Unity test file per area. Each test file has its own `main()` that calls `UNITY_BEGIN() … RUN_TEST … UNITY_END()`. Each file becomes its own executable.
+- `test/host/CMakeLists.txt` (T01) finds every `components/**/host_sources.cmake` and every `components/**/test/host/test_*.c`. It builds each test file against **all** host sources plus Unity from `C:/esp/v5.5.4/esp-idf/components/unity/unity/src` (not copied into the repo). It runs them with CTest.
+- `test/host/nd_port_host.c` (T01) implements `nd_port.h` with no-op mutexes and a fake clock (`nd_port_host_set_now(ms)`).
+- Run: `powershell -File tools/test.ps1 [filter]`. It puts `%USERPROFILE%\scoop\apps\gcc\current\bin`, `C:\Espressif\tools\cmake\3.30.2\bin` and `C:\Espressif\tools\ninja\1.12.1` on PATH, configures with Ninja into `test/host/build/`, builds and runs `ctest --output-on-failure`.
+- **Before the harness exists**, compile your tests directly, e.g.
+  `gcc -std=c11 -Wall -Wextra -Werror -I<includes> -IC:/esp/v5.5.4/esp-idf/components/unity/unity/src <sources> C:/esp/v5.5.4/esp-idf/components/unity/unity/src/unity.c test_x.c -lm -o test_x.exe`
+  (add `test/host/nd_port_host.c` if you use the mutex).
+
+## 4. Data flow
+
+```
+ TWAI ─► n2k/bus ─► n2k/codec ─► (mapper in n2k/bus) ─► boatdata ◄── victron/ble ◄─ NimBLE
+                                                          │  ▲
+                 navcore (1 Hz) ◄── snapshot ─────────────┤  │ computed fields
+                 ais (1 Hz)    ◄── AIS messages from codec │  │
+                 engine        ◄── snapshot ──────────────┤  │
+                                                          ▼  │
+         events (nd_event_t) ─► alarm ─► UI / logger     UI, logger read snapshots
+```
+
+- Decoders produce **typed message structs**. They never write to `boatdata`. A mapper in the bus/BLE layer copies them into fields, so decoders stay pure and testable.
+- AIS messages go straight from the codec to `ais` (they are not boatdata fields).
+- Logic modules (navcore, ais, engine) read a `bd_snapshot_t`, write their computed fields back with `bd_set`, and report events through `nd_event_sink_fn`.
+
+## 5. Interface contracts for wave 1
+
+These are the APIs later tasks will call. Implement them as named. Extra functions are fine, as are renamed internals.
+
+### navmath (T11, T12) — `nm_geo.h`, `nm_angle.h`, `nm_wind.h`, `nm_cpa.h`, `nm_units.h`, `nm_wmm.h`
+- `double nm_wrap_2pi(double)`, `double nm_wrap_pi(double)`, `double nm_angle_diff(double a, double b)` (signed a−b in (−π, π]), circular mean helper for wind direction averaging.
+- `double nm_distance_m(nd_pos_t a, nd_pos_t b)`, `double nm_bearing_rad(nd_pos_t a, nd_pos_t b)` (great-circle). `nd_pos_t nm_dead_reckon(nd_pos_t start, nd_vec2_t v_ms, double dt_s)`.
+- Local tangent plane: `nm_ltp_t` with `nm_ltp_init(nm_ltp_t*, nd_pos_t origin)`, `nd_vec2_t nm_ltp_to_xy(const nm_ltp_t*, nd_pos_t)` (metres E/N), `nd_pos_t nm_ltp_from_xy(const nm_ltp_t*, nd_vec2_t)`.
+- `nd_vec2_t nm_vec_from_polar(double speed, double bearing_rad)`, `void nm_vec_to_polar(nd_vec2_t, double *speed, double *bearing_rad)`.
+- `nm_true_wind(double aws, double awa, double stw, double heel /*or NAN*/, bool heel_correct, double *tws, double *twa)`. `nm_wind_direction(double twa, double hdg_true)` returns TWD. Ground wind: `nm_ground_wind(double aws, double awa, double hdg_true, double sog, double cog, double *gws, double *gwd)`.
+- `double nm_vmg(double stw, double twa)`.
+- `nm_cpa(nd_vec2_t rel_pos_m, nd_vec2_t own_v, nd_vec2_t tgt_v, double *cpa_m, double *tcpa_s)`, where the target is at rel_pos from own ship. `tcpa_s < 0` means diverging.
+- `nm_units.h`: m/s↔kn, m↔NM, rad↔deg, K↔°C, a Beaufort table, and lat/lon formatting into `DD° MM.mmm′ N` (plus the two alternative formats from F-POS-1).
+- `nm_wmm.h`: `nd_err_t nm_wmm_declination(double lat_deg, double lon_deg, double alt_m, double decimal_year, double *decl_rad)` using WMM2025. Coefficients go in `src/wmm2025_cof.c`.
+
+### n2k codec (T13) — `n2k_frame.h`, `n2k_fastpacket.h`, `n2k_pgn.h`, `n2k_name.h`
+- `n2k_id_t n2k_id_decode(uint32_t can_id)` → priority, PGN, source, destination (PDU1/PDU2 rules).
+- Fast-packet assembler: `n2k_fp_t` storage with a fixed number of concurrent sessions (≥ 16, keyed by source + PGN). `nd_err_t n2k_fp_add(n2k_fp_t*, const n2k_id_t*, const uint8_t data[8], uint8_t len, nd_time_ms_t now, n2k_msg_t *out)` returns `ND_OK` when a message completes, `ND_ERR_INCOMPLETE` while assembling, and drops sessions older than 750 ms. `bool n2k_pgn_is_fast_packet(uint32_t pgn)`.
+- `n2k_msg_t` holds id + payload (≤ 223 bytes) + length + receive time.
+- `nd_err_t n2k_decode(const n2k_msg_t*, n2k_decoded_t *out)`: `out` is a tagged union of one struct per PGN in SPEC §4.1. Fields that are "not available" in N2K (0x7FFF…, 0xFF…) become `NAN` (or a `*_valid` flag for integers). Values are converted to SI (nd_types.h).
+- 130306: includes the wind-reference enum (apparent, true water, true north, true ground, magnetic).
+- AIS PGNs: decode MMSI, position, COG/SOG, heading, nav status, class, name, call sign, type, dimensions, destination, AtoN name/type, and base-station UTC.
+- `n2k_name_t n2k_name_decode(uint64_t)`, `n2k_name_encode()`, plus 126996 product-info strings. Includes a manufacturer-code→name table that covers at least Garmin (229), Raymarine (1851), Orca and Victron. **Verify every code against canboat; never guess a code.**
+
+### victron parse (T14) — `vic_parse.h`
+- `nd_err_t vic_parse_adv(const uint8_t *mfr_data, size_t len, const uint8_t key[16], vic_record_t *out)` checks the manufacturer id 0x02E1, the record type and the key-check byte (`ND_ERR_STATE` = wrong key), then decrypts with AES-128-CTR and decodes.
+- `vic_record_t` is a tagged union: battery monitor (0x02), Orion XS (0x0F), AC charger (0x08), converted to SI units with NAN for "not available".
+- AES: a small portable AES-128 inside the component (`src/aes128.c`). mbedTLS is not available on the host.
+
+### boatdata (T15) — `bd.h`
+```c
+typedef struct { double v; nd_time_ms_t t; nd_src_t src; } nd_value_t;   /* t == 0: never set */
+typedef struct { nd_value_t f[ND_F_COUNT]; nd_time_ms_t taken; } bd_snapshot_t;
+void  bd_init(void);
+void  bd_set(nd_field_t f, double v, nd_src_t src, nd_time_ms_t now);   /* ignored if src not accepted */
+bool  bd_get(nd_field_t f, nd_value_t *out);
+void  bd_snapshot(bd_snapshot_t *out);
+bool  bd_is_fresh(const nd_value_t *v, nd_field_t f, nd_time_ms_t now);
+void  bd_set_preferred_source(nd_field_t f, nd_src_t src);              /* ND_SRC_NONE = automatic */
+void  bd_invalidate(nd_field_t f);
+```
+- **Automatic source:** the first source heard wins. Another source is accepted only after the current one is stale. Values from a preferred source are always accepted, and other sources are accepted only while the preferred one is stale (SPEC §3.4).
+- One `nd_mutex_t` guards the store. No callbacks run while it is held.
+
+### settings (T16) — `set.h`
+- `set_id_t` enum with one entry per setting in SPEC (§5–§10, §11.5, F-VIC-7…9). Each entry has a type (bool, int, float, enum, string, blob16 for keys), default, min/max and NVS key ≤ 15 chars.
+- Pure core: `set_get_f/i/b`, `set_put_*` (validates range, marks dirty), `set_dirty`, and serialization to and from a key/value interface `set_backend_t` (function pointers). A host test uses a RAM backend.
+- Platform backend (`src/set_nvs.c`, target only): NVS read/write, a flush at most once per 60 s or on demand, and `config.json` import from SD via cJSON (`espressif/json` / IDF `json` component) for Victron MACs and keys.
+- Secrets (Victron keys) are blob16, and `set_dump()` never prints them.
+
+## 6. SPEC requirement → component map
+
+| Requirement | Component |
+|---|---|
+| §3.3 data model, staleness, §3.4 source selection | boatdata |
+| §4.1 PGNs, §11.5 F-N2K-1…7 | n2k/codec, n2k/bus, ui |
+| §4.2, §9 F-VIC-1…6, F-VIC-8 | victron, ui |
+| F-VIC-7, F-VIC-9 engine | engine |
+| F-POS, F-SPD, F-HDG, F-DEP | navmath + navcore (computed fields) + ui |
+| F-WIND-1…7, F-WIND-2a | navmath (formulas), navcore (wind fields, source choice), ui |
+| F-ATT | boatdata + ui |
+| §6 DR/EP, integrity, §6.9 | navcore |
+| §7 AIS | ais, ui |
+| §8 alarms | alarm, ui, board (backlight boost) |
+| §10 logging | logger |
+| §11 UI | main/ui |
+| §12 NF-1…10 | main (integration), board, all |
+| §13 tests | test/host, tools/scenarios, logger (replay) |
