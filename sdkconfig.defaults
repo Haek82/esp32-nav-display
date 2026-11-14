@@ -1,0 +1,90 @@
+# After editing this file, delete sdkconfig (tools\build.ps1 -Clean does it),
+# otherwise the old generated value silently wins.
+
+# --- Target / CPU ---
+CONFIG_IDF_TARGET="esp32s3"
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+CONFIG_ESPTOOLPY_FLASHMODE_QIO=y
+CONFIG_ESPTOOLPY_FLASHFREQ_80M=y
+CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
+
+# --- Octal PSRAM (8 MB, N16R8) ---
+# Octal mode is required; with the wrong mode PSRAM shows up as 2 MB.
+CONFIG_SPIRAM=y
+CONFIG_SPIRAM_MODE_OCT=y
+CONFIG_SPIRAM_USE_MALLOC=y
+# PSRAM speed: 80 MHz. 120 MHz octal PSRAM was tried and rejected: on the S3 it
+# is experimental (IDF_EXPERIMENTAL_FEATURES, temperature-sensitive) and ESP-IDF
+# 5.5.4 only has MSPI timing tables for it when the QIO flash also runs at
+# 120 MHz (needs flash HPM + DC-aware bootloader, unverified on this module).
+# With flash at 80 MHz the build fails in mspi_timing_by_mspi_delay.c. The panel
+# needs only ~60 MB/s at 21 MHz pixel clock; 80 MHz PSRAM covers that.
+CONFIG_SPIRAM_SPEED_80M=y
+# XIP from PSRAM (FETCH_INSTRUCTIONS + RODATA): code and rodata run from PSRAM so flash writes (NVS, coredump)
+# do not stall the display.
+CONFIG_SPIRAM_FETCH_INSTRUCTIONS=y
+CONFIG_SPIRAM_RODATA=y
+# Allocations <= 16 KB stay in internal RAM; 32 KB is kept free for DMA/bounce buffers.
+CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=16384
+CONFIG_SPIRAM_MALLOC_RESERVE_INTERNAL=32768
+
+# --- RGB LCD ---
+# Keep the RGB ISR and restart logic working while flash is being written.
+CONFIG_LCD_RGB_ISR_IRAM_SAFE=y
+CONFIG_LCD_RGB_RESTART_IN_VSYNC=y
+
+# --- Console: UART0 (CH343 port) only ---
+# GPIO19/20 become CAN, so USB-Serial-JTAG and USB-CDC must not be used.
+CONFIG_ESP_CONSOLE_UART_DEFAULT=y
+CONFIG_ESP_CONSOLE_UART_NUM=0
+CONFIG_ESP_CONSOLE_UART_BAUDRATE=115200
+# CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG is not set
+# CONFIG_ESP_CONSOLE_USB_CDC is not set
+# CONFIG_ESP_CONSOLE_SECONDARY_USB_SERIAL_JTAG is not set
+CONFIG_ESP_CONSOLE_SECONDARY_NONE=y
+
+# --- Bluetooth: NimBLE, observer/central only, Wi-Fi unused ---
+CONFIG_BT_ENABLED=y
+CONFIG_BT_NIMBLE_ENABLED=y
+CONFIG_BT_NIMBLE_ROLE_CENTRAL=y
+CONFIG_BT_NIMBLE_ROLE_OBSERVER=y
+# CONFIG_BT_NIMBLE_ROLE_PERIPHERAL is not set
+# CONFIG_BT_NIMBLE_ROLE_BROADCASTER is not set
+
+# --- FreeRTOS / watchdog ---
+CONFIG_FREERTOS_HZ=1000
+CONFIG_ESP_TASK_WDT_EN=y
+CONFIG_ESP_TASK_WDT_INIT=y
+CONFIG_ESP_TASK_WDT_PANIC=y
+CONFIG_ESP_TASK_WDT_TIMEOUT_S=10
+CONFIG_ESP_TASK_WDT_CHECK_IDLE_TASK_CPU0=y
+CONFIG_ESP_TASK_WDT_CHECK_IDLE_TASK_CPU1=y
+
+# --- Filesystem ---
+CONFIG_FATFS_LFN_HEAP=y
+CONFIG_FATFS_MAX_LFN=255
+
+# --- Partitions ---
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+CONFIG_PARTITION_TABLE_FILENAME="partitions.csv"
+
+# --- Core dump to flash ---
+CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH=y
+CONFIG_ESP_COREDUMP_DATA_FORMAT_ELF=y
+CONFIG_ESP_COREDUMP_CHECKSUM_CRC32=y
+
+# --- Compiler ---
+CONFIG_COMPILER_OPTIMIZATION_PERF=y
+
+# --- LVGL 9 ---
+# LVGL uses the C library malloc, so with SPIRAM_USE_MALLOC its heap lives in
+# PSRAM (blocks over 16 KB; small ones stay in internal RAM).
+CONFIG_LV_USE_CLIB_MALLOC=y
+CONFIG_LV_COLOR_DEPTH_16=y
+CONFIG_LV_USE_LOG=y
+CONFIG_LV_LOG_LEVEL_WARN=y
+CONFIG_LV_FONT_MONTSERRAT_16=y
+CONFIG_LV_FONT_MONTSERRAT_24=y
+CONFIG_LV_FONT_MONTSERRAT_32=y
+CONFIG_LV_FONT_MONTSERRAT_48=y
