@@ -1,0 +1,44 @@
+menu "Board (Waveshare ESP32-S3-Touch-LCD-7B)"
+
+    config ND_SELFTEST
+        bool "Run the board self-test (HW-1) at boot instead of the application"
+        default y
+        help
+            main() calls brd_selftest_run() (colours, gradients, backlight,
+            touch, SD card, CAN listen). Turn off once HW-1 has passed.
+
+    choice BRD_LCD_TIMING
+        prompt "RGB panel timing set"
+        default BRD_LCD_TIMING_VENDOR
+        help
+            VENDOR is the Waveshare demo set (esp32-s3-touch-poc). PORSSISAHKO
+            is the documented fallback from esp32-porssisahko (active-high
+            syncs, rising PCLK edge); use it only if VENDOR misbehaves.
+
+        config BRD_LCD_TIMING_VENDOR
+            bool "Waveshare vendor timings (HPW162 HBP152 HFP48 VPW45 VBP13 VFP3, PCLK falling)"
+        config BRD_LCD_TIMING_PORSSISAHKO
+            bool "Porssisahko fallback timings (HPW48 HBP128 HFP40 VPW3 VBP45 VFP13, PCLK rising)"
+    endchoice
+
+    config BRD_LCD_PCLK_MHZ
+        int "RGB pixel clock (MHz)"
+        range 6 40
+        default 21
+        help
+            Start at 21. Proven range 12 (very stable) to 30 (vendor demo).
+            Final value is chosen in M1 from the drift test.
+
+    config BRD_LCD_BOUNCE_ROWS
+        int "Bounce buffer height in rows (internal SRAM, 2 buffers of 1024 x rows x 2 B)"
+        range 4 40
+        default 10
+        help
+            Try 20 if drift appears while PSRAM is busy.
+
+    config BRD_SD_FREQ_KHZ
+        int "microSD SPI clock (kHz)"
+        range 400 40000
+        default 20000
+
+endmenu

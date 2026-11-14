@@ -9,6 +9,11 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
+#include "sdkconfig.h"
+#if CONFIG_ND_SELFTEST
+#include "brd.h"
+#endif
+
 static const char *TAG = "nav";
 
 void app_main(void)
@@ -31,6 +36,11 @@ void app_main(void)
     ESP_LOGI(TAG, "PSRAM free: %u B (total %u B)",
              (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM),
              (unsigned)heap_caps_get_total_size(MALLOC_CAP_SPIRAM));
+
+#if CONFIG_ND_SELFTEST
+    int failed = brd_selftest_run();
+    ESP_LOGI(TAG, "board self-test finished, %d failed step(s)", failed);
+#endif
 
     for (;;) {
         vTaskDelay(pdMS_TO_TICKS(1000));
