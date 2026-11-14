@@ -53,7 +53,7 @@ esp32-nav-display/
 - `test/host/nd_port_host.c` (T01) implements `nd_port.h` with no-op mutexes and a fake clock (`nd_port_host_set_now(ms)`).
 - Run: `powershell -File tools/test.ps1 [filter]`. It puts `%USERPROFILE%\scoop\apps\gcc\current\bin`, `C:\Espressif\tools\cmake\3.30.2\bin` and `C:\Espressif\tools\ninja\1.12.1` on PATH, configures with Ninja into `test/host/build/`, builds and runs `ctest --output-on-failure`.
 - **Before the harness exists**, compile your tests directly, e.g.
-  `gcc -std=c11 -Wall -Wextra -Werror -I<includes> -IC:/esp/v5.5.4/esp-idf/components/unity/unity/src <sources> C:/esp/v5.5.4/esp-idf/components/unity/unity/src/unity.c test_x.c -lm -o test_x.exe`
+  `gcc -std=c11 -Wall -Wextra -Werror -DUNITY_INCLUDE_DOUBLE -I<includes> -IC:/esp/v5.5.4/esp-idf/components/unity/unity/src <sources> C:/esp/v5.5.4/esp-idf/components/unity/unity/src/unity.c test_x.c -lm -o test_x.exe`
   (add `test/host/nd_port_host.c` if you use the mutex).
 
 ## 4. Data flow
