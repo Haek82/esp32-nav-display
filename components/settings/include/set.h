@@ -146,7 +146,7 @@ typedef enum { SET_VIC_BMV = 0, SET_VIC_ORION = 1, SET_VIC_IP22 = 2, SET_VIC_SLO
     F(AIS_PRX_RANGE,   "ais_prx_rng",  0.25*SET_NM, 10.0, 10.0*SET_NM, "m", "Proximity alarm: range < 0.25 NM") \
     F(AIS_PRX_SOG,     "ais_prx_sog",  0.5*SET_KN, 0.0, 5.0*SET_KN, "m/s", "Proximity exempt if target SOG < 0.5 kn and anchored/moored") \
     F(AIS_REST_SOG,    "ais_rest_sog", 0.5*SET_KN, 0.0, 5.0*SET_KN, "m/s", "No CPA alarm when both own and target SOG < 0.5 kn (F-AIS-8)") \
-    F(AIS_HARBOUR_S,   "ais_harb_s",   60.0*SET_MIN, 60.0, 86400.0, "s", "Harbour mode mute time, 1 h") \
+    F(AIS_HARBOUR_S,   "ais_harb_s",   60.0*SET_MIN, 0.0, 86400.0, "s", "Harbour mode mute time, 1 h; 0 = no timer (until switched off)") \
     F(AIS_ACK_CPA,     "ais_ack_cpa",  0.2*SET_NM, 1.0, 5.0*SET_NM, "m", "Ack re-alarms when CPA becomes 0.2 NM smaller (F-AIS-9)") \
     F(AIS_ACK_TCPA_K,  "ais_ack_tk",   0.5, 0.1, 0.99, "", "Ack re-alarms when TCPA falls to this fraction (halves)") \
     F(AIS_LOST_A_S,    "ais_lost_a",   3.0*SET_MIN, 30.0, 7200.0, "s", "Class A target lost after 3 min (F-AIS-2)") \

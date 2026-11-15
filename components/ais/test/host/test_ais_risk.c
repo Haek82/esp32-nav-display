@@ -214,6 +214,28 @@ static void test_aton_no_alarm_by_default(void)
     TEST_ASSERT_EQUAL(AIS_RISK_PROXIMITY, risk_of(992441234));
 }
 
+static void test_harbour_mode_no_timer(void)
+{
+    ais_config_t c;
+    ais_config_default(&c);
+    c.harbour_ms = 0;                                            /* 0 = no timer */
+    ais_set_config(&g_ais, &c);
+    send_pos(M1, N2K_AIS_CLASS_B, 0, 6500, 0, -5, T0);
+    step_own(OWN_V, 0, T0);
+    TEST_ASSERT_EQUAL(AIS_RISK_DANGER, risk_of(M1));
+    ais_set_harbour_mode(&g_ais, true, T0);
+    TEST_ASSERT_EQUAL_UINT32(AIS_HARBOUR_NO_TIMER, ais_harbour_remaining_ms(&g_ais, T0 + 1000));
+    nd_time_ms_t late = T0 + 7ull * 24 * 3600 * 1000;           /* a week later: still on */
+    send_pos(M1, N2K_AIS_CLASS_B, 0, 6500, 0, -5, late);
+    step_own(OWN_V, 0, late);
+    TEST_ASSERT_TRUE(ais_harbour_mode(&g_ais, late));
+    TEST_ASSERT_EQUAL(AIS_RISK_NONE, risk_of(M1));
+    ais_set_harbour_mode(&g_ais, false, late);                   /* switched off by hand */
+    step_own(OWN_V, 0, late + 1000);
+    TEST_ASSERT_FALSE(ais_harbour_mode(&g_ais, late + 1000));
+    TEST_ASSERT_EQUAL(AIS_RISK_DANGER, risk_of(M1));
+}
+
 static void test_harbour_mode_and_expiry(void)
 {
     send_pos(M1, N2K_AIS_CLASS_B, 0, 6500, 0, -5, T0);
@@ -453,6 +475,7 @@ int main(void)
     RUN_TEST(test_anchored_moored_proximity_exception);
     RUN_TEST(test_aton_no_alarm_by_default);
     RUN_TEST(test_harbour_mode_and_expiry);
+    RUN_TEST(test_harbour_mode_no_timer);
     RUN_TEST(test_ack_silences_until_tcpa_halves);
     RUN_TEST(test_ack_retriggers_when_cpa_shrinks_0_2nm);
     RUN_TEST(test_ack_cpa_retrigger_clean);

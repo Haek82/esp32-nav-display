@@ -325,7 +325,8 @@ void ais_set_harbour_mode(ais_t *a, bool on, nd_time_ms_t now)
 {
     if (!a) return;
     a->harbour = on;
-    a->harbour_until = on ? now + a->cfg.harbour_ms : 0;
+    /* harbour_ms == 0: no timer, stays on until switched off (owner request). */
+    a->harbour_until = !on ? 0 : (a->cfg.harbour_ms ? now + a->cfg.harbour_ms : AIS_HARBOUR_FOREVER);
 }
 
 bool ais_harbour_mode(const ais_t *a, nd_time_ms_t now)
@@ -335,7 +336,10 @@ bool ais_harbour_mode(const ais_t *a, nd_time_ms_t now)
 
 uint32_t ais_harbour_remaining_ms(const ais_t *a, nd_time_ms_t now)
 {
-    return ais_harbour_mode(a, now) ? (uint32_t)(a->harbour_until - now) : 0;
+    if (!ais_harbour_mode(a, now)) return 0;
+    if (a->harbour_until == AIS_HARBOUR_FOREVER) return AIS_HARBOUR_NO_TIMER;
+    uint64_t rem = a->harbour_until - now;
+    return rem >= AIS_HARBOUR_NO_TIMER ? AIS_HARBOUR_NO_TIMER - 1u : (uint32_t)rem;
 }
 
 bool ais_own_valid(const ais_t *a) { return a && a->own_valid; }

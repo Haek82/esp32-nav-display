@@ -51,7 +51,7 @@ typedef struct {
     double prox_range_m;        /**< default 0.25 NM */
     /* F-AIS-8 */
     double rest_speed_mps;      /**< "at rest" below this SOG, default 0.5 kn */
-    uint32_t harbour_ms;        /**< harbour mode duration, default 1 h */
+    uint32_t harbour_ms;        /**< harbour mode duration, default 1 h; 0 = no timer (on until switched off) */
     bool rest_suppresses_proximity; /**< both at rest also mutes the proximity rule (default false) */
     bool aton_alarms;           /**< AtoN can raise Danger/Warning/Proximity (default false) */
     /* F-AIS-9 */
@@ -149,7 +149,9 @@ nd_err_t ais_ack(ais_t *ais, uint32_t mmsi);
 /** Harbour mode (F-AIS-8): on = mute everything except SART for cfg.harbour_ms from `now`. */
 void     ais_set_harbour_mode(ais_t *ais, bool on, nd_time_ms_t now);
 bool     ais_harbour_mode(const ais_t *ais, nd_time_ms_t now);
-/** Remaining ms of harbour mode, 0 if off. */
+#define AIS_HARBOUR_FOREVER  UINT64_MAX   /**< harbour_until value for "no timer" */
+#define AIS_HARBOUR_NO_TIMER UINT32_MAX   /**< ais_harbour_remaining_ms(): on without a timer */
+/** Remaining ms of harbour mode, 0 if off, AIS_HARBOUR_NO_TIMER if on without a timer. */
 uint32_t ais_harbour_remaining_ms(const ais_t *ais, nd_time_ms_t now);
 
 /** true if own position was valid at the last step. */

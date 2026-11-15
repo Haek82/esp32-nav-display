@@ -975,7 +975,11 @@ static void top_refresh(void)
     const ui_theme_t *th = ui_theme();
     char b[40];
     if (s_st.harbour) {
-        snprintf(b, sizeof b, "Harbour " MIDDOT " %lu min", (unsigned long)s_st.harb_min);
+        if (s_st.harb_min == 0) {   /* AIS_HARBOUR_NO_TIMER, see harb_minutes() */
+            snprintf(b, sizeof b, "Harbour " MIDDOT " ON");
+        } else {
+            snprintf(b, sizeof b, "Harbour " MIDDOT " %lu min", (unsigned long)s_st.harb_min);
+        }
         set_txt(s_lbl_harb, b);
         ui_set_tone(s_lbl_harb, UI_TONE_WARN);
         lv_obj_set_style_border_color(s_btn_harb, th->warn, 0);
@@ -1060,6 +1064,14 @@ static void row_cb(lv_event_t *e)
     }
 }
 
+/* Remaining minutes for the button text; 0 = on without a timer. */
+static uint32_t harb_minutes(uint32_t rem_ms)
+{
+    if (rem_ms == AIS_HARBOUR_NO_TIMER) return 0;
+    uint32_t m = (rem_ms + 59999u) / 60000u;
+    return m ? m : 1u;
+}
+
 static void harbour_cb(lv_event_t *e)
 {
     (void)e;
@@ -1070,7 +1082,7 @@ static void harbour_cb(lv_event_t *e)
     uint32_t rem = ais_harbour_remaining_ms(&g_app.ais, now);
     app_unlock();
     s_st.harbour = !on;
-    s_st.harb_min = (rem + 59999u) / 60000u;
+    s_st.harb_min = harb_minutes(rem);
     top_refresh();
 }
 
@@ -1225,7 +1237,7 @@ static void ais_update(const bd_snapshot_t *snap, nd_time_ms_t now)
     s_st.ep = ais_cpa_based_on_ep(&g_app.ais);
     s_st.own_ok = ais_own_valid(&g_app.ais);
     s_st.harbour = ais_harbour_mode(&g_app.ais, now);
-    s_st.harb_min = (ais_harbour_remaining_ms(&g_app.ais, now) + 59999u) / 60000u;
+    s_st.harb_min = harb_minutes(ais_harbour_remaining_ms(&g_app.ais, now));
     size_t ns = ais_sorted(&g_app.ais, AIS_SORT_RISK, s_slot, AIS_MAX_TARGETS);
     uint32_t n = 0;
     for (size_t i = 0; i < ns; i++) {
