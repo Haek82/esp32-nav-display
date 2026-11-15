@@ -14,6 +14,16 @@
  * Locking: alarm, navcore, AIS and engine are single-threaded libraries.
  * Every call into them takes app_lock(). Callbacks they make (event sinks,
  * alarm outputs) never block: events go to a queue, outputs to UI hooks.
+ *
+ * LOCK ORDER (deadlock rule): n2k_bus_lock() -> app_lock() -> app_rings_lock().
+ * The N2K RX task holds the bus lock while it calls the AIS callback, which
+ * takes app_lock(). So never call n2k_bus_lock() while holding app_lock():
+ * UI code that shows N2K diagnostics must copy what it needs from the bus
+ * first, release it, and only then take app_lock().
+ *
+ * Engine counters: app_cfg_save_engine() runs automatically only while the
+ * engine runs. After "service done" or a counter reset, the UI must call it
+ * itself (with eng_get_persist()).
  */
 #pragma once
 
