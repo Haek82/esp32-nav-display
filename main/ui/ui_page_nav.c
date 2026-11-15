@@ -13,6 +13,7 @@
  * Memory: two 180-point rings of nd_pos_t (5.8 KB static), no canvas; the plot is a
  * custom draw event on one plain object. All widgets are created once.
  */
+#include "esp_attr.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -47,7 +48,7 @@ typedef struct {
     double lat, lon;   /* NAN = no sample in this slot */
 } trk_pt_t;
 
-static trk_pt_t s_gps[TRK_N], s_ep[TRK_N];
+static EXT_RAM_BSS_ATTR trk_pt_t s_gps[TRK_N], s_ep[TRK_N];   /* PSRAM, internal RAM is scarce */
 static int s_trk_head;    /* next slot to write */
 static int s_trk_cnt;
 
@@ -1331,4 +1332,6 @@ const ui_page_t ui_page_nav = {
     .on_hide = nav_on_hide,
     .on_theme = nav_on_theme,
     .update_ms = 1000,
+    .eager = true,       /* the 10 s track timer must run from power-on: the plot is most
+                            needed right after a jamming event, maybe before anyone opened Nav */
 };

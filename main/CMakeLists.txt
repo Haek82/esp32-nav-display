@@ -8,6 +8,7 @@ set(UI_SRCS
     "ui/ui_fmt.c"
     "ui/ui_frame.c"
     "ui/ui_pages.c"
+    "ui/ui_lvmem.c"
     "ui/fonts/nd_num_24.c"
     "ui/fonts/nd_num_34.c"
     "ui/fonts/nd_num_42.c"

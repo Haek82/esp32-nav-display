@@ -112,6 +112,13 @@ typedef struct ui_page {
     void (*on_hide)(void);              /**< optional */
     void (*on_theme)(void);             /**< optional: theme changed, redraw custom colours */
     uint16_t update_ms;                 /**< 0 = 500 ms; 200 = 5 Hz (wind needle) */
+    /** Create at boot instead of on first show, so page-owned timers and history
+     *  (e.g. the Nav 30-min track) run from power-on. */
+    bool eager;
+    /** Also call update() at 1 Hz while the page is hidden (requires eager), for
+     *  pages that build statistics from their own samples (e.g. Wind 10-min gust/shift).
+     *  Hidden objects are not redrawn, so this is cheap. */
+    bool bg_update;
 } ui_page_t;
 
 /** Page indices = tab order = SET_UI_PAGE values. */

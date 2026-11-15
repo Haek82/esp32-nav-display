@@ -81,6 +81,11 @@ static void run_update(int idx)
 void ui_pages_init(lv_obj_t *content)
 {
     s_content = content;
+    for (int i = 0; i < UI_PAGE_COUNT; i++) {
+        if (page(i)->eager) {
+            ensure_created(i);   /* history and timers from power-on */
+        }
+    }
     int idx = set_get_i(SET_UI_PAGE);
     if (idx < 0 || idx >= UI_PAGE_COUNT) {
         idx = UI_PAGE_DASH;
@@ -128,6 +133,12 @@ void ui_pages_tick(const ui_tick_t *t)
 {
     s_snap = t->snap;
     s_now = t->now;
+    for (int i = 0; i < UI_PAGE_COUNT; i++) {   /* background statistics of hidden pages */
+        if (i != s_cur && s_slot[i].root && page(i)->bg_update &&
+            s_now - s_slot[i].last_update >= 1000) {
+            run_update(i);
+        }
+    }
     if (s_cur < 0) {
         return;
     }
