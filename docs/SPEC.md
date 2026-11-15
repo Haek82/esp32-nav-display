@@ -396,6 +396,7 @@ No fallback heading source exists on this boat in v1.0 (COG is useless when GNSS
 
 - F-AIS-8 Suppression: targets with SOG < 0.5 kn and own SOG < 0.5 kn don't raise CPA alarms (both at rest, e.g. in harbour). A **"Harbour mode"** toggle mutes AIS alarms for 1 h except SART.
 - F-AIS-9 Acknowledging an alarm silences it **for that target** until its CPA becomes ≥ 0.2 NM smaller or its TCPA halves.
+- F-AIS-10 (decided in T23) Aids to navigation (129041) raise no alarms by default (setting `aton_alarms`). A target flagged `pos?` (§6.8) gets no risk level at all, proximity included, until 3 consistent reports; SART/MOB/EPIRB are always alarmed. Parallel or diverging tracks (TCPA undefined or < 0) carry no CPA risk; only the proximity rule can apply.
 
 ---
 
