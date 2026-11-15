@@ -80,7 +80,9 @@ set_theme_t ui_theme_id(void);
 void ui_theme_set(set_theme_t t, bool persist);
 
 /** Text/foreground tones. Never the only cue: pair with text or a shape. */
-typedef enum { UI_TONE_TX = 0, UI_TONE_DIM, UI_TONE_ACC, UI_TONE_OK, UI_TONE_WARN, UI_TONE_AL, UI_TONE_COUNT } ui_tone_t;
+typedef enum { UI_TONE_TX = 0, UI_TONE_DIM, UI_TONE_ACC, UI_TONE_OK, UI_TONE_WARN, UI_TONE_AL,
+               UI_TONE_STBD, UI_TONE_PORT,   /* starboard green / port red (follow the theme) */
+               UI_TONE_COUNT } ui_tone_t;
 /** Make obj's text colour follow a tone (and its theme). Safe to call every tick. */
 void ui_set_tone(lv_obj_t *obj, ui_tone_t tone);
 
@@ -165,6 +167,10 @@ bool ui_get(const bd_snapshot_t *s, nd_field_t f, nd_time_ms_t now, double *v);
 
 /* Each formatter writes the number (no unit) or "---" when stale; returns true if fresh. */
 bool ui_fmt_speed(char *buf, size_t n, const bd_snapshot_t *s, nd_field_t f, nd_time_ms_t now);  /**< "6.4" kn/m/s/km/h */
+/** Speed in m/s (computed value, not a field) -> display unit. NAN -> "---". */
+void ui_fmt_speed_ms(char *buf, size_t n, double ms);
+/** m/s -> number in the display speed unit (for charts). */
+double ui_speed_disp(double ms);
 bool ui_fmt_depth(char *buf, size_t n, const bd_snapshot_t *s, nd_field_t f, nd_time_ms_t now);  /**< "18.4" m/ft */
 bool ui_fmt_temp(char *buf, size_t n, const bd_snapshot_t *s, nd_field_t f, nd_time_ms_t now);   /**< "14.2" C/F from kelvin */
 bool ui_fmt_angle(char *buf, size_t n, const bd_snapshot_t *s, nd_field_t f, nd_time_ms_t now);  /**< bearing 0..359 */

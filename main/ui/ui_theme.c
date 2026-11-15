@@ -49,7 +49,8 @@ static void set_styles(void)
 
     lv_style_set_text_color(&s_lbl, k->dim);
 
-    const lv_color_t tones[UI_TONE_COUNT] = { k->tx, k->dim, k->acc, k->ok, k->warn, k->al };
+    const lv_color_t tones[UI_TONE_COUNT] = { k->tx, k->dim, k->acc, k->ok, k->warn, k->al,
+                                              k->stbd, k->port };
     for (int i = 0; i < UI_TONE_COUNT; i++) {
         lv_style_set_text_color(&s_tone[i], tones[i]);
     }
@@ -117,7 +118,8 @@ const char *ui_theme_name(set_theme_t t)
 void ui_set_tone(lv_obj_t *obj, ui_tone_t tone)
 {
     const ui_theme_t *k = &s_theme;
-    const lv_color_t tones[UI_TONE_COUNT] = { k->tx, k->dim, k->acc, k->ok, k->warn, k->al };
+    const lv_color_t tones[UI_TONE_COUNT] = { k->tx, k->dim, k->acc, k->ok, k->warn, k->al,
+                                              k->stbd, k->port };
     if (lv_color_eq(lv_obj_get_style_text_color(obj, LV_PART_MAIN), tones[tone])) {
         return;   /* already shows this tone: no style churn, no redraw */
     }

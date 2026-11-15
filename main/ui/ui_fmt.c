@@ -69,6 +69,24 @@ bool ui_fmt_speed(char *buf, size_t n, const bd_snapshot_t *s, nd_field_t f, nd_
     return true;
 }
 
+double ui_speed_disp(double ms)
+{
+    switch (s_units.speed) {
+    case SET_SPEED_MS:  return ms;
+    case SET_SPEED_KMH: return ms * 3.6;
+    default:            return nm_ms_to_kn(ms);
+    }
+}
+
+void ui_fmt_speed_ms(char *buf, size_t n, double ms)
+{
+    if (isnan(ms)) {
+        nodata(buf, n);
+        return;
+    }
+    snprintf(buf, n, "%.1f", ui_speed_disp(ms));
+}
+
 bool ui_fmt_depth(char *buf, size_t n, const bd_snapshot_t *s, nd_field_t f, nd_time_ms_t now)
 {
     double v;
