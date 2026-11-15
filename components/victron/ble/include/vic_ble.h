@@ -1,0 +1,43 @@
+/**
+ * @file vic_ble.h
+ * @brief Victron Instant Readout BLE scanner (NimBLE observer). TARGET ONLY.
+ *
+ * UNCOMPILED: written against ESP-IDF 5.5.4 NimBLE, not built in the restricted
+ * root build. Verify at HW-4.
+ *
+ * Call order: bd_init(), settings loaded, then vic_ble_start().
+ * After settings change (MAC / key edited, config.json imported) call
+ * vic_ble_reconfigure(). Results go to boatdata via the mapper in vic_map.h;
+ * status for Settings -> Victron comes from vic_map_get_status() and
+ * vic_map_unconf_*().
+ *
+ * Keys are never logged; the log shows slot numbers and error classes only.
+ */
+#pragma once
+
+#include <stdbool.h>
+
+#include "esp_err.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/** Passive scan: interval 320 ms (0x0200 * 0.625 ms), window 96.25 ms (0x009A) = 30 % duty. */
+#define VIC_SCAN_ITVL   0x0200
+#define VIC_SCAN_WINDOW 0x009A
+
+/** Init NimBLE (first call only), load slots from settings and start scanning. */
+esp_err_t vic_ble_start(void);
+
+/** Stop scanning (NimBLE stays initialised). Idempotent. */
+esp_err_t vic_ble_stop(void);
+
+/** Re-read the three MAC/key slots from settings; takes effect immediately. */
+esp_err_t vic_ble_reconfigure(void);
+
+bool vic_ble_is_running(void);
+
+#ifdef __cplusplus
+}
+#endif

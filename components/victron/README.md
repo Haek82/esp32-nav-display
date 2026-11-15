@@ -37,3 +37,15 @@ negative, `soc_pct` is 0..100. "Not available" is NAN (state/error: 0xFF).
   library's check on the signed value can never trigger.
 - Orion XS NA is 0xFFFF for all four analogue fields (per esphome PR #54).
 - AES is not constant-time; the key is a user-supplied advertisement key, never logged.
+
+## ble/ (T26)
+
+- `ble/include/vic_map.h`, `ble/src/vic_map.c` (pure C, host-tested): `vic_map_record(slot, rec, rssi, now)`
+  writes bd fields with `ND_SRC_BLE(slot)`. SOC is converted to 0..1. NAN and 0xFF state/error
+  values are not written (the field goes stale). Starter V only when aux mode = starter. A record
+  type that does not match the slot (0 BMV 0x02, 1 Orion 0x0F, 2 IP22 0x08) is rejected
+  (`VIC_ERR_TYPE`). Per-slot status (last seen, RSSI, adverts/min, last error) and a list of up to
+  8 unconfigured Victron devices (MAC, model id, record type; deduped, oldest evicted).
+- `ble/include/vic_ble.h`, `ble/src/vic_ble.c` (target only, **uncompiled**): NimBLE passive scan,
+  duplicates allowed, interval 320 ms / window 96.25 ms (30 % duty). `vic_ble_start/stop/reconfigure`.
+  The MAC in settings is in text order; NimBLE gives it LSB first, so it is reversed when compared.
