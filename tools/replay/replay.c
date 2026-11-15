@@ -470,6 +470,13 @@ static void nav_step(nd_time_ms_t now)
                 s_samples_first ? "" : ",\n", sec, nc_state_name(integ), st.ep_valid ? "true" : "false",
                 (unsigned)st.flags, (unsigned)st.bits, (int)csrc);
         s_samples_first = 0;
+        {
+            nd_value_t e1, e2, e3;
+            bool fv = bd_get(ND_F_EP_LAT, &e1) && bd_get(ND_F_EP_LON, &e2) && bd_get(ND_F_EP_RADIUS, &e3) &&
+                      bd_is_fresh(&e1, ND_F_EP_LAT, now) && bd_is_fresh(&e2, ND_F_EP_LON, now) &&
+                      bd_is_fresh(&e3, ND_F_EP_RADIUS, now) && isfinite(e1.v) && isfinite(e3.v);
+            fprintf(s_smp, ",\"ep_fields_valid\":%s", fv ? "true" : "false");
+        }
         jnum(s_smp, "ep_err_m", ep_err);
         jnum(s_smp, "best_err_m", best_err);
         jnum(s_smp, "r_m", st.ep_valid ? st.r_m : NAN);

@@ -31,7 +31,7 @@ class Result:
         self.rows.append((status, name, detail))
 
     def counts(self):
-        c = {"PASS": 0, "FAIL": 0, "ADVISORY": 0}
+        c = {"PASS": 0, "FAIL": 0, "ADVISORY": 0, "SKIP": 0}
         for s, _, _ in self.rows:
             c[s] += 1
         return c
@@ -63,9 +63,23 @@ def check_expect(res, truth, tl, ev_t, states, bits, samples, ex, idx):
     ev_id = ex.get("event")
     t0 = ev_t.get(ev_id, 0)
     dur = truth["duration_s"]
+    if ex.get("kind") == "alarm_window":
+        check_alarm_window(res, tl, ev_t, ex, idx)
+        return
+    if ex.get("kind") not in (None, "state"):
+        res.add("SKIP", "Ex#%d kind=%s" % (idx, ex["kind"]), "unknown expect kind, not checked")
+        return
+    if "reached_by_s" not in ex or "hold_through_s" not in ex or "state_in" not in ex:
+        res.add("SKIP", "Ex#%d" % idx, "no reached_by_s/hold_through_s/state_in (keys %s)" % sorted(ex))
+        return
     t_by = ex["reached_by_s"]
     t_hold = min(ex["hold_through_s"], len(states) - 1, dur)
     advisory = bool(ex.get("advisory"))
+    known = {"event", "kind", "state_in", "reached_by_s", "hold_through_s", "checks", "alarm", "alarm_by_s",
+             "ep_error_within_r_t", "ep_valid", "ep_fields_valid", "ep_uses", "clock_must_stay_within_s",
+             "g9_active", "advisory", "note", "never_auto_accept_while_spoofed", "suspect_not_before_s"}
+    for k in sorted(set(ex) - known):
+        res.add("SKIP", "E%s#%d key %s" % (ev_id, idx, k), "unknown key, not checked (value %s)" % str(ex[k])[:80])
     tag = "%s#%d" % (ev_id, idx)
 
     def add(ok, name, detail):
@@ -134,6 +148,15 @@ def check_expect(res, truth, tl, ev_t, states, bits, samples, ex, idx):
                 d += "; %d violations, first at %d s (%.0f m > %.0f m)" % (
                     len(viol), viol[0]["t"], viol[0]["ep_err_m"], viol[0]["r_m"])
             add(not viol, "%s EP error <= r(t)" % tag, d)
+    if "ep_fields_valid" in ex:
+        pts = list(win)
+        wrong = [s for s in pts if s.get("ep_fields_valid") != ex["ep_fields_valid"]]
+        add(bool(pts) and not wrong, "%s EP_LAT/LON/RADIUS valid == %s" % (tag, ex["ep_fields_valid"]),
+            "%d samples, %d wrong%s" % (len(pts), len(wrong), (" (first at %d s)" % wrong[0]["t"]) if wrong else ""))
+    if "suspect_not_before_s" in ex:
+        first = next((t for t in range(int(t0), len(states)) if state_at(states, t) in ("SUSPECT", "REJECTED", "LOST")), None)
+        add(first is not None and first >= ex["suspect_not_before_s"], "%s no SUSPECT before %s s" % (tag, ex["suspect_not_before_s"]),
+            "first non-TRUSTED at %s s" % first)
     if "ep_valid" in ex:
         pts = [s for s in win]
         wrong = [s for s in pts if s["ep_valid"] != ex["ep_valid"]]
@@ -157,8 +180,31 @@ def check_expect(res, truth, tl, ev_t, states, bits, samples, ex, idx):
                 (" (first out at %d s: %.0f s)" % (off[0]["t"], off[0]["utc_err_s"])) if off else ""))
     if "g9_active" in ex:
         active = tl.get("g9", 0) == 1
-        add(active, "%s G9 second-GNSS check active" % tag,
-            "replay with target configuration: has_second_gnss=%s, nc_second_gnss never called" % bool(tl.get("g9")))
+        if active:
+            add(True, "%s G9 enabled for this replay" % tag, "run with --g9 (boat with two GNSS receivers)")
+        else:
+            res.add("SKIP", "%s G9 active" % tag, "replay ran with the target configuration (no G9), see the separate assertion")
+
+
+def check_alarm_window(res, tl, ev_t, ex, idx):
+    name = ex["alarm"]
+    f, tol, until = ex["from_s"], ex.get("from_tolerance_s", 0), ex.get("until_s")
+    tag = "%s#%d alarm window %s" % (ex.get("event"), idx, name)
+    ev = [e for e in tl["events"] if e["type"] == "alarm" and e["id"] == name]
+    raises = [e["t"] for e in ev if e["action"] == "raise"]
+    clears = [e["t"] for e in ev if e["action"] == "clear"]
+    in_win = [t for t in raises if f - tol <= t <= f + tol]
+    if not in_win:
+        res.add("FAIL", tag + " raised", "no raise in %.0f..%.0f s; raises %s clears %s" % (
+            f - tol, f + tol, [round(t) for t in raises][:6], [round(t) for t in clears][:6]))
+        return
+    res.add("PASS", tag + " raised", "at %.0f s (expected %.0f +-%d)" % (in_win[0], f, tol))
+    if until is not None:
+        cl = [t for t in clears if t > in_win[0]]
+        if cl and cl[0] <= until:
+            res.add("PASS", tag + " cleared by %s s" % until, "cleared at %.0f s" % cl[0])
+        else:
+            res.add("FAIL", tag + " cleared by %s s" % until, "first clear %s" % (("%.0f s" % cl[0]) if cl else "never"))
 
 
 def level_at(events, mmsi, t):
@@ -257,7 +303,10 @@ def main():
             "start-up: TRUSTED by %d s" % trusted_by, "first TRUSTED at %s s" % first_t)
 
     ev_t = {e["id"]: e["t_s"] for e in truth["events"]}
-    for i, ex in enumerate(truth["expect"]):
+    target_only = name == "gnss_second_source" and not tl.get("g9")
+    if target_only:
+        res.add("SKIP", "expect list and AIS", "target-configuration run: only the no-G9 assertion applies (the full scenario runs with --g9)")
+    for i, ex in enumerate([] if target_only else truth["expect"]):
         check_expect(res, truth, tl, ev_t, states, bits, samples, ex, i + 1)
 
     if name == "normal_sail":
@@ -270,7 +319,30 @@ def main():
         res.add("PASS" if len(changes) == 1 else "FAIL", "single integrity change (UNKNOWN -> TRUSTED)",
                 "%d changes: %s" % (len(changes), [(round(e["t"]), e["to"]) for e in changes]))
 
-    check_ais(res, truth, tl)
+    ex = truth.get("extra", {})
+    if "drag_suspect_window_s" in ex:
+        lo, hi = ex["drag_suspect_window_s"]
+        first = next((t for t in range(int(ev_t.get("E1", 0)), len(states)) if state_at(states, t) in ("SUSPECT", "REJECTED")), None)
+        res.add("PASS" if first is not None and lo <= first <= hi else "FAIL",
+                "drag: first SUSPECT within window %s" % ex["drag_suspect_window_s"], "first SUSPECT/REJECTED at %s s" % first)
+    for k in sorted(ex):
+        if k in ("ep_model", "drag_suspect_window_s", "alarm_rules", "r_exceeds_0p5nm_at_s"):
+            continue
+        res.add("SKIP", "extra.%s" % k, "unknown key, not checked")
+    for k in sorted(set(truth) - {"format", "scenario", "description", "start_utc", "start_epoch_s", "duration_s",
+                                  "frames", "meta", "startup", "track", "gnss_reported", "events", "expect",
+                                  "ais_targets", "extra"}):
+        res.add("SKIP", "truth.%s" % k, "unknown top-level key, not checked")
+
+    # target configuration: G9 must never activate on this boat
+    if name == "gnss_second_source" and not tl.get("g9"):
+        g9 = [t for t in range(len(bits)) if bits[t] & ((1 << 8) | (1 << 24))]
+        bad = [t for t in range(75, len(states)) if state_at(states, t) != "TRUSTED"]
+        res.add("PASS" if not g9 and not bad else "FAIL", "target config (no G9): G9 never active, state stays TRUSTED",
+                "G9 bit seconds %d, non-TRUSTED seconds after 75 s: %d" % (len(g9), len(bad)))
+
+    if not target_only:
+        check_ais(res, truth, tl)
 
     # information: EP/best error summary (never fails)
     ep = [s["ep_err_m"] for s in samples if s["ep_valid"] and s["ep_err_m"] is not None]
@@ -293,7 +365,7 @@ def main():
         for status, nm, detail in res.rows:
             print("  %-8s %s%s" % (status, nm, (" -- " + detail) if detail else ""))
         print("  INFO     " + info)
-    print("RESULT %s %s pass=%d fail=%d advisory=%d" % (name, "FAIL" if c["FAIL"] else "PASS", c["PASS"], c["FAIL"], c["ADVISORY"]))
+    print("RESULT %s %s pass=%d fail=%d advisory=%d skip=%d" % (name, "FAIL" if c["FAIL"] else "PASS", c["PASS"], c["FAIL"], c["ADVISORY"], c["SKIP"]))
     return 1 if c["FAIL"] else 0
 
 

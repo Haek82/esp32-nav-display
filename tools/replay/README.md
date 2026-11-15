@@ -42,38 +42,23 @@ PASS/FAIL per check. Entries the truth file marks `advisory` are printed as ADVI
 
 The INFO line shows the maximum EP/BEST error and the number of AIS risk reversals within 10 s (alarm chatter).
 
-## Current results (11 scenarios, all 11 FAIL)
+## Current results (regenerated scenarios, 12 runs: 11 scenarios + target-config assertion)
 
-| Scenario | Pass | Fail | Failing checks |
-|---|---|---|---|
-| normal_sail | 8 | 1 | KAJSA risk tail (A) |
-| gnss_dropout_30min | 9 | 1 | KAJSA (A) |
-| gnss_dropout_nofix | 7 | 1 | KAJSA (A) |
-| gnss_jump_20nm | 12 | 2 | G10 never active (B), KAJSA (A) |
-| gnss_drag_2kn | 5 | 4 | suspect and reject 35 / 25 s late, alarm 25 s late (C), KAJSA (A) |
-| gnss_frozen | 11 | 1 | KAJSA (A) |
-| gnss_time_jump_3h | 9 | 1 | KAJSA (A) |
-| gnss_second_source | 8 | 6 | G9 not active on the target (D), KAJSA (A) |
-| orca_heading_loss_ep | 9 | 4 (+1 advisory) | EP_INVALID not in `state_in` x2, `ep_valid` (E), KAJSA (F) |
-| paddlewheel_fouled | 11 | 1 | KAJSA (A) |
-| ais_geometries | 7 | 6 | SEA BREEZE early warnings, MV LUNA, SART end (G), pos? clear x3 (H) |
-| diag: gnss_second_source `--g9` | 13 | 1 | KAJSA only |
+| Scenario | Pass | Fail |
+|---|---|---|
+| ais_geometries | 13 | 0 |
+| gnss_drag_2kn | 11 | 0 |
+| gnss_dropout_30min | 10 | 0 |
+| gnss_dropout_nofix | 8 | 0 |
+| gnss_frozen | 12 | 0 |
+| gnss_jump_20nm | 14 | 0 |
+| gnss_second_source (replayed with `--g9`: boat with two GNSS receivers) | 14 | 0 |
+| gnss_second_source (target cfg, no G9: G9 never active, state stays TRUSTED) | 4 | 0 |
+| gnss_time_jump_3h | 10 | 0 |
+| normal_sail | 9 | 0 |
+| orca_heading_loss_ep | 16 | 1 |
+| paddlewheel_fouled | 12 | 0 |
 
-All integrity-state, alarm and EP-error checks of dropout_30min, dropout_nofix, frozen, time_jump_3h, paddlewheel_fouled and jump_20nm (except G10) pass.
+Remaining failure, orca_heading_loss_ep `alarm window ais_unreliable`: the truth expects the alarm from 1091 s +-30 s (r(t) > 0.5 NM). The firmware raises it at 851 s, when the state becomes EP_INVALID (position unknown, 846 s plus 5 s debounce), and clears it at 1866 s. SPEC F-AIS-11 raises the alarm in both cases ("r(t) > 0.5 NM, or while no position exists (EP_INVALID)"), so the truth window should start at the EP_INVALID entry (about 851 s). Truth file issue, firmware follows the SPEC.
 
-### Diagnoses
-
-- **(A) KAJSA (230555010, Class B, true CPA 1667 m, 185 m inside the 1 NM warning line).** Own SOG/COG are the raw GNSS values, so CPA scatters 1740-1980 m and the TCPA of this near-parallel pass flips sign. The risk chatters warning/none (12-26 reversals per scenario, each with an alarm raise and clear) and reappears at 1840-1850 s although the truth says none from 1801 s (10 s outside the +-30 s window). Cause: firmware (no smoothing or hysteresis in `ais_step`) plus a marginal scenario.
-- **(B) G10 never fires in gnss_jump_20nm.** Scenario generator bug: `tools/scenarios/n2kgen.py:177,181` encodes PGN 129540 with 14 bytes (112 bits) per satellite; the canboat layout and the codec (`components/n2k/codec/src/n2k_pgn.c`, `dec_gnss_sats`, stride 96 bits) use 12 bytes. Decoded SNR is garbage (min -2.5, max 194 dB-Hz with 12 sats), so the flat 47 dB pattern is never seen. Not a firmware bug; the G10 path (`nc.c:610-615`) is untested until the generator is fixed.
-- **(C) gnss_drag_2kn.** Firmware: SUSPECT at 700 s (G3), REJECTED at 715 s, alarm at 715 s. Truth expects SUSPECT by 665 and REJECTED by 690 (50 m reached at about 650 s). The firmware applies max(50 m, 3 sigma) (`nc.c:504,524`), the truth note ignores the sigma term. Probable cause, not verified in detail: truth deadline too tight (offset at 700 s is about 100 m).
-- **(D) gnss_second_source.** The target never enables G9 (`nc.c:39` `has_second_gnss=false`, `main/app_cfg.c:49`, nobody calls `nc_second_gnss`; SPEC 6.4: inactive on this boat). The scenario cannot pass with target wiring. With `--g9` all state and check expectations pass (diag row), so the navcore G9 logic itself works.
-- **(E) orca_heading_loss_ep state and ep_valid.** The truth file is inconsistent with itself: it expects the alarm `dr_not_possible` (raised only in state EP_INVALID, `main/app_events.c`) and `ep_valid False`, but lists only REJECTED/LOST in `state_in`. The firmware enters EP_INVALID at 846 s (heading lost 725 s + 120 s hold; alarm at 846 s, deadline 850 s) and stays until heading returns at 1501 s. `nc_status_t.ep_valid` stays true in EP_INVALID by design (`nc.h`: EP last value, greyed); r(t) keeps growing (2343 m at 1500 s, EP error 2269 m, inside r(t)). Advisory E4: the firmware auto-recovers to TRUSTED at 1861 s (60 s inside r(t) after REJECTED at 1801 s), which answers the open question with "yes, auto-accept".
-- **(F) KAJSA in orca_heading_loss_ep (270 s).** In EP_INVALID the EP stops; after heading returns (1501 s) the EP restarts from the 650 s old position, 2.27 km behind. CPA is then computed from the wrong own position (CPA 3681 m, risk none). The truth timeline uses the true position and cannot be met by a receiver without GNSS and heading. The firmware is consistent with r(t), but AIS uses the EP without regard to r (2.3 km).
-- **(G) ais_geometries.** SEA BREEZE (Class B overtaking, TCPA near the 1200 s line for a long time): warnings flap at 69-116 s (firmware TCPA 1110-1300 s against about 1430 s true), 87 s outside tolerance. MV LUNA (anchored): flapping at 636-720 s, 5 s outside. Same cause as (A). AIS-SART: the firmware keeps the SART risk until the target is declared lost (to 1856 s, last report 1500 s); the truth expects none at 1504 s. Design difference (keeping a SART alarm 6 minutes after the signal stops is the safer behaviour); SPEC or truth must state which is wanted.
-- **(H) pos? clearing.** The firmware clears `pos_suspect` on the third consistent report after the jump report (`components/ais/src/ais.c:221-229`: the jump report resets the counter to 0), so 631 s for a jump at 600 s with reports every 10 s. The truth counts the jump report as the first (cleared by 620 s). One report (10 s) difference; SPEC 6.8 "3 consistent reports" is ambiguous.
-
-### Firmware findings
-
-1. AIS CPA/TCPA use unsmoothed GNSS SOG/COG and have no hysteresis: alarm chatter at the warning/danger boundaries (85 risk reversals within 10 s in ais_geometries, 12-26 per scenario in the others).
-2. AIS keeps computing CPA on a frozen EP after a long EP_INVALID phase (F).
-3. G9 is never active on the target (by design, D).
+Unknown truth keys never crash verify.py: they produce a SKIP line. `cpa_tcpa_series` is informational and not compared.

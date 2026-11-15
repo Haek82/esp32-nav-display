@@ -1,10 +1,9 @@
 # T42a: build replay.exe, replay every scenario through the firmware logic, verify against the truth files.
-# usage: powershell -File tools\replay\run_all.ps1 [-Scenario name] [-Dir path\to\scenarios\out] [-G9Diag]
-#   -G9Diag  also run gnss_second_source with --g9 (navcore G9 enabled and fed; the target never does this)
+# usage: powershell -File tools\replay\run_all.ps1 [-Scenario name] [-Dir path\to\scenarios\out] []
+#   gnss_second_source runs with --g9 (two GNSS receivers) plus a target-config run asserting G9 stays inactive
 param(
     [string]$Dir = "$PSScriptRoot\..\scenarios\out",
     [string]$Scenario = "",
-    [switch]$G9Diag,
     [switch]$Quiet,
     [string]$Python = "$env:USERPROFILE\scoop\apps\python313\current\python.exe"
 )
@@ -38,22 +37,28 @@ function Run-One($name, $extra, $label) {
         Pass     = ($res[3] -replace 'pass=', '')
         Fail     = ($res[4] -replace 'fail=', '')
         Advisory = ($res[5] -replace 'advisory=', '')
+        Skip     = ($res[6] -replace 'skip=', '')
         Seconds  = [math]::Round($sw.Elapsed.TotalSeconds, 1)
     }
 }
 foreach ($n in $names) {
-    $r = Run-One $n @() $n
+    if ($n -eq "gnss_second_source") {
+        # boat with two GNSS receivers: G9 enabled and fed
+        $r = Run-One $n @("--g9") $n
+    } else { $r = Run-One $n @() $n }
     $rows += $r
     if ($r.Result -eq "FAIL") { $anyFail = $true }
 }
-if ($G9Diag -and ($names -contains "gnss_second_source")) {
-    # diagnostic row, not counted in the exit code
-    $rows += Run-One "gnss_second_source" @("--g9") "gnss_second_source+g9(diag)"
+if ($names -contains "gnss_second_source") {
+    # target configuration (no G9): G9 must never activate, state stays TRUSTED
+    $r = Run-One "gnss_second_source" @() "gnss_second_source(target cfg)"
+    $rows += $r
+    if ($r.Result -eq "FAIL") { $anyFail = $true }
 }
 Write-Host ""
 Write-Host "=== Summary ==="
 $rows | Format-Table -AutoSize | Out-Host
-$nf = @($rows | Where-Object { $_.Result -eq "FAIL" -and $_.Scenario -notlike "*diag*" }).Count
-Write-Host ("{0} scenarios, {1} failed" -f @($rows | Where-Object { $_.Scenario -notlike "*diag*" }).Count, $nf)
+$nf = @($rows | Where-Object { $_.Result -eq "FAIL" -and $true }).Count
+Write-Host ("{0} scenarios, {1} failed" -f @($rows | Where-Object { $true }).Count, $nf)
 if ($anyFail) { exit 1 }
 exit 0

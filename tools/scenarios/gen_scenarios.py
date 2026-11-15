@@ -730,8 +730,9 @@ def scenarios(normal_dur):
                               ex("E3", ["LOST", "REJECTED"], 1506, 1800, note="heading back, GNSS still silent: LOST (G1)"),
                               ex("E4", ["TRUSTED"], 1885, 3000, note="auto-recovery allowed: GNSS inside r(t) for 60 s"),
                               {"event": "E2", "kind": "alarm_window", "alarm": "ais_unreliable",
-                               "from_s": R_AIS, "from_tolerance_s": 30, "until_s": 1885,
-                               "note": "AIS collision check unreliable while EP uncertainty > 0.5 NM (r model in extra.ep_model)"}],
+                               "from_s": min(R_AIS, 846 + 5), "from_tolerance_s": 30, "until_s": 1885,
+                               "note": "SPEC F-AIS-11: raised while EP uncertainty > 0.5 NM OR while no position exists "
+                                       "(EP_INVALID, entered at 846 s = heading loss + 120 s hold; + 5 s debounce), whichever first"}],
                       extra={"ep_model": EP_MODEL, "r_exceeds_0p5nm_at_s": R_AIS}))
 
     S.append(Scenario("paddlewheel_fouled", 3000, "Paddlewheel fouled: STW 0.2 kn from 600 s while SOG about 6 kn; GNSS dropout 1500-2100 s afterwards.",
