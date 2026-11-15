@@ -11,6 +11,7 @@
 static const char *TAG = "brd_ioext";
 
 #define BL_PCT_MIN 3  /* register is inverted: keep >= 3 % (register <= 247, Waveshare's clamp) */
+#define BL_PCT_MAX 97 /* and <= 97 % (register >= 7): 100 % (register 0) flickers */
 
 static i2c_master_dev_handle_t s_dev;
 static SemaphoreHandle_t s_lock;
@@ -142,7 +143,12 @@ esp_err_t brd_backlight_set(uint8_t percent)
          * 0 = full brightness, 128 = half, 255 = off. Waveshare clamps their
          * value at 97 "to prevent the screen from completely turning off",
          * so keep at least 3 % brightness (register <= 247). */
+        /* Also avoid register 0 (100 %): the owner saw an even whole-screen
+         * flicker in Day theme only. Waveshare never writes the extremes. */
         uint8_t p = percent < BL_PCT_MIN ? BL_PCT_MIN : percent;
+        if (p > BL_PCT_MAX) {
+            p = BL_PCT_MAX;
+        }
         xSemaphoreTake(s_lock, portMAX_DELAY);
         e = wr(BRD_IOEXT_REG_PWM, (uint8_t)(((100u - p) * 255u) / 100u));
         xSemaphoreGive(s_lock);

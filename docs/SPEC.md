@@ -106,7 +106,10 @@ What we reuse (ported to plain ESP-IDF C):
 | RGB data pins (B0–B4, G0–G5, R0–R4, LSB first) | B: 14, 38, 18, 17, 10 · G: 39, 0, 45, 48, 47, 21 · R: **1, 2**, 42, 41, 40 | touch-poc = Waveshare docs |
 | Sync / clock pins | **VSYNC 3**, HSYNC 46, DE 5, PCLK 7, DISP −1 | touch-poc = Waveshare docs |
 | Timings | HPW 162, HBP 152, HFP 48, VPW 45, VBP 13, VFP 3, PCLK falling edge (`pclk_active_neg = 1`) | touch-poc (Waveshare demo) |
-| Pixel clock | Start at **21 MHz**. Range proven: 12 MHz (Pörssisähkö, very stable) to 30 MHz (Waveshare demo). Final value is set in M1 from the drift test with BLE scanning + SD writes running. | both |
+| Pixel clock | **24 MHz → 26 Hz refresh** (measured on the board, 2026-11-15). With PSRAM at 80 MHz, 21–24 MHz made the picture jump and 18 MHz (19 Hz) flickered visibly at full backlight. | board test |
+| PSRAM / flash speed | **Both 120 MHz** (`SPIRAM_SPEED_120M`, `ESPTOOLPY_FLASHFREQ_120M`, `IDF_EXPERIMENTAL_FEATURES`, DC-aware bootloader), Waveshare's recommended config. Needed for enough PSRAM bandwidth for the RGB scan-out. Espressif: experimental, temperature-sensitive → watch in a hot cabin (HW-5). | Waveshare wiki + board test |
+| Caches | Data cache 64 KB / 64 B lines, instruction cache 32 KB (Espressif RGB-LCD guidance); costs ~54 KB internal RAM | board test |
+| Backlight PWM | IO-extension register 0x05 is **inverted**: 0 = full, 128 = half, 255 = off (measured). Driver writes (100 − p) × 2.55, clamped to 3…97 % | board test |
 | Bounce buffer | 10 rows (1024 × 10 px, 20 KB internal SRAM); try 20 rows if drift appears | both |
 | Framebuffers | 2 in PSRAM (`fb_in_psram`), LVGL in direct/full mode or partial + bounce (decided in M1) | touch-poc |
 | PSRAM / flash | OPI PSRAM, QIO flash, 16 MB (`qio_opi`). With the wrong mode PSRAM shows as 2 MB and the framebuffer allocation fails | both |
