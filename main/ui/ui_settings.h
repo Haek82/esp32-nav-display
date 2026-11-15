@@ -15,10 +15,17 @@
  * T37a provides weak placeholder definitions so the page links either way.
  *
  * Rules for every section:
- *  - create() builds into `parent` (the right-hand panel, about 744 x 464 px).
- *    It is called once, the first time the section is shown. ui_lock is held.
+ *  - ONLY ONE SECTION EXISTS AT A TIME (PSRAM is tight: ~99 KB free at boot).
+ *    Showing a section calls create(parent) on a fresh container. Leaving it
+ *    calls on_hide(), then the page deletes the container with all widgets.
+ *    The next show calls create() again.
+ *  - create() builds into `parent` (the right-hand panel, about 744 x 464 px)
+ *    and allocates any big buffers on the PSRAM heap
+ *    (heap_caps_calloc(..., MALLOC_CAP_SPIRAM)). ui_lock is held.
  *  - update() is called at 1 Hz while the section is visible. ui_lock is held.
- *  - on_hide() closes any open dialog. Optional.
+ *  - on_hide() (REQUIRED for sections with dialogs or buffers) closes dialogs,
+ *    frees the buffers, and resets every static widget pointer to NULL, because
+ *    the widgets are deleted right after it returns.
  *  - Settings changes: set_put_*(), then app_cfg_reload(now) (app_cfg.h) so the
  *    running components see them. set_flush() is done by the nav loop.
  *  - Lock order (app.h: bus -> app -> rings): NEVER call n2k_bus_lock() while
