@@ -711,7 +711,12 @@ static void update_leds(const ui_tick_t *t)
 static void update_banner(const ui_tick_t *t)
 {
     const alm_banner_t *b = &t->banner;
-    bool show = b->valid && b->prio >= ALM_PRIO_MEDIUM;   /* Low: status bar only (SPEC 8) */
+    /* Low: status bar only (SPEC 8). Acknowledged: status bar only too (owner
+     * decision 2026-11-15: an acked banner is in the way). alm_get_banner()
+     * prefers unacked alarms, so an acked banner means all alarms are acked.
+     * A returning or escalating alarm is un-acked by the alarm manager and the
+     * banner comes back. */
+    bool show = b->valid && b->prio >= ALM_PRIO_MEDIUM && !b->acked;
     if (!show) {
         set_hidden(s_banner, true);
         s_b_flashing = false;

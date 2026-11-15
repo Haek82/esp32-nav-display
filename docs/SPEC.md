@@ -422,7 +422,7 @@ No fallback heading source exists on this boat in v1.0 (COG is useless when GNSS
 - **v1.0 has no buzzer: alarms are visual only.** To be noticeable from across the cabin:
   - High priority: full-width red banner that flashes 1 Hz, plus the backlight goes to 100 % (even in Night theme, for as long as the alarm is unacknowledged). The display switches to the relevant page (AIS / Nav / Dash) unless the user touched the screen in the last 30 s.
   - Medium: amber banner (steady), no page switch. Low: icon in the status bar.
-- Banners stay until acknowledged **and** the condition has cleared. Acknowledge = tap ACK. Every alarm event (raise, ack, clear) is logged.
+- Acknowledge = tap ACK. **The banner disappears on ACK** (decided 2026-11-15: an acknowledged banner is in the way). The alarm stays listed, and counted in the status bar, until the condition has also cleared. If it returns or escalates, it is un-acknowledged and the banner comes back. Every alarm event (raise, ack, clear) is logged.
 - Later (v1.x, with buzzer on GPIO6): high = fast beeps, medium = 3 chimes; "night mute" mutes medium/low only. The alarm module is written so the buzzer is just one more output.
 - Added alarms from §6.9: "Heading lost" (High while in EP mode, otherwise Medium) and "DR not possible" (High).
 
