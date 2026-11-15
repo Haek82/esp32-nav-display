@@ -162,7 +162,7 @@ The UI only reads snapshots, so a slow redraw never blocks decoding. Units are c
 
 ### 3.4 Source selection
 
-Several devices on the bus may send the same PGN (e.g. GNSS from the chartplotter **and** from the AIS transponder). The first heard source is the default per quantity; the user can pin a preferred source in Settings → Sources (list shows N2K address + product name from PGN 126996). The GNSS integrity monitor additionally **uses all GNSS sources** to cross-check them (§6.4, check G9).
+Several devices on the bus may send the same PGN (e.g. GNSS from the chartplotter **and** from the AIS transponder). The first heard source is the default per quantity; the user can pin a preferred source in Settings → NMEA 2000 bus → device card → "Use as source for…" (Settings → Data sources shows the pinned sources, read-only). The GNSS integrity monitor additionally **uses all GNSS sources** to cross-check them (§6.4, check G9).
 
 ---
 

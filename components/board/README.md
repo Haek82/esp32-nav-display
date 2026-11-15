@@ -29,9 +29,9 @@ Notes:
 
 | Symbol | Default | Meaning |
 |---|---|---|
-| `ND_SELFTEST` | y | `main()` runs `brd_selftest_run()` after the banner. Turn off after HW-1. |
+| `ND_SELFTEST` | n | `main()` runs `brd_selftest_run()` before the app when enabled. Off since HW-1 passed (2026-11-15). |
 | `BRD_LCD_TIMING` | VENDOR | VENDOR = Waveshare set (HPW162 HBP152 HFP48 / VPW45 VBP13 VFP3, PCLK falling). PORSSISAHKO = documented fallback (HPW48 HBP128 HFP40 / VPW3 VBP45 VFP13, active-high syncs, PCLK rising). Pin map stays the Waveshare one. |
-| `BRD_LCD_PCLK_MHZ` | 21 | Pixel clock. 12 MHz is very stable, 30 MHz is the vendor demo. Use 12 together with the fallback timings. |
+| `BRD_LCD_PCLK_MHZ` | 21 (Kconfig) / **24 in sdkconfig.defaults** | Pixel clock. 24 MHz = 26 Hz refresh, needs PSRAM at 120 MHz (SPEC §2.5, measured on the board). Lower values flicker at full backlight; higher ones need more PSRAM bandwidth. |
 | `BRD_LCD_BOUNCE_ROWS` | 10 | Bounce buffer rows. Try 20 if the image drifts. |
 | `BRD_SD_FREQ_KHZ` | 20000 | SD SPI clock. |
 

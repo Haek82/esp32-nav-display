@@ -40,7 +40,8 @@ CONFIG_LCD_RGB_ISR_IRAM_SAFE=y
 CONFIG_LCD_RGB_RESTART_IN_VSYNC=y
 # Display jitter fix (seen on the board after T30): bigger caches so CPU,
 # LVGL and the RGB scan-out compete less for PSRAM bandwidth (Espressif RGB
-# LCD guidance), and a lower pixel clock (21 -> 18 MHz, ~20 Hz refresh).
+# LCD guidance). Pixel clock: 24 MHz = 26 Hz refresh; this needs PSRAM at 120 MHz
+# (18 MHz flickered at full backlight, 21-24 MHz jumped with PSRAM at 80 MHz). SPEC 2.5.
 CONFIG_ESP32S3_DATA_CACHE_64KB=y
 CONFIG_ESP32S3_DATA_CACHE_LINE_64B=y
 CONFIG_ESP32S3_INSTRUCTION_CACHE_32KB=y

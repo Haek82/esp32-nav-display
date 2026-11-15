@@ -120,7 +120,7 @@ Ids are `SET_<Id>`. Defaults are the SPEC values converted to SI. Where the SPEC
 | `AIS_PRX_RANGE` | `ais_prx_rng` | float | 463 | 10 .. 18520 | m | Proximity alarm: range < 0.25 NM |
 | `AIS_PRX_SOG` | `ais_prx_sog` | float | 0.257222 | 0 .. 2.57222 | m/s | Proximity exempt if target SOG < 0.5 kn and anchored/moored |
 | `AIS_REST_SOG` | `ais_rest_sog` | float | 0.257222 | 0 .. 2.57222 | m/s | No CPA alarm when both own and target SOG < 0.5 kn (F-AIS-8) |
-| `AIS_HARBOUR_S` | `ais_harb_s` | float | 3600 | 60 .. 86400 | s | Harbour mode mute time, 1 h |
+| `AIS_HARBOUR_S` | `ais_harb_s` | float | 3600 | 0 .. 86400 | s | Harbour mode mute time, 1 h; 0 = no timer (until switched off) |
 | `AIS_ACK_CPA` | `ais_ack_cpa` | float | 370.4 | 1 .. 9260 | m | Ack re-alarms when CPA becomes 0.2 NM smaller (F-AIS-9) |
 | `AIS_ACK_TCPA_K` | `ais_ack_tk` | float | 0.5 | 0.1 .. 0.99 |  | Ack re-alarms when TCPA falls to this fraction (halves) |
 | `AIS_LOST_A_S` | `ais_lost_a` | float | 180 | 30 .. 7200 | s | Class A target lost after 3 min (F-AIS-2) |

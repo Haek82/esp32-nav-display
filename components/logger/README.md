@@ -116,7 +116,7 @@ All rows start with `utc_iso,uptime_ms,pos_source`; `utc_iso` is `2026-11-14T12:
 
 Channel cells print the quantised ring value as an exact decimal, so parse gives back the same int16 (refill relies on it).
 
-## Writer behaviour (target, uncompiled)
+## Writer behaviour (target; compiled since T40, not yet run with an SD card)
 
 Producers copy lines into a RAM batch; the writer task appends every 10 s (`fopen "ab"`, header if new, `fflush`,
 `fclose`), `fsync` every 60 s, so a power cut loses at most about one minute. A final line without LF is ignored by the

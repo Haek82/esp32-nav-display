@@ -46,6 +46,6 @@ negative, `soc_pct` is 0..100. "Not available" is NAN (state/error: 0xFF).
   type that does not match the slot (0 BMV 0x02, 1 Orion 0x0F, 2 IP22 0x08) is rejected
   (`VIC_ERR_TYPE`). Per-slot status (last seen, RSSI, adverts/min, last error) and a list of up to
   8 unconfigured Victron devices (MAC, model id, record type; deduped, oldest evicted).
-- `ble/include/vic_ble.h`, `ble/src/vic_ble.c` (target only, **uncompiled**): NimBLE passive scan,
+- `ble/include/vic_ble.h`, `ble/src/vic_ble.c` (target only; compiled since T40, not yet verified against the real devices: HW-4): NimBLE passive scan,
   duplicates allowed, interval 320 ms / window 96.25 ms (30 % duty). `vic_ble_start/stop/reconfigure`.
   The MAC in settings is in text order; NimBLE gives it LSB first, so it is reversed when compared.
