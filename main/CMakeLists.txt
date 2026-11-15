@@ -19,8 +19,9 @@ set(UI_SRCS
     "ui/fonts/nd_ui_18.c"
 )
 # One file per page (T31..T37): ui/ui_page_<name>.c, picked up automatically,
-# so parallel page tasks never edit this file.
-file(GLOB UI_PAGE_SRCS CONFIGURE_DEPENDS RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "ui/ui_page_*.c")
+# so parallel page tasks never edit this file. (No CONFIGURE_DEPENDS: ESP-IDF runs this
+# file in script mode during its requirements scan. A new page needs a reconfigure.)
+file(GLOB UI_PAGE_SRCS RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "ui/ui_page_*.c")
 
 idf_component_register(
     SRCS "main.c" "app_events.c" "app_nav.c" "app_cfg.c" "app_monitor.c" ${UI_SRCS} ${UI_PAGE_SRCS}
