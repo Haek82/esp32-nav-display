@@ -661,27 +661,36 @@ static void eng_update(const bd_snapshot_t *snap, nd_time_ms_t now)
 
     double total_h;
     eng_persist_t ep;
+    eng_day_summary_t today;
     bool due;
     app_lock();
     total_h = eng_total_hours(&g_app.eng);
     ep = eng_get_persist(&g_app.eng);
+    eng_get_today(&g_app.eng, &today);
     due = eng_service_due(&g_app.eng, ui_utc(), now);
     app_unlock();
 
-    snprintf(b, sizeof b, "%.1f h", total_h);
+    /* Today: engine h:mm, then sail / motor distance in NM. */
+    unsigned tsec = (unsigned)(today.engine_s < 0.0 ? 0.0 : today.engine_s);
+    snprintf(b, sizeof b, "%u:%02u", tsec / 3600u, (tsec / 60u) % 60u);
     card_val(c, 0, b, UI_TONE_TX);
+    snprintf(b, sizeof b, "%.1f / %.1f NM", today.sail_nm, today.motor_nm);
+    card_val(c, 3, b, UI_TONE_TX);
+
+    snprintf(b, sizeof b, "%.1f h", total_h);
+    card_val(c, 1, b, UI_TONE_TX);
 
     /* Service reminder: hours from the settings (0 = off), counted from the last service. */
     double svc_h = set_get_f(SET_ENG_SVC_HOURS);
     int32_t svc_m = set_get_i(SET_ENG_SVC_MONTHS);
     if (svc_h <= 0.0) {
-        card_val(c, 1, svc_m > 0 ? "by months" : "off", UI_TONE_DIM);
+        card_val(c, 2, svc_m > 0 ? "by months" : "off", UI_TONE_DIM);
     } else if (due) {
-        card_val(c, 1, "due now", UI_TONE_AL);
+        card_val(c, 2, "due now", UI_TONE_AL);
     } else {
         double rem = svc_h - (ep.total_s - ep.last_service_total_s) / 3600.0;
         snprintf(b, sizeof b, "in %.0f h", rem);
-        card_val(c, 1, b, rem < SVC_WARN_H ? UI_TONE_WARN : UI_TONE_TX);
+        card_val(c, 2, b, rem < SVC_WARN_H ? UI_TONE_WARN : UI_TONE_TX);
     }
 
     card_show_body(c, true);
@@ -746,7 +755,7 @@ static void energy_create(lv_obj_t *parent)
     static const char *const k_bmv[5] = { "Voltage", "Current", "Consumed", "Starter batt", "Alarm" };
     static const char *const k_orion[5] = { "Input V", "Input A", "Output V", "Output A", "Efficiency" };
     static const char *const k_chg[4] = { "Output", "Battery", "AC", "Error" };
-    static const char *const k_eng[2] = { "Total", "Service" };
+    static const char *const k_eng[4] = { "Today", "Total", "Service", "Today sail / motor" };
 
     card_create(&s.bmv, cards, "BMV-712", k_bmv, 5, false);
     lv_obj_set_grid_cell(s.bmv.card, LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 0, 1);
@@ -757,7 +766,7 @@ static void energy_create(lv_obj_t *parent)
     card_create(&s.chg, cards, "IP22 \xC2\xB7 shore", k_chg, 4, false);
     lv_obj_set_grid_cell(s.chg.card, LV_GRID_ALIGN_STRETCH, 2, 1, LV_GRID_ALIGN_STRETCH, 0, 1);
 
-    card_create(&s.eng, cards, "Engine", k_eng, 2, true);
+    card_create(&s.eng, cards, "Engine", k_eng, 4, true);
     lv_obj_set_grid_cell(s.eng.card, LV_GRID_ALIGN_STRETCH, 3, 1, LV_GRID_ALIGN_STRETCH, 0, 1);
     lv_obj_add_event_cb(s.eng.extra, svc_open_cb, LV_EVENT_CLICKED, NULL);
 }
