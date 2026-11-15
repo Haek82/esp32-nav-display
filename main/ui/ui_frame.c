@@ -43,7 +43,8 @@ static lv_obj_t *s_sb, *s_content, *s_tabbar;
 static lv_obj_t *s_utc, *s_local;
 static lv_obj_t *s_pos_badge, *s_pos_detail;
 static lv_obj_t *s_alm_badge, *s_alm_none;
-static lv_obj_t *s_eng_badge;
+static lv_obj_t *s_eng_badge, *s_mute_badge;
+static badge_var_t s_mute_var = BV_COUNT;
 static lv_obj_t *s_led[3], *s_led_lbl[3];
 static lv_obj_t *s_theme_btn, *s_theme_lbl;
 static lv_obj_t *s_tab[UI_PAGE_COUNT], *s_tab_dot[UI_PAGE_COUNT];
@@ -369,6 +370,10 @@ static void create_status_bar(lv_obj_t *scr)
     lv_obj_add_flag(s_alm_badge, LV_OBJ_FLAG_HIDDEN);
     s_alm_none = ui_label(s_sb, &nd_ui_12, UI_TONE_DIM, "NO ALARMS");
     lv_obj_set_style_text_letter_space(s_alm_none, 1, 0);
+
+    /* AIS MUTED: harbour mode on, visible on every page (mockup v0.4) */
+    s_mute_badge = make_badge(s_sb, BV_WARN, &s_mute_var, "AIS MUTED");
+    lv_obj_add_flag(s_mute_badge, LV_OBJ_FLAG_HIDDEN);
 
     s_eng_badge = make_badge(s_sb, BV_WARN, &s_eng_var, "ENGINE 0:00");
     lv_obj_add_flag(s_eng_badge, LV_OBJ_FLAG_HIDDEN);
@@ -750,6 +755,7 @@ void ui_frame_update(const ui_tick_t *t)
     update_position(t);
     update_alarms(t);
     update_engine(t);
+    set_hidden(s_mute_badge, !t->ais_muted);
     update_leds(t);
     update_banner(t);
     for (int i = 0; i < UI_PAGE_COUNT; i++) {

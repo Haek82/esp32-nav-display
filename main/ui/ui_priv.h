@@ -16,6 +16,7 @@ typedef struct {
     alm_banner_t         banner;
     bool                 tab_alarm[UI_PAGE_COUNT];  /**< unacked alarm belongs to this tab */
     bool                 sd_ok, n2k_ok, ble_ok;
+    bool                 ais_muted;                 /**< harbour mode on (AIS MUTED badge) */
 } ui_tick_t;
 
 /* ui_theme.c */

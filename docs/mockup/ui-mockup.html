@@ -143,6 +143,7 @@ svg text{font-family:var(--f-num)}
       <button id="sc-normal" data-v="normal" aria-pressed="true">Normal sailing</button>
       <button id="sc-gnss" data-v="gnss" aria-pressed="false">GNSS jump (spoofing)</button>
       <button id="sc-ais" data-v="ais" aria-pressed="false">AIS collision alarm</button>
+      <button id="sc-harbour" data-v="harbour" aria-pressed="false">Harbour mode on</button>
     </div>
   </div>
   <div class="stage" id="stage">
@@ -161,6 +162,7 @@ svg text{font-family:var(--f-num)}
     <p><b>AIS</b> has a list of nearest targets and a radar-style plot. Dangerous targets go to the top in red. Targets whose own positions jump are marked "pos?" and give no alarm.</p>
     <p><b>Energy</b> shows the BMV-712, Orion XS and IP22 from Victron Instant Readout, with today's Ah totals and a 24-hour SOC graph.</p>
     <p><b>NMEA 2000 bus</b> is under Settings. It lists every device on the bus with its address, model and software version, plus a live PGN monitor and recording to the SD card. The device list and PGN rows are example data.</p>
+    <p><b>AIS MUTED</b> is an amber badge in the status bar, shown on every page while harbour mode is on. A mute without a timer can then not be forgotten when you leave harbour.</p>
     <p><b>Alarms are visual only in v1.0</b> because there is no buzzer yet. A high-priority alarm flashes the banner, turns the backlight to full (even in Night theme) and jumps to the relevant page.</p>
     <p><b>Touch targets</b> are at least 44 px, and 56 px or more for main actions, because the boat moves. Colour always comes with a text label, so the red-only night theme still works.</p>
   </div>
@@ -202,6 +204,7 @@ function renderSB(){
   const b= scen==='gnss' ? '<span class="badge b-al">EP ±0.2 NM</span><span class="lbl c-al">GNSS rejected</span>' : '<span class="badge b-ok">GPS</span><span class="lbl">12 sats · HDOP 0.8</span>';
   const al= scen==='ais'&&!ack ? '<span class="badge b-al">1 ALARM</span>' : scen==='gnss'&&!ack ? '<span class="badge b-al">1 ALARM</span>' : '<span class="lbl">No alarms</span>';
   $('#sb').innerHTML=`<span class="time">12:47 UTC<small>14:47 EET</small></span>${b}<span class="grow"></span>${al}
+   ${scen==='harbour'?'<span class="badge b-warn">AIS MUTED</span>':''}
    <span class="badge b-warn">ENGINE 0:38</span>
    <span class="leds"><span><i></i>N2K</span><span><i></i>BLE 3/3</span><span><i></i>SD</span></span>
    <button class="sbbtn" id="sbTheme" aria-label="Change theme">${theme==='day'?'DAY':theme==='dusk'?'DUSK':'NIGHT'}</button>`;
@@ -349,7 +352,7 @@ function pAIS(){
     <span class="lbl" style="text-transform:none;letter-spacing:0;font-weight:500">23 targets · 7 within 8 NM · sorted by ${danger?'risk, then range':'range'}${scen==='gnss'?' · <span class="c-al">CPA based on EP</span>':''}</span>
     <span style="flex:1"></span>
     ${aisView==='plot'?'<div class="seg"><button aria-pressed="false">2</button><button aria-pressed="false">4</button><button aria-pressed="true">8 NM</button></div><div class="seg"><button aria-pressed="true">N-up</button><button aria-pressed="false">H-up</button></div>':''}
-    <button class="btn" style="height:44px">Harbour mode</button>
+    <button class="btn" style="height:44px;${scen==='harbour'?'border-color:var(--warn);color:var(--warn)':''}">${scen==='harbour'?'Harbour · ON':'Harbour mode'}</button>
    </div>
    <div class="panel" style="flex:1;padding:${aisView==='list'?'2px 6px':'0'};overflow:hidden">${aisView==='list'?list:plot}</div></div>`}
 
@@ -463,7 +466,7 @@ function render(){
   document.querySelectorAll('[id^="ss-"]').forEach(b=>b.onclick=()=>{setSec=b.id.slice(3);render()});
   const nd=$('#nv-dev'),np=$('#nv-pgn');if(nd){nd.onclick=()=>{n2kView='dev';render()};np.onclick=()=>{n2kView='pgn';render()}}
   ['day','dusk','night'].forEach(t=>$('#th-'+t).setAttribute('aria-pressed',t===theme));
-  ['normal','gnss','ais'].forEach(s=>$('#sc-'+s).setAttribute('aria-pressed',s===scen));
+  ['normal','gnss','ais','harbour'].forEach(s=>$('#sc-'+s).setAttribute('aria-pressed',s===scen));
 }
 function setTheme(t){theme=t;try{localStorage.setItem('ctd-theme',t)}catch(e){}render()}
 document.querySelectorAll('#ctlTheme button').forEach(b=>b.onclick=()=>setTheme(b.dataset.v));

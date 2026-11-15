@@ -246,6 +246,7 @@ static void gather(ui_tick_t *t, nd_time_ms_t now)
     alm_get_banner(&t->banner);
     size_t n = alm_list(s_alist, ALM_MAX_ACTIVE);
     s_boost = alm_backlight_boost();
+    t->ais_muted = ais_harbour_mode(&g_app.ais, now);
     app_unlock();
 
     memset(t->tab_alarm, 0, sizeof t->tab_alarm);
