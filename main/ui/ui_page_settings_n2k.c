@@ -18,7 +18,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "esp_attr.h"
+#include "esp_heap_caps.h"
 
 #include "app_cfg.h"
 #include "log_sd.h"
@@ -45,18 +45,28 @@
 typedef enum { V_DEV = 0, V_PGN = 1 } view_t;
 typedef enum { DLG_DEV = 0, DLG_PGN, DLG_MODE, DLG_SRC, DLG_COUNT } dlg_t;
 
-/* ---- Page-owned copies (PSRAM) ----------------------------------------------------- */
-static EXT_RAM_BSS_ATTR n2k_device_t    s_dev[N2K_REG_MAX];      /* ~100 KB */
-static EXT_RAM_BSS_ATTR n2k_mon_entry_t s_mon[N2K_MON_MAX];      /* ~55 KB  */
-static EXT_RAM_BSS_ATTR uint8_t         s_dsort[N2K_REG_MAX];
-static EXT_RAM_BSS_ATTR uint8_t         s_msort[N2K_MON_MAX];
-static EXT_RAM_BSS_ATTR char            s_txt_l[1400];            /* device card, left  */
-static EXT_RAM_BSS_ATTR char            s_txt_r[2600];            /* device card, right */
-static EXT_RAM_BSS_ATTR char            s_txt_p[1600];            /* PGN card           */
-static EXT_RAM_BSS_ATTR char            s_hex[720];
+/* ---- Page-owned copies: ONE PSRAM block, allocated in create(), freed in on_hide() ------- */
+typedef struct {
+    n2k_device_t    vdev[DROW_N];          /* visible device rows            */
+    n2k_mon_entry_t vmon[PROW_N];          /* visible monitor rows           */
+    n2k_device_t    cdev;                  /* device detail card             */
+    n2k_mon_entry_t cmon;                  /* PGN detail card                */
+    uint64_t        dkeys[N2K_REG_MAX];    /* (address << 8) | registry idx  */
+    uint64_t        mkeys[N2K_MON_MAX];    /* ((pgn << 8 | src) << 8) | idx  */
+    uint8_t         addrs[N2K_REG_MAX];    /* sorted device addresses (filter cycle) */
+    char            txt_l[1400];           /* device card, left  */
+    char            txt_r[2600];           /* device card, right */
+    char            txt_p[1600];           /* PGN card           */
+    char            hex[720];
+} buf_t;
+static buf_t *B;
+#define s_txt_l (B->txt_l)
+#define s_txt_r (B->txt_r)
+#define s_txt_p (B->txt_p)
+#define s_hex   (B->hex)
 
-static int  s_ndev, s_nmon, s_ndsort, s_nmsort;
-static bool s_have_bus, s_mon_valid;
+static int  s_ndev, s_nvdev, s_nmsort, s_nvmon, s_naddrs;
+static bool s_have_bus, s_mon_valid, s_card_dev_ok, s_card_mon_ok;
 static n2k_stats_t s_stats;
 static n2k_node_state_t s_nstate;
 static uint8_t s_self_addr;
@@ -232,96 +242,108 @@ static const char *pgn_name(uint32_t pgn)
 }
 
 /* ---- Data copy under the bus lock ------------------------------------------------------------- */
-static int cmp_dev(const void *a, const void *b)
+static int cmp_u64(const void *a, const void *b)
 {
-    const n2k_device_t *x = &s_dev[*(const uint8_t *)a], *y = &s_dev[*(const uint8_t *)b];
-    if (x->address != y->address) {
-        return x->address < y->address ? -1 : 1;
-    }
-    return 0;
+    uint64_t x = *(const uint64_t *)a, y = *(const uint64_t *)b;
+    return x < y ? -1 : (x > y ? 1 : 0);
 }
 
-static int cmp_mon(const void *a, const void *b)
-{
-    const n2k_mon_entry_t *x = &s_mon[*(const uint8_t *)a], *y = &s_mon[*(const uint8_t *)b];
-    if (x->pgn != y->pgn) {
-        return x->pgn < y->pgn ? -1 : 1;
-    }
-    if (x->src != y->src) {
-        return x->src < y->src ? -1 : 1;
-    }
-    return 0;
-}
-
-static void collect(bool want_mon)
+/* One short critical section: sort keys only, copy just the visible rows and the open cards. */
+static void collect(bool want_mon, bool want_card_dev, bool want_card_mon)
 {
     n2k_core_t *c = n2k_bus_lock();
     if (!c) {
         s_have_bus = false;
-        s_ndev = 0;
+        s_ndev = s_nvdev = s_nmsort = s_nvmon = s_naddrs = 0;
+        s_card_dev_ok = s_card_mon_ok = false;
         return;
     }
     s_have_bus = true;
     s_stats = c->stats;
     s_nstate = c->self_state;
     s_self_addr = c->self_addr;
+
     int n = 0;
     for (int i = 0; i < N2K_REG_MAX; i++) {
         if (c->reg.dev[i].used) {
-            s_dev[n++] = c->reg.dev[i];
+            B->dkeys[n++] = ((uint64_t)c->reg.dev[i].address << 8) | (uint64_t)i;
         }
     }
+    qsort(B->dkeys, (size_t)n, sizeof B->dkeys[0], cmp_u64);
     s_ndev = n;
+    int maxoff = n > DROW_N ? n - DROW_N : 0;
+    if (s_off_dev > maxoff) {
+        s_off_dev = maxoff;
+    }
+    if (s_off_dev < 0) {
+        s_off_dev = 0;
+    }
+    s_nvdev = 0;
+    for (int k = 0; k < DROW_N && s_off_dev + k < n; k++) {
+        B->vdev[s_nvdev++] = c->reg.dev[B->dkeys[s_off_dev + k] & 0xFF];
+    }
+    s_naddrs = 0;
+    for (int k = 0; k < n; k++) {
+        unsigned a = (unsigned)(B->dkeys[k] >> 8);
+        if (a < 254u) {
+            B->addrs[s_naddrs++] = (uint8_t)a;
+        }
+    }
+    if (want_card_dev) {
+        s_card_dev_ok = false;
+        for (int i = 0; i < N2K_REG_MAX; i++) {
+            const n2k_device_t *d = &c->reg.dev[i];
+            if (d->used && (s_dk_has_name ? (d->has_name && d->name == s_dk_name) : (d->address == s_dk_addr))) {
+                B->cdev = *d;
+                s_card_dev_ok = true;
+                break;
+            }
+        }
+    }
     if (want_mon) {
         int m = 0;
         for (int i = 0; i < N2K_MON_MAX; i++) {
             const n2k_mon_entry_t *e = n2k_mon_at(&c->mon, i);
-            if (e) {
-                s_mon[m++] = *e;
+            if (e && (s_filter < 0 || e->src == (uint8_t)s_filter)) {
+                B->mkeys[m++] = ((((uint64_t)e->pgn << 8) | e->src) << 8) | (uint64_t)i;
             }
         }
-        s_nmon = m;
+        qsort(B->mkeys, (size_t)m, sizeof B->mkeys[0], cmp_u64);
+        s_nmsort = m;
+        int mo = m > PROW_N ? m - PROW_N : 0;
+        if (s_off_pgn > mo) {
+            s_off_pgn = mo;
+        }
+        if (s_off_pgn < 0) {
+            s_off_pgn = 0;
+        }
+        s_nvmon = 0;
+        for (int k = 0; k < PROW_N && s_off_pgn + k < m; k++) {
+            const n2k_mon_entry_t *e = n2k_mon_at(&c->mon, (int)(B->mkeys[s_off_pgn + k] & 0xFF));
+            if (e) {
+                B->vmon[s_nvmon++] = *e;
+            }
+        }
         s_mon_valid = true;
+    }
+    if (want_card_mon) {
+        const n2k_mon_entry_t *e = n2k_mon_find(&c->mon, s_pk_pgn, s_pk_src);
+        s_card_mon_ok = e != NULL;
+        if (e) {
+            B->cmon = *e;
+        }
     }
     n2k_bus_unlock();
 }
 
-static void sort_all(void)
-{
-    s_ndsort = s_ndev;
-    for (int i = 0; i < s_ndev; i++) {
-        s_dsort[i] = (uint8_t)i;
-    }
-    qsort(s_dsort, (size_t)s_ndsort, 1, cmp_dev);
-    int m = 0;
-    for (int i = 0; i < s_nmon; i++) {
-        if (s_filter < 0 || s_mon[i].src == (uint8_t)s_filter) {
-            s_msort[m++] = (uint8_t)i;
-        }
-    }
-    s_nmsort = m;
-    qsort(s_msort, (size_t)s_nmsort, 1, cmp_mon);
-}
-
 static const n2k_device_t *find_dev(void)
 {
-    for (int i = 0; i < s_ndev; i++) {
-        if (s_dk_has_name ? (s_dev[i].has_name && s_dev[i].name == s_dk_name)
-                          : (s_dev[i].address == s_dk_addr)) {
-            return &s_dev[i];
-        }
-    }
-    return NULL;
+    return s_card_dev_ok ? &B->cdev : NULL;
 }
 
 static const n2k_mon_entry_t *find_mon(void)
 {
-    for (int i = 0; i < s_nmon; i++) {
-        if (s_mon[i].pgn == s_pk_pgn && s_mon[i].src == s_pk_src) {
-            return &s_mon[i];
-        }
-    }
-    return NULL;
+    return s_card_mon_ok ? &B->cmon : NULL;
 }
 
 /* ---- Raw capture ------------------------------------------------------------------------------ */
@@ -557,10 +579,12 @@ static void src_open_cb(lv_event_t *e)
 
 static void dev_open(int idx)
 {
-    if (idx < 0 || idx >= s_ndsort || s_sc[DLG_DEV]) {
+    if (idx < 0 || idx >= s_nvdev || s_sc[DLG_DEV]) {
         return;
     }
-    const n2k_device_t *d = &s_dev[s_dsort[idx]];
+    const n2k_device_t *d = &B->vdev[idx];
+    B->cdev = *d;
+    s_card_dev_ok = true;
     s_dk_has_name = d->has_name;
     s_dk_name = d->name;
     s_dk_addr = d->address;
@@ -617,11 +641,13 @@ static void pgn_card_refresh(void)
 
 static void pgn_open(int idx)
 {
-    if (idx < 0 || idx >= s_nmsort || s_sc[DLG_PGN]) {
+    if (idx < 0 || idx >= s_nvmon || s_sc[DLG_PGN]) {
         return;
     }
-    s_pk_pgn = s_mon[s_msort[idx]].pgn;
-    s_pk_src = s_mon[s_msort[idx]].src;
+    B->cmon = B->vmon[idx];
+    s_card_mon_ok = true;
+    s_pk_pgn = B->cmon.pgn;
+    s_pk_src = B->cmon.src;
     lv_obj_t *dlg = modal_open(DLG_PGN, 700, 440);
     s_pgn_title = ui_label(dlg, &nd_ui_18, UI_TONE_TX, "");
     lv_obj_set_pos(s_pgn_title, 20, 14);
@@ -711,15 +737,16 @@ static void b_cb(lv_event_t *e)      /* PGN filter: cycle through the devices */
     (void)e;
     int cur = s_filter;
     int best = -1;
-    for (int i = 0; i < s_ndsort; i++) {
-        int a = s_dev[s_dsort[i]].address;
-        if (a < 254 && a > cur) {
+    for (int i = 0; i < s_naddrs; i++) {
+        int a = B->addrs[i];
+        if (a > cur) {
             best = a;
             break;
         }
     }
     s_filter = best;           /* -1 after the last device = all */
     s_off_pgn = 0;
+    s_mon_valid = false;       /* re-copy once, even while paused */
 }
 
 static void rec_cb(lv_event_t *e)
@@ -735,17 +762,18 @@ static void page_cb(lv_event_t *e)
         s_off_dev += dir * DROW_N;
     } else {
         s_off_pgn += dir * PROW_N;
+        s_mon_valid = false;
     }
 }
 
 static void drow_cb(lv_event_t *e)
 {
-    dev_open(s_off_dev + (int)(intptr_t)lv_event_get_user_data(e));
+    dev_open((int)(intptr_t)lv_event_get_user_data(e));
 }
 
 static void prow_cb(lv_event_t *e)
 {
-    pgn_open(s_off_pgn + (int)(intptr_t)lv_event_get_user_data(e));
+    pgn_open((int)(intptr_t)lv_event_get_user_data(e));
 }
 
 static void apply_view(void)
@@ -908,22 +936,15 @@ static void toolbar_refresh(nd_time_ms_t now)
 
 static void dev_list_refresh(void)
 {
-    int maxoff = s_ndsort > DROW_N ? s_ndsort - DROW_N : 0;
-    if (s_off_dev > maxoff) {
-        s_off_dev = maxoff;
-    }
-    if (s_off_dev < 0) {
-        s_off_dev = 0;
-    }
+    int maxoff = s_ndev > DROW_N ? s_ndev - DROW_N : 0;
     for (int i = 0; i < DROW_N; i++) {
         drow_t *r = &s_dr[i];
-        int idx = s_off_dev + i;
-        if (idx >= s_ndsort) {
+        if (i >= s_nvdev) {
             show(r->row, false);
             continue;
         }
         show(r->row, true);
-        const n2k_device_t *d = &s_dev[s_dsort[idx]];
+        const n2k_device_t *d = &B->vdev[i];
         char a[8], l1[80], l2[64], fn[40], pg[112], hz[12];
         if (d->address < 254) {
             snprintf(a, sizeof a, "0x%02X", d->address);
@@ -969,11 +990,11 @@ static void dev_list_refresh(void)
         pill_style(r->pill, r->pill_lbl, d->state, d->is_self, false);
     }
     char b[32];
-    if (s_ndsort == 0) {
+    if (s_ndev == 0) {
         snprintf(b, sizeof b, "no devices");
     } else {
-        int last = s_off_dev + DROW_N < s_ndsort ? s_off_dev + DROW_N : s_ndsort;
-        snprintf(b, sizeof b, "%d-%d\nof %d", s_off_dev + 1, last, s_ndsort);
+        int last = s_off_dev + DROW_N < s_ndev ? s_off_dev + DROW_N : s_ndev;
+        snprintf(b, sizeof b, "%d-%d\nof %d", s_off_dev + 1, last, s_ndev);
     }
     set_txt(s_range, b);
     btn_enable(s_btn_up, s_lbl_up, s_off_dev > 0);
@@ -983,21 +1004,14 @@ static void dev_list_refresh(void)
 static void pgn_list_refresh(void)
 {
     int maxoff = s_nmsort > PROW_N ? s_nmsort - PROW_N : 0;
-    if (s_off_pgn > maxoff) {
-        s_off_pgn = maxoff;
-    }
-    if (s_off_pgn < 0) {
-        s_off_pgn = 0;
-    }
     for (int i = 0; i < PROW_N; i++) {
         prow_t *r = &s_pr[i];
-        int idx = s_off_pgn + i;
-        if (idx >= s_nmsort) {
+        if (i >= s_nvmon) {
             show(r->row, false);
             continue;
         }
         show(r->row, true);
-        const n2k_mon_entry_t *e = &s_mon[s_msort[idx]];
+        const n2k_mon_entry_t *e = &B->vmon[i];
         char b[24], dec[128], hz[12];
         snprintf(b, sizeof b, "%u", (unsigned)e->pgn);
         set_txt(r->pgn, b);
@@ -1025,12 +1039,11 @@ static void pgn_list_refresh(void)
 static void n2k_update(const bd_snapshot_t *snap, nd_time_ms_t now)
 {
     (void)snap;
-    if (!s_root) {
+    if (!s_root || !B) {
         return;
     }
     const bool want_mon = (s_view == V_PGN) && (!s_paused || !s_mon_valid);
-    collect(want_mon);
-    sort_all();
+    collect(want_mon, s_sc[DLG_DEV] != NULL, s_sc[DLG_PGN] != NULL && !s_paused);
 
     lv_style_set_bg_color(&s_prs, ui_theme()->line);
     stats_refresh();
@@ -1050,16 +1063,51 @@ static void n2k_hide(void)
     for (int i = 0; i < DLG_COUNT; i++) {
         modal_close((dlg_t)i);
     }
+    /* The page deletes the container (and all widgets) right after this returns. */
+    s_root = s_list = NULL;
+    memset(s_st_val, 0, sizeof s_st_val);
+    memset(s_seg_b, 0, sizeof s_seg_b);
+    memset(s_seg_l, 0, sizeof s_seg_l);
+    s_btn_a = s_lbl_a = s_btn_b = s_lbl_b = s_btn_rec = s_lbl_rec = s_btn_mode = s_lbl_mode = NULL;
+    s_hint = s_range = s_btn_up = s_btn_dn = s_lbl_up = s_lbl_dn = NULL;
+    memset(s_dhdr, 0, sizeof s_dhdr);
+    memset(s_phdr, 0, sizeof s_phdr);
+    memset(s_dr, 0, sizeof s_dr);
+    memset(s_pr, 0, sizeof s_pr);
+    memset(s_sc, 0, sizeof s_sc);
+    memset(s_src_btn_l, 0, sizeof s_src_btn_l);
+    memset(s_src_btn, 0, sizeof s_src_btn);
+    memset(s_src_cur, 0, sizeof s_src_cur);
+    s_dev_l = s_dev_r = s_dev_title = s_pgn_l = s_pgn_title = s_src_msg = s_btn_use = s_btn_use_lbl = NULL;
+    s_card_dev_ok = s_card_mon_ok = false;
+    heap_caps_free(B);
+    B = NULL;
 }
 
 static void n2k_create(lv_obj_t *parent)
 {
-    lv_style_init(&s_prs);
+    static bool s_prs_init;
+    if (!s_prs_init) {
+        lv_style_init(&s_prs);       /* once: widgets of earlier shows are gone, the style lives on */
+        s_prs_init = true;
+    }
     lv_style_set_bg_color(&s_prs, ui_theme()->line);
 
     s_root = ui_obj(parent);
     lv_obj_set_size(s_root, PW, 464);
     lv_obj_set_pos(s_root, 0, 0);
+
+    s_off_dev = s_off_pgn = 0;
+    s_paused = false;
+    s_mon_valid = false;
+    s_card_dev_ok = s_card_mon_ok = false;
+    s_ndev = s_nvdev = s_nmsort = s_nvmon = s_naddrs = 0;
+    B = heap_caps_calloc(1, sizeof *B, MALLOC_CAP_SPIRAM);
+    if (!B) {
+        lv_obj_t *m = ui_label(s_root, &nd_ui_18, UI_TONE_AL, "Not enough memory");
+        lv_obj_set_pos(m, 12, 12);
+        return;
+    }
 
     /* Stat tiles */
     static const char *const cap[6] = { "BUS LOAD", "FRAMES/S", "DEVICES", "RX ERRORS", "DROPPED", "MODE" };

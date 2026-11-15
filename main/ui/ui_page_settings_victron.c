@@ -488,12 +488,23 @@ static void vic_update(const bd_snapshot_t *snap, nd_time_ms_t now)
 static void vic_hide(void)
 {
     close_dlg();
+    /* The page deletes the container right after this returns. */
+    s_root = NULL;
+    memset(s_card, 0, sizeof s_card);
+    memset(s_nr, 0, sizeof s_nr);
+    s_near_hdr = s_note = s_msg = NULL;
+    s_un_n = 0;
 }
 
 static void vic_create(lv_obj_t *parent)
 {
-    lv_style_init(&s_prs);
+    static bool s_prs_init;
+    if (!s_prs_init) {
+        lv_style_init(&s_prs);       /* once: the style outlives the widgets of earlier shows */
+        s_prs_init = true;
+    }
     lv_style_set_bg_color(&s_prs, ui_theme()->line);
+    s_msg_until = 0;
     s_root = ui_obj(parent);
     lv_obj_set_size(s_root, PW, 464);
 

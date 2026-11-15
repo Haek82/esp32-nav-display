@@ -256,8 +256,14 @@ static void dr_update(const bd_snapshot_t *snap, nd_time_ms_t now)
 
 static void dr_create(lv_obj_t *parent)
 {
-    lv_style_init(&s_prs);
+    static bool s_prs_init;
+    if (!s_prs_init) {
+        lv_style_init(&s_prs);       /* once: the style outlives the widgets of earlier shows */
+        s_prs_init = true;
+    }
     lv_style_set_bg_color(&s_prs, ui_theme()->line);
+    s_off = 0;
+    s_msg_until = 0;
     s_root = ui_obj(parent);
     lv_obj_set_size(s_root, PW, 464);
 
@@ -318,8 +324,19 @@ static void dr_create(lv_obj_t *parent)
     (void)s_msg;
 }
 
+static void dr_hide(void)
+{
+    /* The page deletes the container right after this returns. */
+    s_root = NULL;
+    s_state = s_med = s_med_n = s_hint = s_msg = s_btn_start = NULL;
+    s_range = s_btn_up = s_btn_dn = s_lbl_up = s_lbl_dn = NULL;
+    memset(s_val, 0, sizeof s_val);
+    memset(s_cell, 0, sizeof s_cell);
+}
+
 const ui_set_section_t ui_set_sec_drcal = {
     .name = "DR calibration",
     .create = dr_create,
     .update = dr_update,
+    .on_hide = dr_hide,
 };
