@@ -137,14 +137,10 @@ static double wrap180(double d)
     return d - 180.0;
 }
 
-/** Speed in the display unit (SET_SPEED_KN / MS / KMH) from m/s. */
+/** Wind speed in the display wind unit (separate setting UNIT_WIND) from m/s. */
 static double spd_disp(double ms)
 {
-    switch (ui_units()->speed) {
-    case SET_SPEED_MS:  return ms;
-    case SET_SPEED_KMH: return ms * 3.6;
-    default:            return nm_ms_to_kn(ms);
-    }
+    return ui_wind_disp(ms);
 }
 
 static void fmt_spd(char *b, size_t n, double ms)
@@ -609,7 +605,7 @@ static void update_1hz(const bd_snapshot_t *s, nd_time_ms_t now)
     stats_t st;
     calc_stats(&st);
 
-    const char *unit_spd = ui_unit_speed();
+    const char *unit_spd = ui_unit_wind();   /* VMG below uses the boat-speed unit */
     char b[48], c[48];
 
     /* TWS, Beaufort, Orca TWS */
@@ -693,9 +689,9 @@ static void update_1hz(const bd_snapshot_t *s, nd_time_ms_t now)
     }
 
     /* VMG */
-    set_txt(s_w.vmg.unit, unit_spd);
+    set_txt(s_w.vmg.unit, ui_unit_speed());  /* VMG is boat speed */
     if (vmg_ok) {
-        fmt_spd(b, sizeof b, vmg);
+        ui_fmt_speed_ms(b, sizeof b, vmg);
     } else {
         snprintf(b, sizeof b, "%s", UI_NODATA);
     }

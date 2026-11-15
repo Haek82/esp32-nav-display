@@ -154,6 +154,7 @@ typedef struct {
     set_unit_dist_t  dist;
     set_unit_depth_t depth;
     set_unit_temp_t  temp;
+    set_unit_speed_t wind;             /**< wind speeds (AWS/TWS/GWS/gusts) */
     set_hdg_ref_t    hdg_ref;
     set_coord_fmt_t  coord;
 } ui_units_t;
@@ -179,7 +180,13 @@ bool ui_fmt_pct(char *buf, size_t n, const bd_snapshot_t *s, nd_field_t f, nd_ti
 bool ui_fmt_num(char *buf, size_t n, const bd_snapshot_t *s, nd_field_t f, nd_time_ms_t now, double scale, int decimals);
 /** Distance in metres -> NM or km text (value only). Not staleness-aware (caller checks). */
 void ui_fmt_dist_m(char *buf, size_t n, double metres);
-const char *ui_unit_speed(void);   /**< "kn", "m/s", "km/h" */
+const char *ui_unit_speed(void);   /**< "kn", "m/s", "km/h" (boat speed) */
+const char *ui_unit_wind(void);    /**< wind speed unit (separate setting) */
+/** true for wind-speed fields (AWS, TWS, GWS, TWS_EXT, GWS_EXT): use the wind unit. */
+bool ui_field_is_wind(nd_field_t f);
+/** Wind speed m/s -> display wind unit (number / text). */
+double ui_wind_disp(double ms);
+void ui_fmt_wind_ms(char *buf, size_t n, double ms);
 const char *ui_unit_dist(void);    /**< "NM", "km" */
 const char *ui_unit_depth(void);   /**< "m", "ft" */
 const char *ui_unit_temp(void);    /**< "C" or "F" (without degree sign) */

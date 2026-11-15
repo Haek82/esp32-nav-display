@@ -194,6 +194,7 @@ typedef enum { SET_VIC_BMV = 0, SET_VIC_ORION = 1, SET_VIC_IP22 = 2, SET_VIC_SLO
     F(BRIGHT_DUSK,     "bright_dusk",  0.5, 0.05, 1.0, "frac", "Backlight in Dusk theme") \
     F(BRIGHT_NIGHT,    "bright_night", 0.10, 0.02, 0.10, "frac", "Backlight in Night theme, max 10 % (11.3)") \
     E(UNIT_SPEED,      "unit_speed",   SET_SPEED_KN, 3, "Speed: 0 kn, 1 m/s, 2 km/h") \
+    E(UNIT_WIND,       "unit_wind",    SET_SPEED_KN, 3, "Wind speed: 0 kn, 1 m/s, 2 km/h") \
     E(UNIT_DIST,       "unit_dist",    SET_DIST_NM, 2, "Distance: 0 NM, 1 km") \
     E(UNIT_DEPTH,      "unit_depth",   SET_DEPTH_M, 2, "Depth: 0 m, 1 ft") \
     E(UNIT_TEMP,       "unit_temp",    SET_TEMP_C, 2, "Temperature: 0 C, 1 F") \

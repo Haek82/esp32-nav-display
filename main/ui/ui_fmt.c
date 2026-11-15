@@ -13,6 +13,7 @@ void ui_fmt_tick(nd_utc_ms_t utc)
 {
     s_utc = utc;
     s_units.speed = (set_unit_speed_t)set_get_i(SET_UNIT_SPEED);
+    s_units.wind = (set_unit_speed_t)set_get_i(SET_UNIT_WIND);
     s_units.dist = (set_unit_dist_t)set_get_i(SET_UNIT_DIST);
     s_units.depth = (set_unit_depth_t)set_get_i(SET_UNIT_DEPTH);
     s_units.temp = (set_unit_temp_t)set_get_i(SET_UNIT_TEMP);
@@ -60,23 +61,36 @@ bool ui_fmt_speed(char *buf, size_t n, const bd_snapshot_t *s, nd_field_t f, nd_
     if (!ui_get(s, f, now, &v)) {
         return nodata(buf, n);
     }
-    switch (s_units.speed) {
-    case SET_SPEED_MS:  break;
-    case SET_SPEED_KMH: v *= 3.6; break;
-    default:            v = nm_ms_to_kn(v); break;
-    }
-    snprintf(buf, n, "%.1f", v);
+    snprintf(buf, n, "%.1f", ui_field_is_wind(f) ? ui_wind_disp(v) : ui_speed_disp(v));
     return true;
 }
 
-double ui_speed_disp(double ms)
+static double conv_speed(set_unit_speed_t u, double ms)
 {
-    switch (s_units.speed) {
+    switch (u) {
     case SET_SPEED_MS:  return ms;
     case SET_SPEED_KMH: return ms * 3.6;
     default:            return nm_ms_to_kn(ms);
     }
 }
+
+bool ui_field_is_wind(nd_field_t f)
+{
+    return f == ND_F_AWS || f == ND_F_TWS || f == ND_F_GWS || f == ND_F_TWS_EXT || f == ND_F_GWS_EXT;
+}
+
+double ui_wind_disp(double ms) { return conv_speed(s_units.wind, ms); }
+
+void ui_fmt_wind_ms(char *buf, size_t n, double ms)
+{
+    if (isnan(ms)) {
+        nodata(buf, n);
+        return;
+    }
+    snprintf(buf, n, "%.1f", ui_wind_disp(ms));
+}
+
+double ui_speed_disp(double ms) { return conv_speed(s_units.speed, ms); }
 
 void ui_fmt_speed_ms(char *buf, size_t n, double ms)
 {
@@ -161,10 +175,12 @@ void ui_fmt_dist_m(char *buf, size_t n, double metres)
     }
 }
 
-const char *ui_unit_speed(void)
+static const char *speed_unit_txt(set_unit_speed_t u)
 {
-    return s_units.speed == SET_SPEED_MS ? "m/s" : s_units.speed == SET_SPEED_KMH ? "km/h" : "kn";
+    return u == SET_SPEED_MS ? "m/s" : u == SET_SPEED_KMH ? "km/h" : "kn";
 }
+const char *ui_unit_speed(void) { return speed_unit_txt(s_units.speed); }
+const char *ui_unit_wind(void) { return speed_unit_txt(s_units.wind); }
 const char *ui_unit_dist(void) { return s_units.dist == SET_DIST_KM ? "km" : "NM"; }
 const char *ui_unit_depth(void) { return s_units.depth == SET_DEPTH_FT ? "ft" : "m"; }
 const char *ui_unit_temp(void) { return s_units.temp == SET_TEMP_F ? "F" : "C"; }

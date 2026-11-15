@@ -368,7 +368,7 @@ static void tile_update(tile_t *t, int idx, const bd_snapshot_t *snap, nd_time_m
     const char *unit = Q->unit;
     if (!unit) {
         switch (Q->kind) {
-        case K_SPEED: unit = ui_unit_speed(); break;
+        case K_SPEED: unit = ui_field_is_wind(Q->field) ? ui_unit_wind() : ui_unit_speed(); break;
         case K_DEPTH: unit = ui_unit_depth(); break;
         case K_TEMP:
             snprintf(t->unit_buf, sizeof t->unit_buf, DEG "%s", ui_unit_temp());

@@ -144,8 +144,8 @@ static double conv(int ch, double v)
     if (!c || isnan(v) || c->circ_period != 0) {
         return v;
     }
-    if (!strcmp(c->unit, "kn")) {
-        return ui_speed_disp(nm_kn_to_ms(v));
+    if (!strcmp(c->unit, "kn")) {   /* wind channels follow the separate wind unit */
+        return ui_field_is_wind(c->field) ? ui_wind_disp(nm_kn_to_ms(v)) : ui_speed_disp(nm_kn_to_ms(v));
     }
     if (!strcmp(c->unit, "m")) {
         return ui_units()->depth == SET_DEPTH_FT ? v / 0.3048 : v;
@@ -170,7 +170,7 @@ static const char *unit_txt(int ch, char *buf, size_t n)
     if (c->circ_period != 0 || !strcmp(c->unit, "deg")) {
         snprintf(buf, n, "\xC2\xB0");
     } else if (!strcmp(c->unit, "kn")) {
-        snprintf(buf, n, "%s", ui_unit_speed());
+        snprintf(buf, n, "%s", ui_field_is_wind(c->field) ? ui_unit_wind() : ui_unit_speed());
     } else if (!strcmp(c->unit, "m")) {
         snprintf(buf, n, "%s", ui_unit_depth());
     } else if (!strcmp(c->unit, "degC")) {
