@@ -404,7 +404,7 @@ No fallback heading source exists on this boat in v1.0 (COG is useless when GNSS
 - F-AIS-10 (decided in T23) Aids to navigation (129041) raise no alarms by default (setting `aton_alarms`). A target flagged `pos?` (§6.8) gets no risk level at all, proximity included, until 3 consistent reports; SART/MOB/EPIRB are always alarmed. Parallel or diverging tracks (TCPA undefined or < 0) carry no CPA risk; only the proximity rule can apply.
 - F-AIS-11 (decided after the T42a replay, 2026-11-15):
   - **AIS collision check unreliable** (Medium alarm, AIS page): raised while own position is an EP with uncertainty r(t) > 0.5 NM (clears below 0.4 NM), or while no position exists (EP_INVALID). CPA/TCPA from such a position is not trustworthy in either direction.
-  - **AIS-SART / MOB / EPIRB** alarms stay until the target is declared lost (class lost time), not only until its last report.
+  - **AIS-SART / MOB / EPIRB** alarms stay until the target is removed (2 × the class lost time after its last report, e.g. 6 min for Class A), not only until its last report.
   - **pos?** (§6.8): the jump report itself does not count; three consistent reports *after* it clear the flag.
   - **No alarm chatter:** own velocity for CPA is smoothed, thresholds have hysteresis, and a level is only lowered after it has held for a minimum time (components/ais README for the values).
 

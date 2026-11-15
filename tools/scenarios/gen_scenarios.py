@@ -469,7 +469,7 @@ def ais_truth(sim, tg, T):
         t = float(ti)
         while j + 1 < len(rep) and rep[j + 1][0] <= t:
             j += 1
-        if not rep or rep[0][0] > t or t > rep[-1][0] + LOST_S[tg.cls]:
+        if not rep or rep[0][0] > t or t > rep[-1][0] + LOST_S[tg.cls] * (2 if tg.cls == "SART" else 1):
             lvl = "none"
             applied, window = "none", []
         else:
@@ -767,7 +767,7 @@ def ais_targets(sim):
     v = vec(12 * KN, c + math.pi)
     mk(230100001, "A", "NORDIC TERN", v, 1200, 0.10 * NM, 1, c + math.pi, 0, 70, 112, 18)
     v = vec(15 * KN, c - math.pi / 2)
-    mk(230100002, "A", "ARCHIPELAGO EXPRESS", v, 1500, 0.25 * NM, 1, c - math.pi / 2, 0, 60, 135, 24)
+    mk(230100002, "A", "ARCHIPELAGO EXPRESS", v, 1500, 0.10 * NM, 1, c - math.pi / 2, 0, 60, 135, 24)
     v = vec(11 * KN, c + 0.05)
     mk(230100003, "B", "SEA BREEZE", v, 1500, 0.10 * NM, -1, c + 0.05, None, 36, 12.0, 3.8, call="OH3456")
     v = vec(10 * KN, c + 150 * D2R)
