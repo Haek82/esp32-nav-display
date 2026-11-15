@@ -285,7 +285,7 @@ static void test_sorting_and_counts(void)
 
 static void test_memory_size(void)
 {
-    TEST_ASSERT_LESS_OR_EQUAL(128, sizeof(ais_target_t));
+    TEST_ASSERT_LESS_OR_EQUAL(136, sizeof(ais_target_t));
 }
 
 int main(void)

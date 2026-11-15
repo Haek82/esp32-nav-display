@@ -5,7 +5,7 @@ Not thread safe: use one task (or lock outside).
 
 ## Memory
 
-- `ais_target_t` = **128 bytes**. 300 targets = **38,400 bytes** (37.5 KiB). `ais_t` itself is 168 bytes.
+- `ais_target_t` = **136 bytes**. 300 targets = **40,800 bytes** (39.8 KiB). `ais_t` itself is 168 bytes.
 - The caller provides the storage: `static ais_target_t table[AIS_MAX_TARGETS]` placed in PSRAM (`EXT_RAM_BSS_ATTR` or heap_caps in platform code), then `ais_init(&ais, table, AIS_MAX_TARGETS, NULL, sink, ctx)`.
 - Lookup is a linear scan (300 entries, fine at AIS message rates).
 
@@ -63,6 +63,12 @@ All thresholds are in `ais_config_t`.
 **Position plausibility (6.8).** On each position report of a known track (previous report not older than the lost time): "pos?" (`pos_suspect`) is set if the implied speed between the two raw reports (time clamped to >= 1 s) is > 50 kn, or the new position is > 1 NM away from where the target was expected (extrapolated). Using the expected position avoids false flags for fast targets after a reception gap. A suspect target stays in the list but gets no risk level (SART excepted). After the jump, 3 consistent reports (each >= 1 s after the previous, no new jump) clear the flag; a new jump restarts the count. A new track after a lost period starts clean.
 
 **Ack (F-AIS-9).** `ais_ack` stores CPA (or the range if there is no CPA) and TCPA. The target is `silenced` until: CPA <= CPA at ack - 0.2 NM, or TCPA <= 0.5 x TCPA at ack (a `c = 1` event is emitted); or the level rises above the level at ack, or drops to NONE (ack forgotten, normal level event). Ack of a target without a level, or of SART/MOB/EPIRB, returns `ND_ERR_STATE`.
+
+## Anti-chatter (all in `ais_config_t`)
+
+- **Own velocity smoothing:** the own velocity vector used for CPA is an EMA of BEST_SOG/COG, `own_v_tau_s` = 10 s (0 = off), restarted after a gap > `own_v_gap_ms` (10 s). "Own at rest" uses the raw SOG.
+- **Hysteresis:** a level is entered at the configured limit and held until CPA/range exceed limit x `hyst_dist_factor` (1.15) or TCPA exceeds limit + `hyst_tcpa_s` (120 s).
+- **Minimum dwell:** raising is immediate. A level is lowered only after the lower level held for `min_dwell_ms` (15 s) without a relapse (the highest raw level seen in the window is applied). Muting (harbour mode, "pos?", AtoN) and lost targets are immediate. SART/MOB/EPIRB are unchanged (stay until the target is lost).
 
 ## Tests
 

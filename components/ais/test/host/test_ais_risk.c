@@ -458,6 +458,153 @@ static void test_no_own_position_never_crashes(void)
     TEST_ASSERT_EQUAL(ND_ERR_ARG, ais_init(NULL, g_store, 1, NULL, NULL, NULL));
 }
 
+
+/* ---- anti-chatter: smoothing, hysteresis, dwell ------------------------------------------ */
+
+static void test_own_velocity_smoothing_and_gap_reset(void)
+{
+    set_own(5, 0, ND_INTEGRITY_TRUSTED, T0);
+    step_at(T0);
+    TEST_ASSERT_FLOAT_WITHIN(1e-6, 5.0, g_ais.own_v_s.n);
+    set_own(0, 0, ND_INTEGRITY_TRUSTED, T0 + 1000);          /* raw drops to 0 */
+    step_at(T0 + 1000);
+    TEST_ASSERT_FLOAT_WITHIN(1e-4, 5.0 * exp(-0.1), g_ais.own_v_s.n);   /* tau 10 s, dt 1 s */
+    set_own(0, 0, ND_INTEGRITY_TRUSTED, T0 + 12001);         /* gap 11 s > 10 s: restart */
+    step_at(T0 + 12001);
+    TEST_ASSERT_FLOAT_WITHIN(1e-9, 0.0, g_ais.own_v_s.n);
+    /* tau 0 switches smoothing off */
+    ais_config_t c;
+    ais_config_default(&c);
+    c.own_v_tau_s = 0.0;
+    ais_setup_cap(10, &c);
+    set_own(5, 0, ND_INTEGRITY_TRUSTED, T0);
+    step_at(T0);
+    set_own(1, 0, ND_INTEGRITY_TRUSTED, T0 + 1000);
+    step_at(T0 + 1000);
+    TEST_ASSERT_FLOAT_WITHIN(1e-9, 1.0, g_ais.own_v_s.n);
+}
+
+static void step_own_west(double west_m, nd_time_ms_t now)
+{
+    set_own(0, 0, ND_INTEGRITY_TRUSTED, now);
+    set_f(ND_F_BEST_LON, place(-west_m, 0).lon_deg, now);
+    step_at(now);
+}
+
+static void test_hysteresis_cpa(void)
+{
+    ais_config_t c;
+    ais_config_default(&c);
+    c.min_dwell_ms = 0;
+    ais_setup_cap(10, &c);
+    send_pos(M1, N2K_AIS_CLASS_B, 0, 4000, 0, -5, T0);       /* own at rest, tcpa ~800 s */
+    /* own ship west of the track by x: rel cpa = x. Warning limit 1852 m, release at 2129.8 m */
+    step_own_west(1900, T0 + 1000);
+    TEST_ASSERT_EQUAL(AIS_RISK_NONE, risk_of(M1));           /* not inside the limit: no entry */
+    step_own_west(1800, T0 + 2000);
+    TEST_ASSERT_EQUAL(AIS_RISK_WARNING, risk_of(M1));
+    step_own_west(2100, T0 + 3000);                          /* between 1852 and 2130: held */
+    TEST_ASSERT_EQUAL(AIS_RISK_WARNING, risk_of(M1));
+    step_own_west(2200, T0 + 4000);
+    TEST_ASSERT_EQUAL(AIS_RISK_NONE, risk_of(M1));
+    step_own_west(1900, T0 + 5000);                          /* not re-entered until < 1852 */
+    TEST_ASSERT_EQUAL(AIS_RISK_NONE, risk_of(M1));
+}
+
+static void test_hysteresis_tcpa(void)
+{
+    ais_config_t c;
+    ais_config_default(&c);
+    c.min_dwell_ms = 0;
+    c.own_v_tau_s = 0.0;
+    ais_setup_cap(10, &c);
+    send_pos(M1, N2K_AIS_CLASS_B, 0, 11000, 0, -5, T0);      /* head-on, tcpa = 11000 / (own + 5) */
+    step_own(5.0, 0, T0);                                    /* 1100 s < 1200: warning */
+    TEST_ASSERT_EQUAL(AIS_RISK_WARNING, risk_of(M1));
+    step_own(3.5, 0, T0);                                    /* 1294 s: > 1200, < 1320: held */
+    TEST_ASSERT_EQUAL(AIS_RISK_WARNING, risk_of(M1));
+    step_own(2.5, 0, T0);                                    /* 1467 s: released */
+    TEST_ASSERT_EQUAL(AIS_RISK_NONE, risk_of(M1));
+    step_own(3.5, 0, T0);                                    /* 1294 s: needs < 1200 to enter */
+    TEST_ASSERT_EQUAL(AIS_RISK_NONE, risk_of(M1));
+}
+
+static void test_min_dwell_before_lowering(void)
+{
+    ais_config_t c;
+    ais_config_default(&c);
+    c.own_v_tau_s = 0.0;
+    ais_setup_cap(10, &c);
+    send_pos(M1, N2K_AIS_CLASS_B, 0, 6500, 0, -5, T0);
+    step_own(5, 0, T0);
+    TEST_ASSERT_EQUAL(AIS_RISK_DANGER, risk_of(M1));         /* raising is immediate */
+    step_own(5, ND_PI, T0 + 1000);                               /* raw level now NONE (own ship runs parallel) */
+    TEST_ASSERT_EQUAL(AIS_RISK_DANGER, risk_of(M1));
+    step_own(5, ND_PI, T0 + 15999);
+    TEST_ASSERT_EQUAL(AIS_RISK_DANGER, risk_of(M1));
+    step_own(5, ND_PI, T0 + 16000);                              /* 15 s after the lowering began */
+    TEST_ASSERT_EQUAL(AIS_RISK_NONE, risk_of(M1));
+    /* a relapse inside the window cancels the pending lowering and restarts the timer */
+    ais_setup_cap(10, &c);
+    send_pos(M1, N2K_AIS_CLASS_B, 0, 6500, 0, -5, T0);
+    step_own(5, 0, T0);
+    step_own(5, ND_PI, T0 + 1000);
+    step_own(5, 0, T0 + 6000);
+    TEST_ASSERT_EQUAL(AIS_RISK_DANGER, risk_of(M1));
+    step_own(5, ND_PI, T0 + 7000);
+    step_own(5, ND_PI, T0 + 21000);                              /* only 14 s since the new start */
+    TEST_ASSERT_EQUAL(AIS_RISK_DANGER, risk_of(M1));
+    step_own(5, ND_PI, T0 + 22000);
+    TEST_ASSERT_EQUAL(AIS_RISK_NONE, risk_of(M1));
+    TEST_ASSERT_EQUAL(2, ev_count(ND_EV_AIS_RISK_CHANGED, M1));   /* DANGER, NONE */
+}
+
+static int count_dir(uint32_t mmsi, bool up)
+{
+    int n = 0;
+    for (int i = 0; i < g_nev && i < 256; i++)
+        if (g_ev[i].type == ND_EV_AIS_RISK_CHANGED && g_ev[i].u == mmsi &&
+            (up ? g_ev[i].b > g_ev[i].a : g_ev[i].b < g_ev[i].a)) n++;
+    return n;
+}
+
+/* Near-parallel track right on the warning line with noisy own SOG/COG. */
+static void run_jitter(const ais_config_t *c, int *raises, int *clears)
+{
+    uint32_t rng = 12345;
+    ais_setup_cap(10, c);
+    send_pos(M1, N2K_AIS_CLASS_B, 1850, 600, 0, 3.0, T0);    /* cpa 1850 m (line: 1852), tcpa ~300 s */
+    for (int i = 0; i <= 90; i++) {
+        nd_time_ms_t now = T0 + 1000ULL * (nd_time_ms_t)i;
+        rng = rng * 1103515245u + 12345u;
+        double dsog = (((rng >> 16) & 0x7fff) / 32768.0 - 0.5) * 1.0;
+        rng = rng * 1103515245u + 12345u;
+        double dcog = (((rng >> 16) & 0x7fff) / 32768.0 - 0.5) * 0.2;
+        set_own(5.0 + dsog, dcog, ND_INTEGRITY_TRUSTED, now);
+        set_f(ND_F_BEST_LAT, place(0, 5.0 * i).lat_deg, now);
+        step_at(now);
+        if (i % 10 == 0)   /* keep the target alive on its track */
+            send_pos(M1, N2K_AIS_CLASS_B, 1850, 600 + 3.0 * i, 0, 3.0, now);
+    }
+    *raises = count_dir(M1, true);
+    *clears = count_dir(M1, false);
+}
+
+static void test_jitter_does_not_chatter(void)
+{
+    int r, k;
+    ais_config_t raw;
+    ais_config_default(&raw);                 /* everything switched off: the old behaviour */
+    raw.own_v_tau_s = 0.0; raw.hyst_dist_factor = 1.0; raw.hyst_tcpa_s = 0.0; raw.min_dwell_ms = 0;
+    run_jitter(&raw, &r, &k);
+    TEST_ASSERT_TRUE_MESSAGE(r >= 3, "scenario must chatter without the filters");
+    ais_config_t c;
+    ais_config_default(&c);
+    run_jitter(&c, &r, &k);
+    TEST_ASSERT_LESS_OR_EQUAL(1, r);
+    TEST_ASSERT_LESS_OR_EQUAL(1, k);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -486,5 +633,10 @@ int main(void)
     RUN_TEST(test_cpa_based_on_ep_flag);
     RUN_TEST(test_ep_invalid_holds_levels);
     RUN_TEST(test_no_own_position_never_crashes);
+    RUN_TEST(test_own_velocity_smoothing_and_gap_reset);
+    RUN_TEST(test_hysteresis_cpa);
+    RUN_TEST(test_hysteresis_tcpa);
+    RUN_TEST(test_min_dwell_before_lowering);
+    RUN_TEST(test_jitter_does_not_chatter);
     return UNITY_END();
 }

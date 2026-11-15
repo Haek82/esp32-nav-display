@@ -32,6 +32,11 @@ void ais_config_default(ais_config_t *c)
     c->jump_speed_mps = 50.0 * ND_KN_TO_MS;
     c->jump_dist_m    = 1.0 * ND_NM_TO_M;
     c->pos_consistent_reports = 3;
+    c->own_v_tau_s = 10.0;
+    c->own_v_gap_ms = 10000;
+    c->hyst_dist_factor = 1.15;
+    c->hyst_tcpa_s = 120.0;
+    c->min_dwell_ms = 15000;
 }
 
 nd_err_t ais_init(ais_t *ais, ais_target_t *storage, size_t capacity,
@@ -352,11 +357,22 @@ typedef struct {
     bool       own_at_rest;
 } step_ctx_t;
 
+/** Rules that mute a target outright (immediate, no dwell). */
+static bool muted(const ais_t *a, const ais_target_t *t, const step_ctx_t *s)
+{
+    return s->harbour || t->pos_suspect ||
+           (t->cls == N2K_AIS_CLASS_ATON && !a->cfg.aton_alarms);
+}
+
+/** Geometry level. The currently applied level widens the limits (hysteresis). */
 static ais_risk_t evaluate(const ais_t *a, const ais_target_t *t, const step_ctx_t *s)
 {
     const ais_config_t *c = &a->cfg;
-    if (s->harbour || t->pos_suspect) return AIS_RISK_NONE;
-    if (t->cls == N2K_AIS_CLASS_ATON && !c->aton_alarms) return AIS_RISK_NONE;
+    ais_risk_t prev = (ais_risk_t)t->risk;
+    double hf = c->hyst_dist_factor < 1.0 ? 1.0 : c->hyst_dist_factor;
+    bool in_prox = prev == AIS_RISK_PROXIMITY;
+    bool in_dng = prev == AIS_RISK_DANGER;
+    bool in_wrn = prev == AIS_RISK_WARNING || prev == AIS_RISK_DANGER;
 
     bool tgt_rest = isfinite(t->sog_mps) && t->sog_mps < c->rest_speed_mps;
     bool both_rest = tgt_rest && s->own_at_rest;
@@ -364,14 +380,17 @@ static ais_risk_t evaluate(const ais_t *a, const ais_target_t *t, const step_ctx
     ais_risk_t r = AIS_RISK_NONE;
 
     /* proximity: not for an anchored/moored target that is not moving */
-    if (t->range_m < c->prox_range_m && !(tgt_rest && anchored) &&
+    if (t->range_m < c->prox_range_m * (in_prox ? hf : 1.0) && !(tgt_rest && anchored) &&
         !(both_rest && c->rest_suppresses_proximity))
         r = AIS_RISK_PROXIMITY;
 
     /* collision rules: need a converging CPA with TCPA > 0 (parallel/diverging: none) */
     if (!both_rest && t->cpa_valid && t->tcpa_s > 0.0f) {
-        if (t->cpa_m < c->danger_cpa_m && t->tcpa_s < c->danger_tcpa_s) return AIS_RISK_DANGER;
-        if (t->cpa_m < c->warn_cpa_m && t->tcpa_s < c->warn_tcpa_s && r < AIS_RISK_WARNING)
+        if (t->cpa_m < c->danger_cpa_m * (in_dng ? hf : 1.0) &&
+            t->tcpa_s < c->danger_tcpa_s + (in_dng ? c->hyst_tcpa_s : 0.0))
+            return AIS_RISK_DANGER;
+        if (t->cpa_m < c->warn_cpa_m * (in_wrn ? hf : 1.0) &&
+            t->tcpa_s < c->warn_tcpa_s + (in_wrn ? c->hyst_tcpa_s : 0.0) && r < AIS_RISK_WARNING)
             r = AIS_RISK_WARNING;
     }
     return r;
@@ -401,13 +420,34 @@ void ais_step(ais_t *a, const bd_snapshot_t *snap, nd_time_ms_t now)
 
     nd_pos_t own = { snap->f[ND_F_BEST_LAT].v, snap->f[ND_F_BEST_LON].v };
     nd_vec2_t own_v = {0.0, 0.0};
+    bool have_v = false;
     step_ctx_t sc;
     sc.harbour = ais_harbour_mode(a, now);
     sc.own_at_rest = false;
     if (fresh(snap, ND_F_BEST_SOG, now)) {
         double sog = snap->f[ND_F_BEST_SOG].v;
         sc.own_at_rest = sog < a->cfg.rest_speed_mps;
-        if (fresh(snap, ND_F_BEST_COG, now)) own_v = nm_vec_from_polar(sog, snap->f[ND_F_BEST_COG].v);
+        if (fresh(snap, ND_F_BEST_COG, now)) {
+            own_v = nm_vec_from_polar(sog, snap->f[ND_F_BEST_COG].v);
+            have_v = true;
+        }
+    }
+    /* smooth the own velocity used for CPA (raw GNSS SOG/COG scatters) */
+    if (!have_v) {
+        a->own_v_valid = false;
+    } else {
+        if (!a->own_v_valid || a->cfg.own_v_tau_s <= 0.0 ||
+            since(now, a->own_v_t) > a->cfg.own_v_gap_ms) {
+            a->own_v_s = own_v;
+        } else {
+            double dt = (double)since(now, a->own_v_t) / 1000.0;
+            double k = 1.0 - exp(-dt / a->cfg.own_v_tau_s);
+            a->own_v_s.e += k * (own_v.e - a->own_v_s.e);
+            a->own_v_s.n += k * (own_v.n - a->own_v_s.n);
+        }
+        a->own_v_valid = true;
+        a->own_v_t = now;
+        own_v = a->own_v_s;
     }
     nm_ltp_t ltp;
     if (own_ok) {
@@ -449,10 +489,33 @@ void ais_step(ais_t *a, const bd_snapshot_t *snap, nd_time_ms_t now)
 
         /* risk level */
         ais_risk_t nr;
+        bool pending = false;
         if (t->special != AIS_SPECIAL_NONE) nr = AIS_RISK_SART;
         else if (t->lost) nr = AIS_RISK_NONE;
-        else if (own_ok && t->has_pos) nr = evaluate(a, t, &sc);
+        else if (own_ok && t->has_pos) {
+            if (muted(a, t, &sc)) nr = AIS_RISK_NONE;
+            else {
+                nr = evaluate(a, t, &sc);
+                /* minimum dwell: raise at once, lower only after the lower level held */
+                if (nr < (ais_risk_t)t->risk) {
+                    if (!t->lowering) {
+                        t->lowering = true;
+                        t->lower_since_ms = (uint32_t)now;
+                        t->lower_max = (uint8_t)nr;
+                    } else if (nr > (ais_risk_t)t->lower_max) {
+                        t->lower_max = (uint8_t)nr;
+                    }
+                    if ((uint32_t)((uint32_t)now - t->lower_since_ms) >= a->cfg.min_dwell_ms)
+                        nr = (ais_risk_t)t->lower_max;
+                    else {
+                        nr = (ais_risk_t)t->risk;
+                        pending = true;
+                    }
+                }
+            }
+        }
         else nr = (ais_risk_t)t->risk;   /* own position unknown: hold */
+        if (!pending) t->lowering = false;
 
         /* F-AIS-9 ack handling */
         int retrig = 0;

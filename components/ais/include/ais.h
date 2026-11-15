@@ -66,6 +66,12 @@ typedef struct {
     double jump_speed_mps;      /**< implied speed above this = "pos?", default 50 kn */
     double jump_dist_m;         /**< deviation from the extrapolated position above this, default 1 NM */
     uint8_t pos_consistent_reports; /**< consistent reports to clear "pos?", default 3 */
+    /* anti-chatter */
+    double   own_v_tau_s;       /**< EMA time constant of the own velocity used for CPA, default 10 s (0 = off) */
+    uint32_t own_v_gap_ms;      /**< smoothing restarts after a gap longer than this, default 10 s */
+    double   hyst_dist_factor;  /**< a CPA/range level is kept until the value exceeds limit x this, default 1.15 */
+    double   hyst_tcpa_s;       /**< a TCPA limit is extended by this while the level is held, default 120 s */
+    uint32_t min_dwell_ms;      /**< a level is lowered only after the lower level held this long, default 15 s */
 } ais_config_t;
 
 /** One target. Public so the UI can read it; only ais.c writes it. */
@@ -91,6 +97,9 @@ typedef struct {
     uint8_t  acked_risk;        /**< level at ack time, valid while silenced */
     uint8_t  special;           /**< ais_special_t */
     uint8_t  pos_ok_cnt;        /**< consistent reports since the jump */
+    uint8_t  lower_max;         /**< highest raw level seen while a lowering is pending */
+    bool     lowering;          /**< a lower level is pending (dwell timer running) */
+    uint32_t lower_since_ms;    /**< (uint32) time the lowering started */
     bool     has_pos, nav_status_valid, ship_type_valid;
     bool     pos_suspect;       /**< "pos?" (6.8): excluded from risk until consistent */
     bool     lost;              /**< F-AIS-2: greyed */
@@ -109,6 +118,9 @@ typedef struct {
     nd_time_ms_t     harbour_until;
     bool             own_valid;     /**< own position valid at the last step */
     bool             cpa_on_ep;     /**< own position/velocity are EP (GNSS rejected or lost) */
+    nd_vec2_t        own_v_s;       /**< smoothed own velocity (m/s) */
+    bool             own_v_valid;
+    nd_time_ms_t     own_v_t;
 } ais_t;
 
 typedef enum { AIS_SORT_RANGE = 0, AIS_SORT_TCPA, AIS_SORT_RISK } ais_sort_t;
