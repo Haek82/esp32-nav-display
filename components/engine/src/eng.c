@@ -310,6 +310,17 @@ void eng_reset_season(eng_state_t *s)
     }
 }
 
+void eng_get_today(const eng_state_t *s, eng_day_summary_t *out)
+{
+    if (!s || !out) {
+        return;
+    }
+    out->runs = s->runs_today;
+    out->engine_s = s->today_s;
+    out->motor_nm = s->motor_today_m * ND_M_TO_NM;
+    out->sail_nm = s->sail_today_m * ND_M_TO_NM;
+}
+
 void eng_new_day(eng_state_t *s, eng_day_summary_t *out)
 {
     if (!s || !out) {

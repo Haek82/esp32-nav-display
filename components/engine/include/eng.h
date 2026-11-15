@@ -137,6 +137,9 @@ void eng_reset_season(eng_state_t *s);
 /** Fill out with today's figures and reset today's counters. out->alternator_ah is not changed. */
 void eng_new_day(eng_state_t *s, eng_day_summary_t *out);
 
+/** Today's figures so far, without resetting (for the UI). out->alternator_ah is not changed. */
+void eng_get_today(const eng_state_t *s, eng_day_summary_t *out);
+
 /** True once per 60 s while a run is open (the first one 60 s after the start). */
 bool eng_persist_due(eng_state_t *s, nd_time_ms_t now);
 

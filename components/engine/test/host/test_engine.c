@@ -390,6 +390,12 @@ void test_new_day_reset(void)
     stop = find_ev(ND_EV_ENGINE_STOP);
     TEST_ASSERT_DOUBLE_WITHIN(1e-9, 61.0, stop->f);
 
+    eng_day_summary_t peek = {0};
+    eng_get_today(&S, &peek);                   /* UI view: same figures, no reset */
+    TEST_ASSERT_EQUAL_UINT32(1, peek.runs);
+    TEST_ASSERT_EQUAL_DOUBLE(stop->f, peek.engine_s);
+    TEST_ASSERT_TRUE(S.today_s > 0.0);
+
     sum.alternator_ah = 42.0;                   /* caller's input */
     eng_new_day(&S, &sum);
     TEST_ASSERT_EQUAL_UINT32(1, sum.runs);
