@@ -90,7 +90,14 @@ CONFIG_LV_USE_CLIB_MALLOC=y
 CONFIG_LV_COLOR_DEPTH_16=y
 CONFIG_LV_USE_LOG=y
 CONFIG_LV_LOG_LEVEL_WARN=y
+# UI core (T30): the nav display brings its own theme tokens (main/ui/ui_theme.c),
+# so LVGL's default theme is off (no default padding/borders/shadows on widgets).
+# CONFIG_LV_USE_THEME_DEFAULT is not set
+# CONFIG_LV_USE_THEME_SIMPLE is not set
+# Fonts: Barlow Condensed / Inter are generated C files in main/ui/fonts. Montserrat 14
+# stays as LVGL's default font and 16 for the LV_SYMBOL_* glyphs.
+CONFIG_LV_FONT_MONTSERRAT_14=y
 CONFIG_LV_FONT_MONTSERRAT_16=y
-CONFIG_LV_FONT_MONTSERRAT_24=y
-CONFIG_LV_FONT_MONTSERRAT_32=y
-CONFIG_LV_FONT_MONTSERRAT_48=y
+# Not needed on the target, only slow down the build.
+# CONFIG_LV_BUILD_EXAMPLES is not set
+# CONFIG_LV_BUILD_DEMOS is not set
