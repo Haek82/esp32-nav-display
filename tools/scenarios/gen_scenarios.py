@@ -99,6 +99,9 @@ def sat_list(t, mode, rng):
 # AIS targets
 # ---------------------------------------------------------------------------
 
+LOST_S = {"A": 180.0, "B": 360.0, "SART": 180.0}   # F-AIS-2 class lost times
+
+
 def rot90(e, n):
     return -n, e
 
@@ -165,7 +168,7 @@ def light_traffic(sim):
     out.append(Target(230123450, "A", "NORDIC TERN", la, lo, vec(11 * KN, c + math.pi + 0.3), c + math.pi + 0.3, 0, 70, 112, 18))
     la, lo = place_target(sim, 2400, vec(14 * KN, c - 1.2), 1.6 * NM, -1)
     out.append(Target(230987650, "A", "ARCHIPELAGO EXPRESS", la, lo, vec(14 * KN, c - 1.2), c - 1.2, 0, 60, 135, 24))
-    la, lo = place_target(sim, 1800, vec(5.5 * KN, c + 0.6), 0.9 * NM, 1)
+    la, lo = place_target(sim, 1800, vec(5.5 * KN, c + 0.6), 2.0 * NM, 1)
     out.append(Target(230555010, "B", "KAJSA", la, lo, vec(5.5 * KN, c + 0.6), c + 0.6, None, 37, 10.5, 3.4, "OF5521"))
     return out
 
@@ -428,6 +431,12 @@ def r7(x):
     return None if x is None else round(x, 7)
 
 
+def own_v_trail(sim, t, w=10):
+    i0, i1 = sim.idx(max(0, t - w)), sim.idx(t)
+    c = i1 - i0 + 1
+    return sum(sim.ve[i0:i1 + 1]) / c, sum(sim.vn[i0:i1 + 1]) / c
+
+
 def own_v_smooth(sim, t, w=30):
     i0, i1 = sim.idx(max(0, t - w)), sim.idx(min(sim.n * sim.dt - 0.1, t + w))
     c = i1 - i0 + 1
@@ -447,43 +456,60 @@ def ais_truth(sim, tg, T):
                 good = 0
             else:
                 good = min(good + 1, 99)
-        flags.append((t, good < 2))      # cleared on the 3rd report at the new place
+        flags.append((t, good < 3))      # jump report does not count; cleared by the 3rd consistent report after it
         prev = (t, lat, lon)
     level_tl, last = [], None
     rep = tg.reports
     j = 0
     cpa_min = (1e18, None)
+    RANK = {"none": 0, "warning": 1, "proximity": 2, "danger": 3}
+    applied, window = "none", []        # applied level, raw levels of the last 15 s
+    series = []
     for ti in range(0, int(T)):
         t = float(ti)
         while j + 1 < len(rep) and rep[j + 1][0] <= t:
             j += 1
-        if not rep or rep[0][0] > t or t > rep[-1][0] + tg.interval():
+        if not rep or rep[0][0] > t or t > rep[-1][0] + LOST_S[tg.cls]:
             lvl = "none"
+            applied, window = "none", []
         else:
             kk = j
             tl, tla, tlo = rep[kk][0], rep[kk][1], rep[kk][2]
             plat, plon = offset(tla, tlo, tg.v[0] * (t - tl), tg.v[1] * (t - tl))
             olat, olon = sim.pos(t)
             e, n = delta(olat, olon, plat, plon)
-            vo = own_v_smooth(sim, t)
+            vo = own_v_trail(sim, t)            # EMA tau 10 s ~ trailing 10 s mean
             rv = (tg.v[0] - vo[0], tg.v[1] - vo[1])
             rr = math.hypot(e, n)
             v2 = rv[0] ** 2 + rv[1] ** 2
             tcpa = -(e * rv[0] + n * rv[1]) / v2 if v2 > 1e-9 else -1.0
             cpa = math.hypot(e + rv[0] * tcpa, n + rv[1] * tcpa) if tcpa > 0 else None
-            lvl = "none"
+            if ti % 30 == 0:
+                series.append([ti, round(rr, 1), None if cpa is None else round(cpa, 1), round(tcpa, 1)])
             if tg.mmsi // 1000000 in (970, 972, 974):
-                lvl = "sart"
-            elif not flags[kk][1]:
+                applied, window, lvl = "sart", [], "sart"
+            elif flags[kk][1]:
+                applied, window, lvl = "none", [], "none"          # muted: immediate
+            else:
                 at_rest = tg.sog < 0.5 * KN and sim.sog[sim.idx(t)] < 0.5 * KN
+                held = applied
+                raw = "none"
                 if cpa is not None and not at_rest:
-                    if cpa < 0.5 * NM and tcpa < 720:
-                        lvl = "danger"
-                    elif cpa < 1.0 * NM and tcpa < 1200:
-                        lvl = "warning"
-                if rr < 0.25 * NM and not (tg.sog < 0.5 * KN and tg.nav_status in (1, 5)) and lvl in ("none", "warning"):
-                    lvl = "proximity"
-            # true (unspoofed) closest approach for the summary
+                    if cpa < 0.5 * NM and tcpa < 720 or (held == "danger" and cpa < 0.5 * NM * 1.15 and tcpa < 720 + 120):
+                        raw = "danger"
+                    elif cpa < 1.0 * NM and tcpa < 1200 or (held == "warning" and cpa < 1.0 * NM * 1.15 and tcpa < 1200 + 120):
+                        raw = "warning"
+                exempt = tg.sog < 0.5 * KN and tg.nav_status in (1, 5)
+                if not exempt and (rr < 0.25 * NM or (held == "proximity" and rr < 0.25 * NM * 1.15)) and RANK[raw] < RANK["proximity"]:
+                    raw = "proximity"
+                window = [(tt, r) for tt, r in window if t - tt < 15] + [(t, raw)]
+                if RANK[raw] >= RANK[applied]:
+                    applied = raw                                   # raise immediately
+                else:
+                    top = max((r for _, r in window), key=lambda r: RANK[r])
+                    if RANK[top] < RANK[applied] and t - window[0][0] >= 14:
+                        applied = top                               # lower after 15 s dwell
+                lvl = applied
             ttlat, ttlon = tg.true_pos(t)
             dd = bs.dist_m(olat, olon, ttlat, ttlon)
             if dd < cpa_min[0]:
@@ -497,6 +523,7 @@ def ais_truth(sim, tg, T):
         "true_closest_approach_m": round(cpa_min[0], 1) if cpa_min[1] is not None else None,
         "true_closest_approach_t_s": cpa_min[1],
         "expected_alarm_timeline": level_tl,
+        "cpa_tcpa_series": {"cols": ["t_s", "range_m", "cpa_m", "tcpa_s"], "rows": series, "note": "own velocity = trailing 10 s mean, target constant velocity"},
         "pos_suspect_expected": _flag_windows(flags),
         "reports": [[r[0], r7(r[1]), r7(r[2]), round(r[3], 3), round(r[4], 2)] for r in tg.reports],
     }
@@ -580,7 +607,49 @@ def ex(event, state_in, reached_by, hold_through, **kw):
 EP = ["REJECTED", "LOST"]
 
 
+
+# EP uncertainty model of navcore (SPEC 6.5, components/navcore/README.md):
+# r = r_fix + a * distance_run + b * t, grown incrementally; x3 on the last heading,
+# (speed + b) per second without heading.
+EP_A, EP_B, EP_RFIX = 0.04, 0.25 * KN, 10.0
+EP_MODEL = {"a": EP_A, "b_kn": 0.25, "r_fix_m": EP_RFIX, "hdg_lost_k": 3, "hdg_hold_s": 120, "hdg_stale_s": 5}
+
+
+def drag_deadlines(rate_kn=2.0, s_lo=2.5, s_hi=3.7):
+    """Offset after d seconds is v*d.  G3 (anchored comparison, SPEC 6.4 + navcore README)
+    suspects at max(50 m, 3 r), r = r_fix + (a*s + b)*age of the anchor.  Anchors are
+    30 s apart, so the best anchor is 0..30 s older than the drag start."""
+    v = rate_kn * KN
+
+    def cross(age, s):
+        for d in range(1, 3000):
+            if v * d > max(50.0, 3 * (EP_RFIX + (EP_A * s + EP_B) * (d + age))):
+                return d
+        return 3000
+    lo = cross(0, s_lo)
+    hi = max(cross(30, s_hi), 30 + cross(0, s_hi))
+    return lo, hi
+
+
+def r_reaches(limit_m, t_gnss_lost, t_hdg_lost, s=3.1):
+    """Time at which r(t) exceeds limit_m (heading lost while in EP mode)."""
+    r, t = EP_RFIX, float(t_gnss_lost)
+    t_k3 = t_hdg_lost + EP_MODEL["hdg_stale_s"]
+    t_inv = t_k3 + EP_MODEL["hdg_hold_s"]
+    while r < limit_m and t < t_gnss_lost + 20000:
+        if t < t_k3:
+            r += (EP_A * s + EP_B)
+        elif t < t_inv:
+            r += 3 * (EP_A * s + EP_B)
+        else:
+            r += s + EP_B
+        t += 1
+    return t
+
+
 def scenarios(normal_dur):
+    DRAG_LO, DRAG_HI = drag_deadlines()
+    R_AIS = r_reaches(0.5 * NM, 600, 720)
     S = []
     S.append(Scenario("normal_sail", normal_dur, "Normal sail, good GNSS throughout, light AIS traffic.",
                       expect=[ex(None, ["TRUSTED"], 75, normal_dur, note="no alarms expected")]))
@@ -609,8 +678,11 @@ def scenarios(normal_dur):
     S.append(Scenario("gnss_drag_2kn", 2400, "(c) Reported position dragged away at 2 kn perpendicular (starboard of COG) from 600 s to the end.",
                       gnss=[dict(kind="drag", t0=600, t1=1e9, rate_kn=2.0)],
                       events=[ev("E1", 600, "drag_start", "offset grows 1.03 m/s at COG+90")],
-                      expect=[ex("E1", ["SUSPECT", "REJECTED"], 665, 680, note="50 m innovation reached at about 650 s"),
-                              ex("E1", EP, 690, 2400, alarm="gnss_rejected", note="suspect for 15 s -> reject")]))
+                      expect=[ex("E1", ["SUSPECT", "REJECTED"], 600 + DRAG_HI + 5, 600 + DRAG_HI + 25,
+                                 suspect_not_before_s=600 + DRAG_LO - 5,
+                                 note="G3: innovation > max(50 m, 3 r(t)), r = r_fix + (a*STW + b)*t from the anchor; see README"),
+                              ex("E1", EP, 600 + DRAG_HI + 25, 2400, alarm="gnss_rejected", note="suspect for 15 s -> reject (+5 s margin)")],
+                      extra={"ep_model": EP_MODEL, "drag_suspect_window_s": [600 + DRAG_LO, 600 + DRAG_HI]}))
 
     S.append(Scenario("gnss_frozen", 2400, "(d) Position and COG/SOG frozen 600-1200 s while the boat keeps sailing; time keeps running.",
                       gnss=[dict(kind="freeze", t0=600, t1=1200)],
@@ -649,11 +721,18 @@ def scenarios(normal_dur):
                               ev("E2", 720, "heading_lost", "127250/127251/127257 stop"),
                               ev("E3", 1500, "heading_back", "heading resumes"),
                               ev("E4", 1800, "gnss_return", "positions resume")],
-                      expect=[ex("E1", EP, 612, 1800),
-                              ex("E2", EP, 726, 845, alarm="heading_lost", ep_valid=True, note="EP continues on last heading for 2 min"),
-                              ex("E2", EP, 850, 1800, alarm="dr_not_possible_no_heading", ep_valid=False, note="EP invalid, manual fix requested"),
-                              ex("E4", ["REJECTED"], 1810, 3000, advisory=True,
-                                 note="OPEN: EP invalid so no r(t); SPEC 6.6/6.9 imply no auto-accept, user decides")]))
+                      expect=[ex("E1", ["LOST", "REJECTED"], 612, 845),
+                              ex("E2", ["LOST", "REJECTED"], 726, 845, alarm="heading_lost", alarm_by_s=730,
+                                 ep_valid=True, note="EP continues on the last heading for 120 s (r grows x3)"),
+                              ex("E2", ["EP_INVALID"], 855, 1500, alarm="dr_not_possible_no_heading",
+                                 ep_valid=True, ep_fields_valid=False,
+                                 note="EP_INVALID until the heading returns; nc ep_valid stays true (EP greyed), EP_LAT/LON/RADIUS invalid"),
+                              ex("E3", ["LOST", "REJECTED"], 1506, 1800, note="heading back, GNSS still silent: LOST (G1)"),
+                              ex("E4", ["TRUSTED"], 1885, 3000, note="auto-recovery allowed: GNSS inside r(t) for 60 s"),
+                              {"event": "E2", "kind": "alarm_window", "alarm": "ais_unreliable",
+                               "from_s": R_AIS, "from_tolerance_s": 30, "until_s": 1885,
+                               "note": "AIS collision check unreliable while EP uncertainty > 0.5 NM (r model in extra.ep_model)"}],
+                      extra={"ep_model": EP_MODEL, "r_exceeds_0p5nm_at_s": R_AIS}))
 
     S.append(Scenario("paddlewheel_fouled", 3000, "Paddlewheel fouled: STW 0.2 kn from 600 s while SOG about 6 kn; GNSS dropout 1500-2100 s afterwards.",
                       paddle=[dict(kind="fouled", t0=600, t1=1e9, stw_kn=0.2)],
@@ -688,9 +767,9 @@ def ais_targets(sim):
     v = vec(12 * KN, c + math.pi)
     mk(230100001, "A", "NORDIC TERN", v, 1200, 0.10 * NM, 1, c + math.pi, 0, 70, 112, 18)
     v = vec(15 * KN, c - math.pi / 2)
-    mk(230100002, "A", "ARCHIPELAGO EXPRESS", v, 1500, 0.30 * NM, 1, c - math.pi / 2, 0, 60, 135, 24)
-    v = vec(8.5 * KN, c + 0.05)
-    mk(230100003, "B", "SEA BREEZE", v, 1500, 0.12 * NM, -1, c + 0.05, None, 36, 12.0, 3.8, call="OH3456")
+    mk(230100002, "A", "ARCHIPELAGO EXPRESS", v, 1500, 0.25 * NM, 1, c - math.pi / 2, 0, 60, 135, 24)
+    v = vec(11 * KN, c + 0.05)
+    mk(230100003, "B", "SEA BREEZE", v, 1500, 0.10 * NM, -1, c + 0.05, None, 36, 12.0, 3.8, call="OH3456")
     v = vec(10 * KN, c + 150 * D2R)
     mk(276100004, "A", "BALTIC DIVER", v, -300, 0.80 * NM, 1, c + 150 * D2R, 0, 80, 180, 30)
     # SART: drifting 0.8 kn east, 1.8 NM off the bow quarter at 900 s
@@ -699,7 +778,7 @@ def ais_targets(sim):
     v = vec(0.8 * KN, math.pi / 2)
     out.append(Target(970123456, "SART", "AIS-SART", *offset(sla, slo, -v[0] * 900, -v[1] * 900), v, 0.0, 14, 0, 0, 0,
                       t_on=900, t_off=1500))
-    mk(230100005, "A", "MV LUNA", (0.0, 0.0), 1800, 0.20 * NM, 1, 250 * D2R, 1, 70, 90, 15)
+    mk(230100005, "A", "MV LUNA", (0.0, 0.0), 1800, 0.12 * NM, 1, 250 * D2R, 1, 70, 90, 15)
     # spoofed-position target: true CPA 2 NM, fake track would have CPA 0.1 NM
     v = vec(8 * KN, c + 70 * D2R)
     tla, tlo = place_target(sim, 1500, v, 2.0 * NM, 1)

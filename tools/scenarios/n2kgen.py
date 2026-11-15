@@ -174,11 +174,11 @@ def enc_gnss_dops(sid, desired, actual, hdop, vdop, tdop):   # 129539
 
 def enc_gnss_sats(sid, sats):                                # 129540 (fast)
     """sats: list of dicts prn, elev, azim (rad), snr (dB-Hz), status, system."""
-    b = Bits(3 + 14 * len(sats))
+    b = Bits(3 + 12 * len(sats))
     b.put(0, 8, sid); b.put(8, 2, 0)            # range residual mode 0
     b.put(16, 8, len(sats))
     for i, s in enumerate(sats):
-        o = 24 + 112 * i
+        o = 24 + 96 * i
         b.put(o, 8, s["prn"]); b.s(o + 8, 16, s["elev"], 1e-4)
         b.u(o + 24, 16, _ang(s["azim"]), 1e-4)
         b.s(o + 40, 16, s["snr"], 0.01)

@@ -14,7 +14,7 @@ import sys
 truth = json.load(open(sys.argv[1]))
 rep = truth["gnss_reported"]
 orca = truth["meta"]["devices"]["orca"]["addr"]
-fails, checked = [], {"P": 0, "G": 0, "A": 0, "U": 0, "S": 0, "H": 0, "T": 0}
+fails, checked = [], {"P": 0, "G": 0, "A": 0, "U": 0, "S": 0, "H": 0, "T": 0, "Q": 0}
 ais = {t["mmsi"]: {round(r[0], 1): r for r in t["reports"]} for t in truth["ais_targets"]}
 t0 = truth["start_epoch_s"]
 for row in csv.reader(open(sys.argv[2])):
@@ -39,6 +39,14 @@ for row in csv.reader(open(sys.argv[2])):
         want = (t0 + t) * 1000.0
         if abs(float(row[4]) - want) > 1500:
             fails.append(("U", t, row[4], want))
+        checked[k] += 1
+    elif k == "Q" and src == orca:
+        n, lo_, hi_ = int(row[3]), float(row[4]), float(row[5])
+        spoof = [e for e in truth["events"] if e["type"] == "spoof_jump"]
+        flat = bool(spoof) and spoof[0]["t_s"] <= t < next(e for e in truth["events"] if e["type"] == "spoof_end")["t_s"]
+        ok = (n in (3, 12)) and 10 < lo_ and hi_ < 50 and ((hi_ - lo_ <= 1.0 and lo_ > 46) if flat else (hi_ - lo_ > 4 or n == 3))
+        if not ok:
+            fails.append(("Q", t, n, lo_, hi_, "flat" if flat else "normal"))
         checked[k] += 1
     elif k == "T":
         off = float(row[3]) - (t0 + t) * 1000.0

@@ -76,6 +76,7 @@ int main(int argc, char **argv)
         case N2K_K_SYSTEM_TIME: fprintf(csv, "T,%.4f,%u,%" PRId64 ",0,0\n", tr, nid.source, (int64_t)o.u.system_time.utc_ms); break;
         case N2K_K_AIS_UTC:   fprintf(csv, "U,%.4f,%u,%u,%" PRId64 ",0\n", tr, nid.source, o.u.ais_utc.mmsi, (int64_t)o.u.ais_utc.utc_ms); break;
         case N2K_K_AIS_POS:   fprintf(csv, "A,%.4f,%u,%u,%.8f,%.8f\n", tr, nid.source, o.u.ais_pos.mmsi, o.u.ais_pos.lat_deg, o.u.ais_pos.lon_deg); break;
+        case N2K_K_GNSS_SATS: fprintf(csv, "Q,%.4f,%u,%u,%.2f,%.2f\n", tr, nid.source, o.u.gnss_sats.count, o.u.gnss_sats.snr_min_db, o.u.gnss_sats.snr_max_db); break;
         default: break;
         }
     }

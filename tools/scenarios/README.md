@@ -86,3 +86,13 @@ AIS `expected_alarm_timeline` is computed per second from the SPEC F-AIS-7/F-AIS
 - `gnss_drag_2kn`: the 2 kn drag is perpendicular, so SOG changes by only about 0.3 kn and COG by about 18 deg: only G3 catches it.
 - Frames of a fast-packet message are 0.6 ms apart; sequence ids increment per source and PGN.
 - 129029 carries 0 reference stations (43 bytes). Variation (127258) is a smooth approximation near +9 deg, not WMM2025.
+
+## Revision notes (replay findings)
+
+- 129540 is 12 bytes per satellite (was 14, fixed); `check.ps1` now also decodes the SNR min/max and requires the flat 47 dB pattern (G10) exactly inside the `gnss_jump_20nm` spoof window.
+- EP uncertainty model used for deadlines (`extra.ep_model`, same as navcore): r = 10 m + (0.04 * STW + 0.25 kn) * t from the anchor, x3 while running on the last heading, (speed + b) per second in EP_INVALID.
+- `gnss_drag_2kn`: G3 suspects at max(50 m, 3 r(t)); with 30 s anchors the SUSPECT time lies in `extra.drag_suspect_window_s` (t=688..876 s). Expected: SUSPECT or REJECTED by 881 s, REJECTED by 901 s (suspect + 15 s + 5 s margin).
+- `orca_heading_loss_ep`: LOST by 612; heading_lost alarm by 730; EP_INVALID (heading lost 720 + 5 s stale + 120 s hold, reached by 855) until heading returns at 1500 (`ep_valid` true, `ep_fields_valid` false); LOST 1506-1800; TRUSTED by 1885 (auto-recovery allowed). Alarm window `ais_unreliable` expected from `extra.r_exceeds_0p5nm_at_s` (about 1091 s, +-30 s) until recovery.
+- AIS geometries: alarming targets have CPA <= 0.6 x limit (head-on 0.10, crossing 0.25, overtaker 0.10 at 11 kn, anchored 0.12 NM), non-alarming ones CPA >= 1.5 x limit (traffic 1.6 to 2.2 NM, spoof target true CPA 2 NM). Alarm timelines end at the class lost time (A and SART 3 min, B 6 min) after the last report.
+- pos? flag: the jump report does not count; cleared by the third consistent report after it.
+- AIS expected timelines follow the ais anti-chatter rules: own velocity = trailing 10 s mean (EMA tau 10 s), a level is entered at the limit and held until CPA/range > limit x 1.15 or TCPA > limit + 120 s, lowering only after 15 s, raising immediate; SART until the class lost time. Each target also has `cpa_tcpa_series` (every 30 s: range, CPA, TCPA from the linear-motion model). SEA BREEZE danger is expected at about 575 s: the linear TCPA falls slower than 1 s/s because own speed rises while the overtaker is constant, so TCPA < 720 s is reached 920 s before the true closest approach (1496 s). The earlier 676 s came from a centred 60 s own-velocity average.
