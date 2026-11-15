@@ -284,15 +284,17 @@ static size_t list_days(const char *mount, char names[MAX_DAYS][11])
 
 static void delete_day(const char *day)
 {
-    char dir[96], path[160];
+    char dir[96], path[96 + 1 + 256];   /* dir + '/' + longest FAT LFN */
     snprintf(dir, sizeof dir, "%s/log/%s", g.cfg.mount, day);
     DIR *d = opendir(dir);
     if (d) {
         struct dirent *e;
         while ((e = readdir(d)) != NULL) {
             if (e->d_name[0] != '.') {
-                snprintf(path, sizeof path, "%s/%s", dir, e->d_name);
-                unlink(path);
+                int w = snprintf(path, sizeof path, "%s/%s", dir, e->d_name);
+                if (w > 0 && (size_t)w < sizeof path) {   /* never unlink a truncated path */
+                    unlink(path);
+                }
             }
         }
         closedir(d);

@@ -106,9 +106,10 @@ static nd_pos_t extrapolate(const ais_t *a, const ais_target_t *t, nd_time_ms_t 
 
 static void copy_str(char *dst, size_t n, const char *src)
 {
-    if (!src || src[0] == '\0') return;
-    strncpy(dst, src, n - 1);
-    dst[n - 1] = '\0';
+    if (!src || src[0] == '\0' || n == 0) return;
+    size_t len = strnlen(src, n - 1);   /* bounded copy, always terminated */
+    memcpy(dst, src, len);
+    dst[len] = '\0';
 }
 
 static void emit(ais_t *a, const ais_target_t *t, int old_lvl, int new_lvl, int retrig, nd_time_ms_t now)

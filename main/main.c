@@ -1,48 +1,209 @@
-/* nav_display: scaffold entry point. Prints board info, then idles. */
-#include <stdint.h>
+/* nav_display entry point (T40): boot sequence. See app.h for the task map. */
 #include <stdio.h>
+#include <string.h>
 
-#include "esp_chip_info.h"
-#include "esp_flash.h"
 #include "esp_heap_caps.h"
+#include "esp_mac.h"
 #include "esp_log.h"
+#include "esp_system.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
 #include "freertos/task.h"
-
+#include "nvs_flash.h"
 #include "sdkconfig.h"
-#if CONFIG_ND_SELFTEST
+
+#include "app.h"
+#include "bd.h"
 #include "brd.h"
-#endif
+#include "n2k_twai.h"
+#include "set.h"
+#include "set_nvs.h"
+#include "vic_ble.h"
+#include "vic_map.h"
+#include "log_sd.h"
 
 static const char *TAG = "nav";
 
+app_t g_app;
+
+static SemaphoreHandle_t s_app_mtx;
+static SemaphoreHandle_t s_rings_mtx;
+
+void app_lock(void)   { xSemaphoreTakeRecursive(s_app_mtx, portMAX_DELAY); }
+void app_unlock(void) { xSemaphoreGiveRecursive(s_app_mtx); }
+bool app_rings_trylock(void) { return xSemaphoreTake(s_rings_mtx, 0) == pdTRUE; }
+void app_rings_lock(void)    { xSemaphoreTake(s_rings_mtx, portMAX_DELAY); }
+void app_rings_unlock(void)  { xSemaphoreGive(s_rings_mtx); }
+
+nd_utc_ms_t app_utc_now(nd_time_ms_t now)
+{
+    app_lock();
+    nd_utc_ms_t t = nc_utc_now(&g_app.nc, now, NULL);
+    app_unlock();
+    return t;
+}
+
+/* ---- Weak defaults for parts delivered later (T40b monitor, W3 UI) ------- */
+__attribute__((weak)) void app_monitor_init(void) {}
+__attribute__((weak)) void app_monitor_step(const bd_snapshot_t *snap, nd_time_ms_t now) { (void)snap; (void)now; }
+__attribute__((weak)) void app_ui_start(void) {}
+__attribute__((weak)) void app_ui_banner(const alm_banner_t *b) { (void)b; }
+__attribute__((weak)) void app_ui_page_jump(alm_page_t page) { (void)page; }
+
+/* ---- Alarm outputs ------------------------------------------------------- */
+static void on_alm_banner(void *ctx, const alm_banner_t *b) { (void)ctx; app_ui_banner(b); }
+static void on_alm_page(void *ctx, alm_page_t p)            { (void)ctx; app_ui_page_jump(p); }
+static void on_alm_boost(void *ctx, bool boost)
+{
+    (void)ctx;
+    /* SPEC §8: full backlight while a High alarm is unacknowledged, even in Night. */
+    brd_backlight_set(boost ? 100 : app_cfg_backlight_pct());
+}
+static void on_alm_buzzer(void *ctx, alm_buzzer_t p)
+{
+    (void)ctx;
+    (void)p;   /* v1.0: no buzzer fitted (SPEC §2.2). GPIO6 stays reserved. */
+}
+
+/* ---- AIS messages arrive from the N2K RX task ---------------------------- */
+static void on_ais_msg(const n2k_decoded_t *d, nd_src_t src, nd_time_ms_t now, void *ctx)
+{
+    (void)src; (void)ctx;
+    app_lock();
+    ais_on_message(&g_app.ais, d, now);
+    app_unlock();
+}
+
+static void init_settings(void)
+{
+    esp_err_t e = nvs_flash_init();
+    if (e == ESP_ERR_NVS_NO_FREE_PAGES || e == ESP_ERR_NVS_NEW_VERSION_FOUND) {
+        ESP_LOGW(TAG, "NVS reformatted (%s)", esp_err_to_name(e));
+        nvs_flash_erase();
+        e = nvs_flash_init();
+    }
+    set_init();
+    static set_backend_t be;
+    if (e == ESP_OK && set_nvs_backend_init(&be) == ND_OK) {
+        set_set_backend(&be);
+        set_load();
+    } else {
+        ESP_LOGE(TAG, "NVS unavailable, running on defaults");
+    }
+}
+
+static void init_logic(nd_time_ms_t now)
+{
+    nc_config_t ncc;
+    app_cfg_navcore(&ncc);
+    nc_init(&g_app.nc, &ncc, app_event_sink, NULL);
+
+    ais_config_t aic;
+    app_cfg_ais(&aic);
+    const size_t n_ais = 300;
+    ais_target_t *tbl = heap_caps_calloc(n_ais, sizeof(ais_target_t), MALLOC_CAP_SPIRAM);
+    if (!tbl) {
+        ESP_LOGE(TAG, "AIS table alloc failed");
+    }
+    ais_init(&g_app.ais, tbl, tbl ? n_ais : 0, &aic, app_event_sink, NULL);
+
+    eng_config_t ec;
+    eng_persist_t ep;
+    app_cfg_engine(&ec, &ep);
+    eng_init(&g_app.eng, &ec, &ep, app_event_sink, NULL);
+
+    alm_callbacks_t cb = {
+        .ctx = NULL,
+        .banner = on_alm_banner,
+        .backlight_boost = on_alm_boost,
+        .page_jump = on_alm_page,
+        .buzzer_pattern = on_alm_buzzer,
+        .event = app_event_sink,
+    };
+    alm_init(&cb);
+    app_cfg_alarm_enables(now);
+    app_monitor_init();
+
+    log_rings_cfg_t rc = log_rings_default_cfg();
+    g_app.rings = log_rings_create_psram(&rc);
+    if (!g_app.rings) {
+        ESP_LOGE(TAG, "log rings alloc failed (%u B PSRAM needed)", (unsigned)log_rings_size(&rc));
+    }
+}
+
+static void init_n2k(void)
+{
+    brd_can_select(true);
+    n2k_bus_config_t bc;
+    n2k_bus_config_default(&bc);
+    bc.core.node.listen_only = (set_get_i(SET_N2K_MODE) == SET_N2K_LISTEN_ONLY);
+    bc.core.node.preferred_address = (uint8_t)set_get_i(SET_N2K_SRC_ADDR);
+    uint8_t mac[6] = {0};
+    esp_efuse_mac_get_default(mac);   /* NAME unique number: 21 bits from the MAC */
+    bc.core.node.unique_number = (((uint32_t)mac[3] << 16) | ((uint32_t)mac[4] << 8) | mac[5]) & 0x1FFFFF;
+    bc.core.sink = app_event_sink;
+    bc.core.ais_fn = on_ais_msg;
+    bc.task_core = 0;
+    esp_err_t e = n2k_bus_init(&bc);
+    g_app.n2k_ok = (e == ESP_OK);
+    ESP_LOGI(TAG, "N2K %s (%s)", g_app.n2k_ok ? "started" : "FAILED",
+             bc.core.node.listen_only ? "listen-only" : "address claim");
+}
+
 void app_main(void)
 {
-    esp_chip_info_t info;
-    esp_chip_info(&info);
+    s_app_mtx = xSemaphoreCreateRecursiveMutex();
+    s_rings_mtx = xSemaphoreCreateMutex();
+    nd_time_ms_t now = nd_now_ms();
 
-    uint32_t flash_size = 0;
-    if (esp_flash_get_size(NULL, &flash_size) != ESP_OK) {
-        flash_size = 0;
-    }
-
-    ESP_LOGI(TAG, "nav_display scaffold");
-    ESP_LOGI(TAG, "chip: %s, %d core(s), rev v%d.%d", CONFIG_IDF_TARGET, info.cores,
-             info.revision / 100, info.revision % 100);
-    ESP_LOGI(TAG, "flash: %u MB", (unsigned)(flash_size / (1024 * 1024)));
-    ESP_LOGI(TAG, "internal RAM free: %u B (largest block %u B)",
-             (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
-             (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
-    ESP_LOGI(TAG, "PSRAM free: %u B (total %u B)",
+    ESP_LOGI(TAG, "nav_display starting; PSRAM free %u B, internal free %u B",
              (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM),
-             (unsigned)heap_caps_get_total_size(MALLOC_CAP_SPIRAM));
+             (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
 
+    /* 1. Board: I2C, IO extension, LCD (black), touch. */
+    ESP_ERROR_CHECK(brd_init());
 #if CONFIG_ND_SELFTEST
     int failed = brd_selftest_run();
-    ESP_LOGI(TAG, "board self-test finished, %d failed step(s)", failed);
+    ESP_LOGW(TAG, "board self-test: %d failed step(s); continuing to the app", failed);
 #endif
 
-    for (;;) {
-        vTaskDelay(pdMS_TO_TICKS(1000));
+    /* 2. Settings (NVS), then optional config.json from SD. */
+    init_settings();
+    g_app.sd_ok = (brd_sd_mount() == ESP_OK);
+    if (g_app.sd_ok) {
+        set_json_result_t jr;
+        if (set_config_json_import("/sdcard/config.json", &jr) == ND_OK) {
+            ESP_LOGI(TAG, "config.json: %d Victron slot(s) set, %d error(s)",
+                     jr.victron_slots_set, jr.errors);
+            set_flush(now, true);
+        }
+    } else {
+        ESP_LOGW(TAG, "no SD card: logging off");
     }
+    brd_backlight_set(app_cfg_backlight_pct());
+
+    /* 3. Data store and logic. */
+    bd_init();
+    init_logic(now);
+
+    /* 4. Tasks that consume data, then the producers. */
+    app_events_start();
+    if (g_app.sd_ok) {
+        log_sd_cfg_t lc = LOG_SD_CFG_DEFAULT();
+        if (log_sd_start(&lc) != ESP_OK) {
+            ESP_LOGE(TAG, "SD logger did not start");
+            g_app.sd_ok = false;
+        }
+    }
+    app_nav_start();
+    app_ui_start();
+
+    init_n2k();
+    vic_map_init();
+    g_app.ble_ok = (vic_ble_start() == ESP_OK);
+
+    ESP_LOGI(TAG, "boot done in %u ms; PSRAM free %u B, internal free %u B",
+             (unsigned)(nd_now_ms() - now),
+             (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM),
+             (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
 }

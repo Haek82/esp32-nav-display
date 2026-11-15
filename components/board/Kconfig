@@ -1,8 +1,8 @@
 menu "Board (Waveshare ESP32-S3-Touch-LCD-7B)"
 
     config ND_SELFTEST
-        bool "Run the board self-test (HW-1) at boot instead of the application"
-        default y
+        bool "Run the board self-test (HW-1) at boot before the application"
+        default n
         help
             main() calls brd_selftest_run() (colours, gradients, backlight,
             touch, SD card, CAN listen). Turn off once HW-1 has passed.

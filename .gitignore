@@ -1,4 +1,5 @@
 build/
+build-int/
 build-*/
 managed_components/
 sdkconfig
