@@ -32,6 +32,13 @@ CONFIG_SPIRAM_MALLOC_RESERVE_INTERNAL=32768
 # Keep the RGB ISR and restart logic working while flash is being written.
 CONFIG_LCD_RGB_ISR_IRAM_SAFE=y
 CONFIG_LCD_RGB_RESTART_IN_VSYNC=y
+# Display jitter fix (seen on the board after T30): bigger caches so CPU,
+# LVGL and the RGB scan-out compete less for PSRAM bandwidth (Espressif RGB
+# LCD guidance), and a lower pixel clock (21 -> 18 MHz, ~20 Hz refresh).
+CONFIG_ESP32S3_DATA_CACHE_64KB=y
+CONFIG_ESP32S3_DATA_CACHE_LINE_64B=y
+CONFIG_ESP32S3_INSTRUCTION_CACHE_32KB=y
+CONFIG_BRD_LCD_PCLK_MHZ=18
 
 # ---- TWAI (NMEA 2000) ------------------------------------------------------
 # ISR and callbacks stay in IRAM so CAN frames are not lost while flash is being

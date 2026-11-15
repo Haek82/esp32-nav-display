@@ -10,7 +10,7 @@
 
 static const char *TAG = "brd_ioext";
 
-#define BL_PCT_MAX 97 /* reference code clamps here; 100 % is not reachable */
+#define BL_PCT_MIN 3  /* register is inverted: keep >= 3 % (register <= 247, Waveshare's clamp) */
 
 static i2c_master_dev_handle_t s_dev;
 static SemaphoreHandle_t s_lock;
@@ -21,6 +21,18 @@ static esp_err_t wr(uint8_t reg, uint8_t val)
 {
     const uint8_t buf[2] = {reg, val};
     return i2c_master_transmit(s_dev, buf, sizeof buf, BRD_I2C_TIMEOUT_MS);
+}
+
+/* Diagnostics: raw register write, bypassing the cached output state. */
+esp_err_t brd_ioext_write_raw(uint8_t reg, uint8_t val)
+{
+    if (!s_dev) {
+        return ESP_ERR_INVALID_STATE;
+    }
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    esp_err_t e = wr(reg, val);
+    xSemaphoreGive(s_lock);
+    return e;
 }
 
 esp_err_t brd_ioext_init(void)
@@ -126,9 +138,13 @@ esp_err_t brd_backlight_set(uint8_t percent)
     }
     esp_err_t e = ESP_OK;
     if (percent > 0) {
-        uint8_t p = percent > BL_PCT_MAX ? BL_PCT_MAX : percent;
+        /* The PWM register is INVERTED on this board (measured 2026-11-15):
+         * 0 = full brightness, 128 = half, 255 = off. Waveshare clamps their
+         * value at 97 "to prevent the screen from completely turning off",
+         * so keep at least 3 % brightness (register <= 247). */
+        uint8_t p = percent < BL_PCT_MIN ? BL_PCT_MIN : percent;
         xSemaphoreTake(s_lock, portMAX_DELAY);
-        e = wr(BRD_IOEXT_REG_PWM, (uint8_t)((p * 255u) / 100u));
+        e = wr(BRD_IOEXT_REG_PWM, (uint8_t)(((100u - p) * 255u) / 100u));
         xSemaphoreGive(s_lock);
         if (e == ESP_OK) {
             e = brd_ioext_set(BRD_IO_BL_EN, true);

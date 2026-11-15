@@ -63,6 +63,8 @@ esp_err_t brd_ioext_get(uint8_t pin, bool *level); /* reads the input register *
 esp_err_t brd_ioext_adc_read(uint16_t *raw);       /* register 0x06, raw 16-bit (battery) */
 /** Backlight 0..100 %. 0 switches IO2 off; >0 switches it on and sets PWM (clamped to 97 %). */
 esp_err_t brd_backlight_set(uint8_t percent);
+/** Diagnostics only: raw IO-extension register write (no cached state update). */
+esp_err_t brd_ioext_write_raw(uint8_t reg, uint8_t val);
 uint8_t brd_backlight_get(void);
 
 /* ---- LCD ---------------------------------------------------------------- */
