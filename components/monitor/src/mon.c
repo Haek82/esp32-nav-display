@@ -28,6 +28,9 @@ void mon_config_default(mon_config_t *c)
     c->vicerr_en = true;
     c->n2k_en = true;
     c->n2k_silent_s = 5.0;
+    c->ais_unrel_en = true;
+    c->ais_unrel_m = 0.5 * 1852.0;
+    c->ais_unrel_hyst_m = 0.1 * 1852.0;
     c->data_en = true;
     c->underway_ms = 1.0 * ND_KN_TO_MS;
 }
@@ -62,6 +65,7 @@ static const rule_alarm_t RULE_ALARM[MON_R_COUNT] = {
     [MON_R_DATA_WIND]  = { ND_ALARM_DATA_MISSING, ND_F_AWA },
     [MON_R_DATA_DEPTH] = { ND_ALARM_DATA_MISSING, ND_F_DEPTH_TRANSDUCER },
     [MON_R_DRAFT]      = { ND_ALARM_DATA_MISSING, ND_F_DEPTH_KEEL },
+    [MON_R_AIS_UNREL]  = { ND_ALARM_AIS_UNRELIABLE, 0 },
 };
 
 static void rule_off(mon_t *m, mon_rule_t ri, nd_time_ms_t now)
@@ -135,6 +139,7 @@ void mon_set_config(mon_t *m, const mon_config_t *cfg, nd_time_ms_t now)
     if (!c->starter_en) rule_off(m, MON_R_STARTER, now);
     if (!c->vicerr_en) { rule_off(m, MON_R_VIC_ORION, now); rule_off(m, MON_R_VIC_IP22, now); }
     if (!c->n2k_en)     rule_off(m, MON_R_N2K, now);
+    if (!c->ais_unrel_en) rule_off(m, MON_R_AIS_UNREL, now);
     if (!c->data_en) {
         for (int i = MON_R_DATA_HDG; i <= MON_R_DATA_DEPTH; i++) rule_off(m, (mon_rule_t)i, now);
     }
@@ -224,6 +229,30 @@ void mon_step(mon_t *m, const bd_snapshot_t *s, uint32_t n2k_frames, nd_time_ms_
         double quiet_s = (double)(now - m->n2k_change_t) / 1000.0;
         snprintf(txt, sizeof txt, "N2K bus silent for %.0f s", quiet_s);
         apply(m, MON_R_N2K, quiet_s >= c->n2k_silent_s ? C_BAD : C_OK, 0.0, txt, now);
+    }
+
+    /* ---- AIS collision check unreliable: own position is an EP with large
+     * uncertainty, or no position at all (EP_INVALID). CPA alarms are then
+     * not trustworthy in either direction (T42a replay finding). ---- */
+    if (c->ais_unrel_en) {
+        double st = s->f[ND_F_INTEGRITY_STATE].v;
+        bool st_ok = fresh(s, ND_F_INTEGRITY_STATE, now);
+        int ist = st_ok ? (int)st : ND_INTEGRITY_UNKNOWN;
+        bool ep_mode = ist == ND_INTEGRITY_REJECTED || ist == ND_INTEGRITY_LOST;
+        double r = s->f[ND_F_EP_RADIUS].v;
+        bool r_ok = fresh(s, ND_F_EP_RADIUS, now) && isfinite(r);
+        cond_t cu;
+        if (ist == ND_INTEGRITY_EP_INVALID) {
+            cu = C_BAD;
+            snprintf(txt, sizeof txt, "AIS collision check unreliable: position unknown");
+        } else if (ep_mode && r_ok) {
+            cu = high_cond(r, c->ais_unrel_m, c->ais_unrel_hyst_m);
+            snprintf(txt, sizeof txt, "AIS collision check unreliable (EP +-%.1f NM)", r / 1852.0);
+        } else {
+            cu = C_OK;
+            txt[0] = 0;
+        }
+        apply(m, MON_R_AIS_UNREL, cu, deb, txt, now);
     }
 
     /* ---- Data missing while underway (visual, Low) ---- */

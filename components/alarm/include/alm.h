@@ -41,6 +41,7 @@ typedef enum {
     ND_ALARM_DATA_MISSING,      /**< key = nd_field_t that is stale. Low */
     ND_ALARM_HEADING_LOST,      /**< §6.9. High while in EP mode, otherwise Medium (caller passes) */
     ND_ALARM_DR_NOT_POSSIBLE,   /**< §6.9. High */
+    ND_ALARM_AIS_UNRELIABLE,    /**< AIS CPA from an EP with large uncertainty (T42a finding). Medium */
     ND_ALARM_COUNT
 } nd_alarm_id_t;
 

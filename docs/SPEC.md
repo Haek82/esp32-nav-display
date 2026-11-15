@@ -402,6 +402,11 @@ No fallback heading source exists on this boat in v1.0 (COG is useless when GNSS
 - F-AIS-8 Suppression: targets with SOG < 0.5 kn and own SOG < 0.5 kn don't raise CPA alarms (both at rest, e.g. in harbour). A **"Harbour mode"** toggle mutes AIS alarms except SART/MOB/EPIRB for a set time, default 1 h (setting `AIS_HARBOUR_S`; **0 = no timer**, on until switched off, added 2026-11-15). The AIS page shows "Harbour · N min" or "Harbour · ON".
 - F-AIS-9 Acknowledging an alarm silences it **for that target** until its CPA becomes ≥ 0.2 NM smaller or its TCPA halves.
 - F-AIS-10 (decided in T23) Aids to navigation (129041) raise no alarms by default (setting `aton_alarms`). A target flagged `pos?` (§6.8) gets no risk level at all, proximity included, until 3 consistent reports; SART/MOB/EPIRB are always alarmed. Parallel or diverging tracks (TCPA undefined or < 0) carry no CPA risk; only the proximity rule can apply.
+- F-AIS-11 (decided after the T42a replay, 2026-11-15):
+  - **AIS collision check unreliable** (Medium alarm, AIS page): raised while own position is an EP with uncertainty r(t) > 0.5 NM (clears below 0.4 NM), or while no position exists (EP_INVALID). CPA/TCPA from such a position is not trustworthy in either direction.
+  - **AIS-SART / MOB / EPIRB** alarms stay until the target is declared lost (class lost time), not only until its last report.
+  - **pos?** (§6.8): the jump report itself does not count; three consistent reports *after* it clear the flag.
+  - **No alarm chatter:** own velocity for CPA is smoothed, thresholds have hysteresis, and a level is only lowered after it has held for a minimum time (components/ais README for the values).
 
 ---
 

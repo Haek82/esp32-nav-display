@@ -46,6 +46,10 @@ typedef struct {
     bool   n2k_en;          /**< N2K_BUS_SILENT */
     double n2k_silent_s;    /**< frame counter unchanged for this long (5). Not debounced further. */
 
+    bool   ais_unrel_en;    /**< AIS_UNRELIABLE: AIS CPA computed from an uncertain EP */
+    double ais_unrel_m;     /**< raise when EP uncertainty r(t) > this in EP mode (0.5 NM) */
+    double ais_unrel_hyst_m;/**< clears below ais_unrel_m - hyst (0.1 NM) */
+
     bool   data_en;         /**< DATA_MISSING while underway */
     double underway_ms;     /**< BEST_SOG (or STW) above this = underway (1 kn) */
 } mon_config_t;
@@ -58,6 +62,7 @@ typedef enum {
     MON_R_SHALLOW, MON_R_DEEP, MON_R_SOC, MON_R_VLOW, MON_R_VHIGH, MON_R_STARTER,
     MON_R_VIC_ORION, MON_R_VIC_IP22, MON_R_N2K,
     MON_R_DATA_HDG, MON_R_DATA_STW, MON_R_DATA_WIND, MON_R_DATA_DEPTH, MON_R_DRAFT,
+    MON_R_AIS_UNREL,
     MON_R_COUNT
 } mon_rule_t;
 

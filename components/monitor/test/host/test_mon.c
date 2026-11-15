@@ -369,6 +369,32 @@ void test_all_rules_clear_when_disabled_via_alarm_enable(void)
     TEST_ASSERT_FALSE(active(ND_ALARM_BATT_SOC_LOW, 0));
 }
 
+static void test_ais_unreliable_on_large_ep_uncertainty(void)
+{
+    set(ND_F_INTEGRITY_STATE, ND_INTEGRITY_TRUSTED);
+    set(ND_F_EP_RADIUS, 2000.0);                      /* large r but GNSS trusted: no alarm */
+    run(10);
+    TEST_ASSERT_FALSE(active(ND_ALARM_AIS_UNRELIABLE, 0));
+    set(ND_F_INTEGRITY_STATE, ND_INTEGRITY_REJECTED);
+    set(ND_F_EP_RADIUS, 600.0);                       /* EP mode, r < 0.5 NM: fine */
+    run(10);
+    TEST_ASSERT_FALSE(active(ND_ALARM_AIS_UNRELIABLE, 0));
+    set(ND_F_EP_RADIUS, 1000.0);                      /* > 0.5 NM: raised after debounce */
+    run(3);
+    TEST_ASSERT_FALSE(active(ND_ALARM_AIS_UNRELIABLE, 0));
+    run(5);
+    TEST_ASSERT_TRUE(active(ND_ALARM_AIS_UNRELIABLE, 0));
+    set(ND_F_EP_RADIUS, 880.0);                       /* inside hysteresis band: stays */
+    run(10);
+    TEST_ASSERT_TRUE(active(ND_ALARM_AIS_UNRELIABLE, 0));
+    set(ND_F_INTEGRITY_STATE, ND_INTEGRITY_TRUSTED);  /* GNSS back: clears */
+    run(10);
+    TEST_ASSERT_FALSE(active(ND_ALARM_AIS_UNRELIABLE, 0));
+    set(ND_F_INTEGRITY_STATE, ND_INTEGRITY_EP_INVALID);   /* no position at all */
+    run(10);
+    TEST_ASSERT_TRUE(active(ND_ALARM_AIS_UNRELIABLE, 0));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -393,5 +419,6 @@ int main(void)
     RUN_TEST(test_data_missing_not_when_at_anchor);
     RUN_TEST(test_data_missing_no_instrument_no_alarm);
     RUN_TEST(test_all_rules_clear_when_disabled_via_alarm_enable);
+    RUN_TEST(test_ais_unreliable_on_large_ep_uncertainty);
     return UNITY_END();
 }
