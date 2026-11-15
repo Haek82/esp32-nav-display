@@ -43,7 +43,15 @@ void test_boot_unknown_until_60s_clean(void)
     for (int i = 0; i < 59; i++) {
         sim_step(&S);
         TEST_ASSERT_EQUAL_INT(ND_INTEGRITY_UNKNOWN, nc_state(&S.nc));
-        TEST_ASSERT_FALSE(sim_field(ND_F_BEST_LAT, NULL));   /* no best position yet */
+        /* unverified GNSS published as best from the first fix; state stays UNKNOWN */
+        double lat, st;
+        nd_value_t g;
+        TEST_ASSERT_TRUE(sim_field(ND_F_BEST_LAT, &lat));
+        TEST_ASSERT_TRUE(bd_get(ND_F_GNSS_LAT, &g));
+        TEST_ASSERT_EQUAL_DOUBLE(g.v, lat);
+        TEST_ASSERT_TRUE(sim_field(ND_F_INTEGRITY_STATE, &st));
+        TEST_ASSERT_EQUAL_DOUBLE(ND_INTEGRITY_UNKNOWN, st);
+        TEST_ASSERT_FALSE(nc_get_ep(&S.nc, NULL, NULL));      /* no trusted fix yet */
     }
     sim_run(&S, 3);
     TEST_ASSERT_EQUAL_INT(ND_INTEGRITY_TRUSTED, nc_state(&S.nc));
@@ -62,7 +70,10 @@ void test_boot_dirty_gnss_restarts_clean_timer(void)
     sim_run(&S, 40);
     TEST_ASSERT_EQUAL_INT(ND_INTEGRITY_UNKNOWN, nc_state(&S.nc));
     TEST_ASSERT_TRUE(nc_check_bits(&S.nc) & NC_CHK(2));
+    TEST_ASSERT_FALSE(sim_field(ND_F_BEST_LAT, NULL));       /* bad fix: no best position */
     S.hdop = 0.9;
+    sim_step(&S);
+    TEST_ASSERT_TRUE(sim_field(ND_F_BEST_LAT, NULL));        /* clean fix: published at once */
     sim_run(&S, 58);
     TEST_ASSERT_EQUAL_INT(ND_INTEGRITY_UNKNOWN, nc_state(&S.nc));
     sim_run(&S, 4);
@@ -76,6 +87,7 @@ void test_boot_jump_in_startup_window_restarts_timer(void)
     S.spoof_off.n = 20.0 * ND_NM_TO_M;   /* one jump: G4 for that fix */
     sim_step(&S);
     TEST_ASSERT_TRUE(nc_check_bits(&S.nc) & NC_CHK_REJ(4));
+    TEST_ASSERT_FALSE(sim_field(ND_F_BEST_LAT, NULL));       /* the jumped fix is not published */
     sim_run(&S, 30);
     TEST_ASSERT_EQUAL_INT(ND_INTEGRITY_UNKNOWN, nc_state(&S.nc));
     sim_run(&S, 35);

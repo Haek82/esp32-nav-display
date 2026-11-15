@@ -37,7 +37,7 @@ Fields that are not valid in a step are `bd_invalidate()`d at once, so they neve
 | `GWS/GWD` | only while TRUSTED (own from SOG/COG, else `*_EXT`) |
 | `DEPTH_SURFACE` | depth + transducer depth (config, else positive 128267 offset, else 0) |
 | `DEPTH_KEEL` | depth − (draft − transducer depth) + keel offset; with draft 0, a negative 128267 offset; otherwise **not written** (`NC_FL_DEPTH_NO_KEEL`) |
-| `BEST_*` | GNSS (with the fix's own timestamp) in TRUSTED/SUSPECT while the fix is fresh, else EP (v_EP for SOG/COG); invalid in UNKNOWN and EP_INVALID |
+| `BEST_*` | GNSS (with the fix's own timestamp) in TRUSTED/SUSPECT while the fix is fresh, else EP (v_EP for SOG/COG). In UNKNOWN: the unverified GNSS fix if it passes G1, G2, G4, G8 and G11 (so AIS CPA works from boot; `INTEGRITY_STATE` stays UNKNOWN), else invalid. Invalid in EP_INVALID |
 | `EP_LAT/LON/RADIUS` | while an EP exists and is not EP_INVALID |
 | `GNSS_EP_DIST` | \|GNSS − EP\| while both exist |
 | `CURRENT_SET/DRIFT` | once estimated (kept frozen afterwards) |
@@ -81,7 +81,7 @@ Fields that are not valid in a step are `bd_invalidate()`d at once, so they neve
   The recovery timer keeps running across these sub-states.
 - **Never auto-accept a jump:** leaving EP mode always needs the GNSS to stay inside r(t) for 60 s.
   When the GNSS is back but outside r(t), `NC_FL_GNSS_OUTSIDE_R` tells the UI to ask for "Accept GNSS" or "Manual fix".
-- UNKNOWN has no EP and no best position. The first TRUSTED is reached only after 60 s of continuous clean GNSS.
+- UNKNOWN has no EP and no trusted fix. The best position is the unverified GNSS fix while it passes the per-fix checks (G1, G2, G4, G8, G11). The first TRUSTED is reached only after 60 s of continuous clean GNSS.
 - Manual fix: from TRUSTED/SUSPECT the state is kept if the GNSS is within the given accuracy of the fix, otherwise EP mode starts.
   From UNKNOWN, EP mode always starts. In EP_INVALID with heading still lost, the state stays EP_INVALID.
 - Accept GNSS: re-anchor on the current fix, state TRUSTED. Other reject checks still run on the next step.

@@ -966,6 +966,11 @@ static void write_outputs(nc_t *nc, ctx_t *x)
     put(ND_F_HDG_TRUE, nc->hdg_ok ? nc->hdg_true : NAN, now);
 
     bool gnss_best = (nc->state == ND_INTEGRITY_TRUSTED || nc->state == ND_INTEGRITY_SUSPECT) && x->fix_fresh;
+    /* Boot (UNKNOWN): publish the unverified GNSS as best position if it passes
+     * the checks that need no history, so AIS CPA works from boot. The
+     * INTEGRITY_STATE field stays UNKNOWN for the UI to mark it unverified. */
+    const nc_check_bits_t per_fix = NC_CHK(1) | NC_CHK(2) | NC_CHK(4) | NC_CHK(8) | NC_CHK(11);
+    if (nc->state == ND_INTEGRITY_UNKNOWN && x->fix_fresh && !(nc->bits & per_fix)) gnss_best = true;
     bool ep_ok = nc->ep_valid && nc->state != ND_INTEGRITY_EP_INVALID;
     if (gnss_best) {
         bd_set(ND_F_BEST_LAT, nc->fix.lat_deg, ND_SRC_COMPUTED, nc->fix_t);
