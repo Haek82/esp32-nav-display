@@ -129,7 +129,11 @@ static esp_err_t node_open(bool listen_only)
         .io_cfg = { .tx = s_cfg.tx_gpio, .rx = s_cfg.rx_gpio, .quanta_clk_out = -1, .bus_off_indicator = -1 },
         .bit_timing = { .bitrate = s_cfg.core.bitrate ? s_cfg.core.bitrate : 250000, .sp_permill = 800 },
         .fail_retry_cnt = 3,
-        .tx_queue_depth = listen_only ? 0 : s_tx_depth,
+        /* Always >= 1: IDF 5.5.4 accepts depth 0 in listen-only mode but then
+         * twai_node_get_info() asserts on the missing TX queue (seen at boot on
+         * the board). The controller is in listen-only mode and the n2k_node TX
+         * gate refuses all frames, so nothing can be sent (NF-8). */
+        .tx_queue_depth = s_tx_depth,
         .intr_priority = 0,
         .flags = { .enable_listen_only = listen_only ? 1 : 0 },
     };
