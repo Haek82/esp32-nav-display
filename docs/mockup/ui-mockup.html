@@ -130,7 +130,7 @@ svg text{font-family:var(--f-num)}
 
 <div class="wrap">
   <header>
-    <h1>Chart Table Display — UI mockup v0.3</h1>
+    <h1>Chart Table Display — UI mockup v0.4</h1>
     <p>Mockup of the 7-inch 1024×600 screen (Waveshare ESP32-S3-Touch-LCD-7B) for review against SPEC.md before any firmware is written. All values are example data. Tap the tabs on the screen; use the controls below to switch the screen's light theme and play the alarm scenarios.</p>
   </header>
   <div class="controls">
@@ -333,7 +333,7 @@ function pAIS(){
     ${sorted.map(t=>`<tr class="${t.lvl==='al'?'r-al':t.lvl==='wa'?'r-wa':t.lvl==='pos'?'r-lost':''}"><td><span class="nm">${t.n}${t.lvl==='al'?'<span class="pill c-al">DANGER</span>':t.lvl==='wa'?'<span class="pill c-warn">WARN</span>':t.lvl==='pos'?'<span class="pill c-warn">POS?</span>':''}</span><span class="mm">${t.m}</span></td>
      <td>${fmt(t.r)}</td><td>${String(t.b).padStart(3,'0')}</td><td class="${t.lvl==='al'?'c-al':t.lvl==='wa'?'c-warn':''}">${fmt(t.cpa,2)}</td><td>${t.t==null?'—':t.t.toFixed(0)}</td><td>${fmt(t.sog)}</td><td>${t.sog<0.5?'—':String(t.cog).padStart(3,'0')}</td></tr>`).join('')}</tbody></table>`;
   const plot=(()=>{const w=488,h=488,c=w/2,R=226,rng=8;let g='';
-    [2,4,6,8].forEach(k=>{g+=`<circle cx="${c}" cy="${c}" r="${R*k/rng}" fill="none" stroke="var(--grid)" stroke-width="1.5"/><text x="${c+4}" y="${c-R*k/rng+16}" font-size="14" fill="var(--dim)">${k} NM</text>`});
+    [2,4,6,8].forEach(k=>{g+=`<circle cx="${c}" cy="${c}" r="${R*k/rng}" fill="none" stroke="var(--grid)" stroke-width="1.5"/>`});   /* rings unlabelled (v0.4): the range button gives the scale */
     g+=`<text x="${c}" y="18" text-anchor="middle" font-size="16" fill="var(--dim)">N</text>`;
     const [hx,hy]=pol(c,c,R,257);g+=`<line x1="${c}" y1="${c}" x2="${hx}" y2="${hy}" stroke="var(--acc)" stroke-width="1.5" stroke-dasharray="6 6"/>`;
     g+=`<path d="M${c},${c-14} l9,24 -9,-6 -9,6z" fill="var(--acc)" transform="rotate(257 ${c} ${c})"/>`;

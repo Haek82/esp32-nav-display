@@ -651,14 +651,11 @@ static void plot_draw(lv_event_t *e)
     geo_t g;
     geo_make(&g, a.x1, a.y1);
 
-    /* range rings with labels */
+    /* range rings, unlabelled (owner: the per-ring labels were cluttered).
+     * The selected range button gives the scale: outer ring = selected range. */
     for (int i = 1; i <= 4; i++) {
         double r = RAD_PX * i / 4.0;
         circle(layer, th->grid, false, 1, g.cx, g.cy, r);
-        char num[16], lab[32];
-        ui_fmt_dist_m(num, sizeof num, g.rng_m * i / 4.0);
-        snprintf(lab, sizeof lab, "%s %s", num, ui_unit_dist());
-        text_at(layer, &nd_ui_12, th->dim, LV_TEXT_ALIGN_LEFT, (int)g.cx + 4, (int)(g.cy - r) + 2, 120, lab);
     }
 
     /* own heading line */
