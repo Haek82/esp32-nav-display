@@ -1,6 +1,6 @@
 # n2k
 
-NMEA 2000 support. `codec/` is pure C11 (T13, this file); `bus/` (TWAI, address claim, device registry) is added by T21.
+NMEA 2000 support. `codec/` is pure C11 (T13, this file); `bus/` (T21: device registry, address claim, statistics, PGN monitor, mapper, TWAI driver) is described below.
 
 ## codec (T13)
 
@@ -69,3 +69,80 @@ Test data: real frames from canboat `samples/candumpSample1.txt` (Garmin GPS 17x
 ### Tests
 
 `powershell -File tools/test.ps1 n2k` (or compile `test/host/test_codec_*.c` against `codec/src/*.c` as in docs/ARCHITECTURE.md section 3; define `UNITY_INCLUDE_DOUBLE`). Files: `test_codec_frame.c` (id decode, tables), `test_codec_fastpacket.c`, `test_codec_name.c` (NAME, manufacturers, 60928/59904/126996), `test_codec_pgn.c` (navigation and environment PGNs), `test_codec_ais.c`.
+
+
+## bus (T21)
+
+Pure C in `bus/src/n2k_{encode,registry,node,stats,monitor,mapper,core}.c` (host-tested, listed in `host_sources.cmake`); the platform layer is `bus/src/n2k_twai.c` (target only). All pure modules take `now` as a parameter and never allocate.
+
+| Header | Content |
+|---|---|
+| `n2k_encode.h` | `n2k_can_frame_t`, fast-packet splitter, encoders for 59904, 59392, 60928, 126464, 126993, 126996 |
+| `n2k_registry.h` | Device registry keyed by NAME (64 devices): `n2k_reg_on_message/on_claim/on_product_info`, `n2k_reg_tick`, expected-device list, `n2k_reg_guess_text` |
+| `n2k_node.h` | This display as a node: claim state machine, ISO request responses, heartbeat, "ask everyone" |
+| `n2k_stats.h` | frames/s, bus load estimate, error / bus-off / dropped counters (F-N2K-1) |
+| `n2k_monitor.h` | PGN monitor: last message per (PGN, source), rate, raw payload, text formatter (F-N2K-5) |
+| `n2k_mapper.h` | `n2k_decoded_t` to `bd_set()`; AIS callback |
+| `n2k_core.h` | Pipeline that ties it together: `n2k_core_on_frame(can_id, data, dlc, now)` and `n2k_core_tick(now)`. About 170 KB: place it in PSRAM |
+| `n2k_twai.h` | Target only: `n2k_bus_init()` and friends |
+
+### Registry (F-N2K-2/3/4/7)
+
+- Index = stable handle: use `ND_SRC_N2K(index)` as the boat-data source. A device heard before its address claim gets a provisional entry (by address); the claim promotes the same entry, so the index does not change. If the claim shows that the NAME is already known (the device moved), the provisional entry is dropped and its slot can be reused by another device later.
+- Address change by NAME: `ND_EV_N2K_ADDRESS_CHANGED` (a = index, b = old address, c = new address). A device that loses its address to another one has address 254 until it claims again.
+- States at `n2k_reg_tick(now)`: online, silent (no message for more than 10 s), gone (more than 60 s). `ND_EV_N2K_DEVICE_GONE` once per transition (a = index, b = expected-list index or -1, c = 1 if critical). `ND_EV_N2K_DEVICE_NEW` when an entry is created.
+- Per device: PGN set (sorted, up to 40), per-PGN count/rate/interval, messages/s, last heard, product info, decoded NAME. Rates use a 2 s window.
+- Expected devices (F-N2K-7): `n2k_reg_set_expected()` takes entries matched by NAME, manufacturer code and/or model-id prefix (from 126996, case-insensitive). A callback reports `missing = true` when a matched device is gone, or when none was heard 60 s after the list was set (reg index -1), and `missing = false` when it is back. The device list of SPEC 2.4 is not hard-coded because the model strings are not verified: the settings layer supplies them (for example mfr 1151 critical for the Orca, mfr 229 + prefix "GST" for the GST 43).
+- `n2k_reg_guess_text()`: "0x05 - sends 127257, 129025... (Orca Core 2?)" from the PGN set (F-N2K-3).
+
+### Own node (SPEC 4.1, F-N2K-3)
+
+- NAME: marine industry group (4), device class 120 (Display), function 130, arbitrary-address capable, preferred address 0x80, unique number from the config. The manufacturer code defaults to 2047, an unregistered placeholder: set a real one in `n2k_node_config_t` if you have one.
+- Claim: send 60928, wait 250 ms, then the address is ours. Another claim for our address: the lower NAME wins. We win: claim again (defend). We lose: take the next address in 128..247 not seen in a claim and claim it; no free address, or not arbitrary-capable: "cannot claim" (60928 from address 254), after which only a request for 60928 is answered (again from 254).
+- Answers (to requests addressed to us or global): 60928 claim, 126996 product info (fast packet, 134 bytes), 126464 transmit and receive PGN lists, 126993 heartbeat. An addressed request for any other PGN gets a NAK (59392). Heartbeat 126993 every 60 s (priority 7), the first one when the claim completes.
+- "Ask everyone": `n2k_node_request_all()` sends 59904 for 60928 and 126996 to 255. It runs automatically once when the address is claimed (`request_all_on_claim`) and from the "Request device info" button (`n2k_core_request_device_info()` / `n2k_bus_request_device_info()`). `n2k_node_request(dest, pgn)` asks one device.
+- **NF-8:** all transmissions pass through one function that refuses to call the transmit callback in listen-only mode (it counts `tx_blocked`). Listen-only is the config default. Tests drive every entry point with conflicting claims and requests and check that no frame is produced.
+- Nothing but claim, requests, acknowledge, product info, PGN lists and heartbeat is ever sent. No navigation data.
+
+### Statistics (F-N2K-1)
+
+Bits per extended frame = 67 + 8 * dlc + a stuffing estimate (about 1 bit in 15 of the stuffable part): 138 bits at 8 data bytes, so 250 kbit/s is full at about 1800 frames/s (NF-3). `load_pct` and `fps` cover the last full 1 s window, RX and TX together. The platform layer copies cumulative counters with `n2k_stats_set_hw()`: controller state, REC/TEC, bus errors, bus-off events, frames dropped by this display.
+
+### Monitor (F-N2K-5)
+
+192 entries keyed by (PGN, source), with count, rate, last interval, priority, destination, the full raw payload (up to 223 bytes, reassembled for fast packets) and `fast_packet` / `decodable` flags. Undecoded PGNs are listed raw only. `n2k_mon_format()` gives text in display units ("angle 90.0 deg speed 20.0 kn (apparent)"), `n2k_mon_hex()` the payload. Fast-packet reassembly counters are in `core.fp.stats`.
+
+### Mapper
+
+NAN values are never written. Routing:
+
+| Message | Fields |
+|---|---|
+| 130306 apparent | AWA, AWS |
+| 130306 true (boat) / true (water) | TWA_EXT, TWS_EXT |
+| 130306 true (ground, north) | TWD_EXT, GWD_EXT, GWS_EXT |
+| 130306 magnetic (ground) | GWS_EXT only (a magnetic bearing is not stored as a true one) |
+| 127250 magnetic / true | HDG_MAG / HDG_TRUE_SENSOR; DEVIATION_SENSOR and VARIATION_SENSOR if present |
+| 127251, 127257, 127258 | ROT; ROLL + PITCH (yaw ignored); VARIATION_SENSOR |
+| 128259, 128267, 128275 | STW; DEPTH_TRANSDUCER + DEPTH_OFFSET_SENSOR; LOG_TOTAL + LOG_TRIP |
+| 129025, 129026, 129029, 129539, 129540 | GNSS_LAT/LON; SOG and COG (COG only if the reference is true); lat/lon, FIX_TYPE, SATS, HDOP, PDOP, ALT, UTC; HDOP; SATS_VIEW, SNR_MIN/MAX |
+| 126992, 129793 | N2K_SYS_UTC; AIS_BASE_UTC |
+| 130310, 130311, 130312, 130316, 130314 | temperature source 0 (sea): WATER_TEMP, 1 (outside): AIR_TEMP, others ignored; PRESSURE from 130310, 130311 and atmospheric 130314 |
+| 129038, 129039, 129040, 129041, 129793, 129794, 129809, 129810 | not fields: `n2k_ais_fn` callback (`n2k_core_config_t.ais_fn`) with the decoded message and `ND_SRC_N2K(index)` |
+
+### Target layer (`n2k_twai.c`)
+
+Uses the ESP-IDF 5.5 **new TWAI driver** (`esp_driver_twai`: `esp_twai.h`, `esp_twai_onchip.h`, `twai_new_node_onchip()`), the same API family as `components/board/src/brd_can.c`. The legacy `driver/twai.h` is still in IDF 5.5.4, but the two driver families must not be mixed in one image. Integration must call `brd_can_select(true)` and stop the board helper (`brd_can_listen_stop()`) before `n2k_bus_init()`. The bus layer does not assume the helper ran and creates its own node (250 kbit/s, sample point 80 %, GPIO20 TX / GPIO19 RX).
+
+- The ISR callback `on_rx_done` (IRAM) reads the frame with `twai_node_receive_from_isr()` and pushes it to a FreeRTOS queue (default 256 frames, minimum 64, NF-3). A full queue counts `dropped_frames`. The RX task (priority 10, 6 KB stack) drains it into `n2k_core_on_frame()` under the bus mutex and calls `n2k_core_tick()` at least every 50 ms.
+- TX: the driver queues pointers, so frames live in a static pool of 32 slots that `on_tx_done` frees. Only the RX task transmits (the core calls the TX callback). Other tasks send commands (`n2k_bus_request_device_info()`, `n2k_bus_set_listen_only()`).
+- Bus-off: `on_state_change` counts bus-off events. The task calls `twai_node_recover()` 250 ms after bus-off and every 250 ms until the node is active again.
+- A run-time mode switch deletes and re-creates the node (listen-only is a creation-time flag).
+- `n2k_bus_set_raw_hook()` gives the candump recorder every received frame (and sent frames with `tx = true`), type `n2k_raw_frame_t` in `n2k_core.h`. The hook runs in the RX task and must not block.
+- Other tasks read registry / monitor / statistics between `n2k_bus_lock()` and `n2k_bus_unlock()`.
+- Recommended in the root `sdkconfig.defaults` (not owned by T21): `CONFIG_TWAI_ISR_CACHE_SAFE=y` (the callbacks are `IRAM_ATTR`), so reception continues while flash is written (NF-4).
+- **`n2k_twai.c` was written without being compiled** (the root build only builds a restricted set of components). The API calls were checked against `C:\esp\v5.5.4\esp-idf\components\esp_driver_twai`. Expect small fixes in the first full build. It is the only file in `bus/` that is not in `host_sources.cmake`.
+
+### Bus tests
+
+`test/host/test_bus_registry.c`, `test_bus_node.c`, `test_bus_stats.c`, `test_bus_monitor.c`, `test_bus_mapper.c`, `test_bus_core.c` (pipeline with real canboat frames, AIS callback path, listen-only silence, address-conflict flow). Shared helpers are in `n2k_bus_test_util.h`.
