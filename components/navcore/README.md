@@ -160,7 +160,7 @@ It is aborted outside TRUSTED, without heading, or when STW is not independent. 
 | g2_sats_susp / rej, g2_hdop_susp | 5 / 4, 4 | clear_s | 10 s |
 | g3_susp_m / k | 50 m / 3 | rec_s / rec_hdop | 60 s / 2 |
 | g3_rej_m / k / s | 0.3 NM / 5 / 15 s | r_fix_m / r_fix_manual_m | 10 m / 0.1 NM |
-| g3_window_s / g3_anchor_s | 900 s / 30 s | ep_a / ep_b_ms | 0.05 / 0.3 kn |
+| g3_window_s / g3_anchor_s | 900 s / 30 s | ep_a / ep_b_ms | 0.04 / 0.25 kn (interim; tighten to 0.03 / 0.2 kn after sea trial) |
 | g4_susp / rej / noise | 20 kn / 40 kn / 10 m | leeway_k / max | 0 (off) / 15° |
 | g5_susp / rej / time | 2 kn / 5 kn / 30 s | use_current | true |
 | g6_susp / time / stw_min | 30° / 60 s / 2 kn | cur_tau_s / stw_min | 600 s / 1 kn |

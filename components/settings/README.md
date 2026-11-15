@@ -100,8 +100,8 @@ Ids are `SET_<Id>`. Defaults are the SPEC values converted to SI. Where the SPEC
 | `INT_REC_HDOP` | `int_rec_hdop` | float | 2 | 0.5 .. 20 |  | Auto-recover: HDOP <= 2 |
 | `EP_R_FIX` | `ep_r_fix` | float | 10 | 1 .. 1000 | m | EP r_fix after a GNSS fix, 10 m |
 | `EP_R_FIX_MANUAL` | `ep_r_fix_man` | float | 185.2 | 1 .. 37040 | m | EP r_fix after a manual fix, 0.1 NM |
-| `EP_A` | `ep_a` | float | 0.05 | 0 .. 1 |  | EP a: fraction of distance run, 0.05 |
-| `EP_B` | `ep_b_ms` | float | 0.154333 | 0 .. 2.57222 | m/s | EP b: current uncertainty, 0.3 kn |
+| `EP_A` | `ep_a` | float | 0.04 | 0 .. 1 |  | EP a: fraction of distance run, 0.04 (tighten after sea trial) |
+| `EP_B` | `ep_b_ms` | float | 0.128611 | 0 .. 2.57222 | m/s | EP b: current uncertainty, 0.25 kn (tighten after sea trial) |
 | `CUR_TAU_S` | `cur_tau_s` | float | 600 | 60 .. 7200 | s | Current EMA time constant, 10 min (6.3) |
 | `CUR_STW_MIN` | `cur_stw_min` | float | 0.514444 | 0 .. 5.14444 | m/s | Current estimated only with STW > 1 kn |
 | `CUR_ROT_MAX` | `cur_rot_max` | float | 0.00290888 | 2.90888e-05 .. 0.0523599 | rad/s | Low confidence above \|ROT\| 10 deg/min |

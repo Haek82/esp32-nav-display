@@ -98,8 +98,8 @@ void test_defaults_match_spec(void)
     /* 6.5 */
     TEST_ASSERT_EQUAL_DOUBLE(10.0, set_get_f(SET_EP_R_FIX));
     TEST_ASSERT_DOUBLE_WITHIN(1e-9, 0.1 * 1852.0, set_get_f(SET_EP_R_FIX_MANUAL));
-    TEST_ASSERT_EQUAL_DOUBLE(0.05, set_get_f(SET_EP_A));
-    TEST_ASSERT_DOUBLE_WITHIN(1e-9, 0.3 * 1852.0 / 3600.0, set_get_f(SET_EP_B));
+    TEST_ASSERT_EQUAL_DOUBLE(0.04, set_get_f(SET_EP_A));
+    TEST_ASSERT_DOUBLE_WITHIN(1e-9, 0.25 * 1852.0 / 3600.0, set_get_f(SET_EP_B));
 
     /* 7 */
     TEST_ASSERT_DOUBLE_WITHIN(1e-9, 0.5 * 1852.0, set_get_f(SET_AIS_DNG_CPA));

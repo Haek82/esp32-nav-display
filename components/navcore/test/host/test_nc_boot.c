@@ -15,8 +15,8 @@ void test_defaults_match_spec(void)
     TEST_ASSERT_EQUAL_INT(5, c.g2_sats_susp);
     TEST_ASSERT_DOUBLE_WITHIN(0.01, 555.6, c.g3_rej_m);
     TEST_ASSERT_DOUBLE_WITHIN(1e-9, 20.0 * KNOT, c.g4_susp_ms);
-    TEST_ASSERT_DOUBLE_WITHIN(1e-9, 0.3 * KNOT, c.ep_b_ms);
-    TEST_ASSERT_EQUAL_DOUBLE(0.05, c.ep_a);
+    TEST_ASSERT_DOUBLE_WITHIN(1e-9, 0.25 * KNOT, c.ep_b_ms);
+    TEST_ASSERT_EQUAL_DOUBLE(0.04, c.ep_a);
     TEST_ASSERT_EQUAL_DOUBLE(600.0, c.cur_tau_s);
     TEST_ASSERT_EQUAL_DOUBLE(60.0, c.startup_s);
     TEST_ASSERT_EQUAL_DOUBLE(120.0, c.hdg_hold_s);

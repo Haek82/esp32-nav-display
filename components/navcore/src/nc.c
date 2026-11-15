@@ -44,7 +44,7 @@ void nc_config_defaults(nc_config_t *c)
     c->startup_s = 60.0;       c->clear_s = 10.0;       c->rec_s = 60.0;  c->rec_hdop = 2.0;
 
     c->r_fix_m = 10.0;         c->r_fix_manual_m = 0.1 * NMI;
-    c->ep_a = 0.05;            c->ep_b_ms = 0.3 * KN;
+    c->ep_a = 0.04;            c->ep_b_ms = 0.25 * KN;   /* SPEC 6.5 v0.4: interim, tighten after sea trial */
     c->leeway_k = 0.0;         c->leeway_max_rad = 15.0 * DEG;
     c->use_current = true;
 

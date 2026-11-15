@@ -1,6 +1,6 @@
 # Chart-Table Navigation & Energy Display — Specification
 
-Status: **DRAFT v0.3** (2026-11-14). All owner questions answered (§15). Proven board settings from earlier projects added (§2.5). For final review before any firmware is written.
+Status: **DRAFT v0.4** (2026-11-15). EP sensitivity decided (§6.5). All owner questions answered (§15). Proven board settings from earlier projects added (§2.5). For final review before any firmware is written.
 Hardware: Waveshare **ESP32-S3-Touch-LCD-7B** (7", 1024×600, capacitive touch).
 Vessel: sailing yacht, Finnish coast / Archipelago Sea / Baltic.
 
@@ -321,9 +321,11 @@ Each 1 Hz cycle evaluates the latest GNSS data against the prediction from the l
 ```
 r(t) = r_fix + a · d_run + b · Δt
   r_fix  = 10 m (GNSS fix) or user-entered accuracy (manual fix, default 0.1 NM)
-  a      = 0.05   (5 % of distance run: heading + log error)
-  b      = 0.3 kn (current uncertainty), → +0.3 NM per hour
+  a      = 0.04    (4 % of distance run: heading + log error)
+  b      = 0.25 kn (current uncertainty), → +0.25 NM per hour
 ```
+**Sensitivity (decided 2026-11-15):** a slow drag spoof is only caught when the drag rate exceeds ≈ k·(a·V + b) (k = 3, V = boat speed). 4 % / 0.25 kn is the interim default and catches a 2-kn drag up to ≈ 7 kn. After the sea trial (HW-5) has calibrated log and compass (DR-leg statistics, §6.7), tighten to **3 % / 0.2 kn**, which catches a 2-kn drag at any sailing speed. The long-baseline G3 (trusted-fix anchors over 15 min, current frozen per anchor) is what makes slow drags detectable at all; see components/navcore/README.md.
+
 Shown as a number ("EP ±0.4 NM") and as a circle on the Nav page plot.
 
 ### 6.6 State machine

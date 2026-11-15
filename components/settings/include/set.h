@@ -125,8 +125,8 @@ typedef enum { SET_VIC_BMV = 0, SET_VIC_ORION = 1, SET_VIC_IP22 = 2, SET_VIC_SLO
     /* ---- DR / EP (6.2, 6.3, 6.5, 6.7, 6.9) ---- */ \
     F(EP_R_FIX,        "ep_r_fix",     10.0, 1.0, 1000.0, "m", "EP r_fix after a GNSS fix, 10 m") \
     F(EP_R_FIX_MANUAL, "ep_r_fix_man", 0.1*SET_NM, 1.0, 20.0*SET_NM, "m", "EP r_fix after a manual fix, 0.1 NM") \
-    F(EP_A,            "ep_a",         0.05, 0.0, 1.0, "", "EP a: fraction of distance run, 0.05") \
-    F(EP_B,            "ep_b_ms",      0.3*SET_KN, 0.0, 5.0*SET_KN, "m/s", "EP b: current uncertainty, 0.3 kn") \
+    F(EP_A,            "ep_a",         0.04, 0.0, 1.0, "", "EP a: fraction of distance run, 0.04 (tighten after sea trial)") \
+    F(EP_B,            "ep_b_ms",      0.25*SET_KN, 0.0, 5.0*SET_KN, "m/s", "EP b: current uncertainty, 0.25 kn (tighten after sea trial)") \
     F(CUR_TAU_S,       "cur_tau_s",    10.0*SET_MIN, 60.0, 7200.0, "s", "Current EMA time constant, 10 min (6.3)") \
     F(CUR_STW_MIN,     "cur_stw_min",  1.0*SET_KN, 0.0, 10.0*SET_KN, "m/s", "Current estimated only with STW > 1 kn") \
     F(CUR_ROT_MAX,     "cur_rot_max",  10.0*SET_DEG/SET_MIN, 0.1*SET_DEG/SET_MIN, 180.0*SET_DEG/SET_MIN, "rad/s", "Low confidence above |ROT| 10 deg/min") \

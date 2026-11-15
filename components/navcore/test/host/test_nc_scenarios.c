@@ -46,8 +46,8 @@ void test_a_dropout_30min_lost_then_recover(void)
     TEST_ASSERT_TRUE(sim_field(ND_F_EP_LAT, &ep_lat));
     TEST_ASSERT_EQUAL_DOUBLE(ep_lat, lat);                 /* best = EP */
     TEST_ASSERT_FALSE(sim_field(ND_F_GWS, NULL));
-    /* r(30 min) ~ 10 + 0.05*5.6 km + 0.3 kn*30 min = ~570 m */
-    TEST_ASSERT_DOUBLE_WITHIN(60.0, 575.0, sim_ep_r(&S));
+    /* r(30 min) ~ 10 + 0.04*5.6 km + 0.25 kn*30 min = ~466 m */
+    TEST_ASSERT_DOUBLE_WITHIN(50.0, 466.0, sim_ep_r(&S));
 
     S.gnss_on = true;
     sim_step(&S);
