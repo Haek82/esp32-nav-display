@@ -16,10 +16,11 @@
 #include "app.h"
 #include "ui_settings.h"
 
-#define PW        744
-#define ROW_N     6
+#define PW        s_pw
+#define ROW_MAX   8
+#define ROW_N     s_rn
 #define ROW_H     30
-#define TBL_Y     262
+#define TBL_Y     226
 #define PAGER_W   64
 #define TBL_W     (PW - PAGER_W - 6)
 #define HINT_PCT  5.0
@@ -29,7 +30,8 @@ static lv_obj_t *s_root;
 static lv_obj_t *s_state, *s_val[5];
 static lv_obj_t *s_med, *s_med_n, *s_hint, *s_msg, *s_btn_start;
 static lv_obj_t *s_range, *s_btn_up, *s_btn_dn, *s_lbl_up, *s_lbl_dn;
-static lv_obj_t *s_cell[ROW_N][6];
+static lv_obj_t *s_cell[ROW_MAX][6];
+static int s_pw = 716, s_ph = 436, s_rn = 6;
 
 static nc_leg_info_t   s_leg;
 static nc_leg_result_t s_hist[NC_LEG_HIST];
@@ -265,12 +267,23 @@ static void dr_create(lv_obj_t *parent)
     s_off = 0;
     s_msg_until = 0;
     s_root = ui_obj(parent);
-    lv_obj_set_size(s_root, PW, 464);
+    lv_obj_update_layout(parent);
+    s_pw = lv_obj_get_content_width(parent);
+    s_ph = lv_obj_get_content_height(parent);
+    if (s_pw < 600) {
+        s_pw = 600;
+    }
+    if (s_ph < 300) {
+        s_ph = 300;
+    }
+    s_rn = (s_ph - (TBL_Y - 24) - 30) / ROW_H;
+    s_rn = s_rn < 1 ? 1 : (s_rn > ROW_MAX ? ROW_MAX : s_rn);
+    lv_obj_set_size(s_root, s_pw, s_ph);
 
     /* Current leg */
     lv_obj_t *cur = ui_obj(s_root);
     lv_obj_set_pos(cur, 0, 0);
-    lv_obj_set_size(cur, PW, 100);
+    lv_obj_set_size(cur, PW, 94);
     lv_obj_add_style(cur, ui_st()->panel, 0);
     lv_obj_t *t = ui_label(cur, &nd_ui_12, UI_TONE_DIM, "CURRENT DR LEG");
     lv_obj_set_pos(t, 14, 8);
@@ -278,28 +291,23 @@ static void dr_create(lv_obj_t *parent)
     static const char *const cap[5] = { "DURATION", "DISTANCE RUN", "EP ERROR", "EP ERROR %", "DR ERROR" };
     for (int i = 0; i < 5; i++) {
         lv_obj_t *c = ui_label(cur, &nd_ui_12, UI_TONE_DIM, cap[i]);
-        lv_obj_set_pos(c, 14 + i * 144, 34);
-        s_val[i] = mk_lbl(cur, &nd_num_34, UI_TONE_TX, 14 + i * 144, 52, 138);
+        lv_obj_set_pos(c, 14 + i * ((PW - 28) / 5), 32);
+        s_val[i] = mk_lbl(cur, &nd_num_34, UI_TONE_TX, 14 + i * ((PW - 28) / 5), 48, (PW - 28) / 5 - 6);
     }
 
     /* Median + start */
     lv_obj_t *med = ui_obj(s_root);
-    lv_obj_set_pos(med, 0, 106);
-    lv_obj_set_size(med, PW, 80);
+    lv_obj_set_pos(med, 0, 100);
+    lv_obj_set_size(med, PW, 72);
     lv_obj_add_style(med, ui_st()->panel, 0);
     lv_obj_t *mc = ui_label(med, &nd_ui_12, UI_TONE_DIM, "MEDIAN ERROR OF PAST LEGS");
     lv_obj_set_pos(mc, 14, 8);
-    s_med = mk_lbl(med, &nd_num_42, UI_TONE_TX, 14, 24, 160);
-    s_med_n = mk_lbl(med, &nd_ui_14, UI_TONE_DIM, 180, 42, 330);
-    s_btn_start = mk_btn(med, PW - 234, 8, 220, 64, "Start DR leg", start_cb, 0, NULL);
+    s_med = mk_lbl(med, &nd_num_42, UI_TONE_TX, 14, 20, 160);
+    s_med_n = mk_lbl(med, &nd_ui_14, UI_TONE_DIM, 180, 38, 300);
+    s_btn_start = mk_btn(med, PW - 234, 4, 220, 64, "Start DR leg", start_cb, 0, NULL);
     lv_obj_set_style_border_color(s_btn_start, ui_theme()->acc, 0);
 
-    s_hint = mk_lbl(s_root, &nd_ui_15, UI_TONE_DIM, 6, 194, PW - 12);
-    lv_obj_t *info = ui_label(s_root, &nd_ui_12, UI_TONE_DIM,
-                              "EP error = distance between the leg's estimated position and GNSS, in % of the distance run.");
-    lv_obj_set_pos(info, 6, 218);
-    lv_obj_set_width(info, PW - 12);
-    lv_label_set_long_mode(info, LV_LABEL_LONG_MODE_DOTS);
+    s_hint = mk_lbl(s_root, &nd_ui_15, UI_TONE_DIM, 6, 178, PW - 12);
 
     /* Table of finished legs */
     lv_obj_t *tb = ui_obj(s_root);
@@ -307,8 +315,8 @@ static void dr_create(lv_obj_t *parent)
     lv_obj_set_size(tb, TBL_W, 24 + ROW_N * ROW_H + 6);
     lv_obj_add_style(tb, ui_st()->panel, 0);
     static const char *const hd[6] = { "ENDED", "DURATION", "DISTANCE RUN", "EP ERROR", "EP ERROR %", "DR ERROR" };
-    static const int cx[6] = { 12, 150, 250, 380, 490, 580 };
-    static const int cw[6] = { 130, 90, 120, 100, 80, 90 };
+    static const int cx[6] = { 10, 130, 220, 330, 430, 520 };
+    static const int cw[6] = { 116, 80, 104, 96, 84, 100 };
     for (int c = 0; c < 6; c++) {
         lv_obj_t *h = ui_label(tb, &nd_ui_12, UI_TONE_DIM, hd[c]);
         lv_obj_set_pos(h, cx[c], 6);

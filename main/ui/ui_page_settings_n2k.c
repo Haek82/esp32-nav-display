@@ -25,20 +25,22 @@
 #include "n2k_twai.h"
 #include "ui_settings.h"
 
-/* ---- Geometry (the right-hand panel is about 744 x 464) ------------------------- */
-#define PW        744
+/* ---- Geometry: from the parent content size in create(); row counts from what is left ---- */
+static int s_pw = 716, s_ph = 436, s_dn = 5, s_pn = 6;
+#define PW        s_pw
 #define STAT_Y    0
 #define STAT_H    52
 #define TOOL_Y    58
 #define TOOL_H    56
 #define LIST_Y    120
-#define LIST_H    324
-#define HINT_Y    446
+#define LIST_H    (s_ph - HINT_H - 4 - LIST_Y)
+#define HINT_H    18
+#define HINT_Y    (s_ph - HINT_H)
+#define DROW_MAX  8
+#define PROW_MAX  9
 #define PAGER_W   64
 #define LIST_W    (PW - PAGER_W - 6)
-#define DROW_N    6
 #define DROW_H    48
-#define PROW_N    7
 #define PROW_H    40
 #define ROW_Y0    26
 
@@ -47,8 +49,8 @@ typedef enum { DLG_DEV = 0, DLG_PGN, DLG_MODE, DLG_SRC, DLG_COUNT } dlg_t;
 
 /* ---- Page-owned copies: ONE PSRAM block, allocated in create(), freed in on_hide() ------- */
 typedef struct {
-    n2k_device_t    vdev[DROW_N];          /* visible device rows            */
-    n2k_mon_entry_t vmon[PROW_N];          /* visible monitor rows           */
+    n2k_device_t    vdev[DROW_MAX];          /* visible device rows            */
+    n2k_mon_entry_t vmon[PROW_MAX];          /* visible monitor rows           */
     n2k_device_t    cdev;                  /* device detail card             */
     n2k_mon_entry_t cmon;                  /* PGN detail card                */
     uint64_t        dkeys[N2K_REG_MAX];    /* (address << 8) | registry idx  */
@@ -106,8 +108,8 @@ typedef struct {
 typedef struct {
     lv_obj_t *row, *pgn, *name, *src, *hz, *txt;
 } prow_t;
-static drow_t s_dr[DROW_N];
-static prow_t s_pr[PROW_N];
+static drow_t s_dr[DROW_MAX];
+static prow_t s_pr[PROW_MAX];
 
 static lv_obj_t *s_sc[DLG_COUNT];            /* scrim of each open dialog */
 static lv_obj_t *s_dev_l, *s_dev_r, *s_dev_title;
@@ -271,7 +273,7 @@ static void collect(bool want_mon, bool want_card_dev, bool want_card_mon)
     }
     qsort(B->dkeys, (size_t)n, sizeof B->dkeys[0], cmp_u64);
     s_ndev = n;
-    int maxoff = n > DROW_N ? n - DROW_N : 0;
+    int maxoff = n > s_dn ? n - s_dn : 0;
     if (s_off_dev > maxoff) {
         s_off_dev = maxoff;
     }
@@ -279,7 +281,7 @@ static void collect(bool want_mon, bool want_card_dev, bool want_card_mon)
         s_off_dev = 0;
     }
     s_nvdev = 0;
-    for (int k = 0; k < DROW_N && s_off_dev + k < n; k++) {
+    for (int k = 0; k < s_dn && s_off_dev + k < n; k++) {
         B->vdev[s_nvdev++] = c->reg.dev[B->dkeys[s_off_dev + k] & 0xFF];
     }
     s_naddrs = 0;
@@ -310,7 +312,7 @@ static void collect(bool want_mon, bool want_card_dev, bool want_card_mon)
         }
         qsort(B->mkeys, (size_t)m, sizeof B->mkeys[0], cmp_u64);
         s_nmsort = m;
-        int mo = m > PROW_N ? m - PROW_N : 0;
+        int mo = m > s_pn ? m - s_pn : 0;
         if (s_off_pgn > mo) {
             s_off_pgn = mo;
         }
@@ -318,7 +320,7 @@ static void collect(bool want_mon, bool want_card_dev, bool want_card_mon)
             s_off_pgn = 0;
         }
         s_nvmon = 0;
-        for (int k = 0; k < PROW_N && s_off_pgn + k < m; k++) {
+        for (int k = 0; k < s_pn && s_off_pgn + k < m; k++) {
             const n2k_mon_entry_t *e = n2k_mon_at(&c->mon, (int)(B->mkeys[s_off_pgn + k] & 0xFF));
             if (e) {
                 B->vmon[s_nvmon++] = *e;
@@ -759,9 +761,9 @@ static void page_cb(lv_event_t *e)
 {
     int dir = (int)(intptr_t)lv_event_get_user_data(e);
     if (s_view == V_DEV) {
-        s_off_dev += dir * DROW_N;
+        s_off_dev += dir * s_dn;
     } else {
-        s_off_pgn += dir * PROW_N;
+        s_off_pgn += dir * s_pn;
         s_mon_valid = false;
     }
 }
@@ -788,10 +790,10 @@ static void apply_view(void)
     for (int i = 0; i < 5; i++) {
         show(s_phdr[i], !dev);
     }
-    for (int i = 0; i < DROW_N; i++) {
+    for (int i = 0; i < s_dn; i++) {
         show(s_dr[i].row, false);
     }
-    for (int i = 0; i < PROW_N; i++) {
+    for (int i = 0; i < s_pn; i++) {
         show(s_pr[i].row, false);
     }
 }
@@ -936,8 +938,8 @@ static void toolbar_refresh(nd_time_ms_t now)
 
 static void dev_list_refresh(void)
 {
-    int maxoff = s_ndev > DROW_N ? s_ndev - DROW_N : 0;
-    for (int i = 0; i < DROW_N; i++) {
+    int maxoff = s_ndev > s_dn ? s_ndev - s_dn : 0;
+    for (int i = 0; i < s_dn; i++) {
         drow_t *r = &s_dr[i];
         if (i >= s_nvdev) {
             show(r->row, false);
@@ -993,7 +995,7 @@ static void dev_list_refresh(void)
     if (s_ndev == 0) {
         snprintf(b, sizeof b, "no devices");
     } else {
-        int last = s_off_dev + DROW_N < s_ndev ? s_off_dev + DROW_N : s_ndev;
+        int last = s_off_dev + s_dn < s_ndev ? s_off_dev + s_dn : s_ndev;
         snprintf(b, sizeof b, "%d-%d\nof %d", s_off_dev + 1, last, s_ndev);
     }
     set_txt(s_range, b);
@@ -1003,8 +1005,8 @@ static void dev_list_refresh(void)
 
 static void pgn_list_refresh(void)
 {
-    int maxoff = s_nmsort > PROW_N ? s_nmsort - PROW_N : 0;
-    for (int i = 0; i < PROW_N; i++) {
+    int maxoff = s_nmsort > s_pn ? s_nmsort - s_pn : 0;
+    for (int i = 0; i < s_pn; i++) {
         prow_t *r = &s_pr[i];
         if (i >= s_nvmon) {
             show(r->row, false);
@@ -1027,7 +1029,7 @@ static void pgn_list_refresh(void)
     if (s_nmsort == 0) {
         snprintf(b, sizeof b, "no PGNs");
     } else {
-        int last = s_off_pgn + PROW_N < s_nmsort ? s_off_pgn + PROW_N : s_nmsort;
+        int last = s_off_pgn + s_pn < s_nmsort ? s_off_pgn + s_pn : s_nmsort;
         snprintf(b, sizeof b, "%d-%d\nof %d", s_off_pgn + 1, last, s_nmsort);
     }
     set_txt(s_range, b);
@@ -1093,8 +1095,22 @@ static void n2k_create(lv_obj_t *parent)
     }
     lv_style_set_bg_color(&s_prs, ui_theme()->line);
 
+    lv_obj_update_layout(parent);
+    s_pw = lv_obj_get_content_width(parent);
+    s_ph = lv_obj_get_content_height(parent);
+    if (s_pw < 600) {
+        s_pw = 600;
+    }
+    if (s_ph < 300) {
+        s_ph = 300;
+    }
+    s_dn = (LIST_H - ROW_Y0 - 4) / DROW_H;
+    s_pn = (LIST_H - ROW_Y0 - 4) / PROW_H;
+    s_dn = s_dn < 1 ? 1 : (s_dn > DROW_MAX ? DROW_MAX : s_dn);
+    s_pn = s_pn < 1 ? 1 : (s_pn > PROW_MAX ? PROW_MAX : s_pn);
+
     s_root = ui_obj(parent);
-    lv_obj_set_size(s_root, PW, 464);
+    lv_obj_set_size(s_root, s_pw, s_ph);
     lv_obj_set_pos(s_root, 0, 0);
 
     s_off_dev = s_off_pgn = 0;
@@ -1130,10 +1146,11 @@ static void n2k_create(lv_obj_t *parent)
     for (int i = 0; i < 2; i++) {
         s_seg_b[i] = mk_btn(s_root, i * 88, TOOL_Y, 88, TOOL_H, seg[i], view_cb, i, &s_seg_l[i]);
     }
-    s_btn_a = mk_btn(s_root, 184, TOOL_Y, 134, TOOL_H, "Request device info", a_cb, 0, &s_lbl_a);
-    s_btn_b = mk_btn(s_root, 324, TOOL_Y, 134, TOOL_H, "Filter: all", b_cb, 0, &s_lbl_b);
-    s_btn_rec = mk_btn(s_root, 464, TOOL_Y, 134, TOOL_H, "Record to SD", rec_cb, 0, &s_lbl_rec);
-    s_btn_mode = mk_btn(s_root, 604, TOOL_Y, 140, TOOL_H, "Mode", mode_open_cb, 0, &s_lbl_mode);
+    const int bw = (PW - 184 - 3 * 6) / 4;
+    s_btn_a = mk_btn(s_root, 184, TOOL_Y, bw, TOOL_H, "Request device info", a_cb, 0, &s_lbl_a);
+    s_btn_b = mk_btn(s_root, 184 + (bw + 6), TOOL_Y, bw, TOOL_H, "Filter: all", b_cb, 0, &s_lbl_b);
+    s_btn_rec = mk_btn(s_root, 184 + 2 * (bw + 6), TOOL_Y, bw, TOOL_H, "Record to SD", rec_cb, 0, &s_lbl_rec);
+    s_btn_mode = mk_btn(s_root, 184 + 3 * (bw + 6), TOOL_Y, bw, TOOL_H, "Mode", mode_open_cb, 0, &s_lbl_mode);
 
     /* List panel */
     s_list = ui_obj(s_root);
@@ -1142,21 +1159,21 @@ static void n2k_create(lv_obj_t *parent)
     lv_obj_add_style(s_list, ui_st()->panel, 0);
 
     static const char *const dh[6] = { "ADDR", "DEVICE", "FUNCTION", "SENDS PGNS", "MSG/S", "STATUS" };
-    static const int dx[6] = { 8, 54, 252, 372, 546, 598 };
-    static const int dw[6] = { 44, 190, 116, 168, 44, 68 };
+    static const int dx[6] = { 8, 54, 232, 340, 494, 540 };
+    static const int dw[6] = { 44, 174, 104, 150, 40, 68 };
     for (int i = 0; i < 6; i++) {
         s_dhdr[i] = mk_lbl(s_list, &nd_ui_12, UI_TONE_DIM, dx[i], 6, dw[i]);
         lv_label_set_text(s_dhdr[i], dh[i]);
     }
     static const char *const ph[5] = { "PGN", "NAME", "SRC", "HZ", "LAST DECODED VALUE" };
-    static const int px[5] = { 8, 74, 246, 296, 350 };
-    static const int pw[5] = { 62, 168, 46, 50, 310 };
+    static const int px[5] = { 8, 70, 226, 272, 322 };
+    static const int pw[5] = { 58, 150, 44, 46, 316 };
     for (int i = 0; i < 5; i++) {
         s_phdr[i] = mk_lbl(s_list, &nd_ui_12, UI_TONE_DIM, px[i], 6, pw[i]);
         lv_label_set_text(s_phdr[i], ph[i]);
     }
 
-    for (int i = 0; i < DROW_N; i++) {
+    for (int i = 0; i < s_dn; i++) {
         drow_t *r = &s_dr[i];
         r->row = ui_obj(s_list);
         lv_obj_set_pos(r->row, 0, ROW_Y0 + i * DROW_H);
@@ -1168,16 +1185,16 @@ static void n2k_create(lv_obj_t *parent)
         lv_obj_set_style_border_color(r->row, ui_theme()->line, 0);
         lv_obj_add_event_cb(r->row, drow_cb, LV_EVENT_CLICKED, (void *)(intptr_t)i);
         r->addr = mk_lbl(r->row, &nd_ui_15, UI_TONE_TX, 8, 14, 44);
-        r->dev = mk_lbl(r->row, &nd_ui_15, UI_TONE_TX, 54, 6, 190);
-        r->dev2 = mk_lbl(r->row, &nd_ui_12, UI_TONE_DIM, 54, 27, 190);
-        r->func = mk_lbl(r->row, &nd_ui_14, UI_TONE_TX, 252, 15, 116);
-        r->pg = mk_lbl(r->row, &nd_ui_12, UI_TONE_DIM, 372, 8, 168);
+        r->dev = mk_lbl(r->row, &nd_ui_15, UI_TONE_TX, 54, 6, 174);
+        r->dev2 = mk_lbl(r->row, &nd_ui_12, UI_TONE_DIM, 54, 27, 174);
+        r->func = mk_lbl(r->row, &nd_ui_14, UI_TONE_TX, 232, 15, 104);
+        r->pg = mk_lbl(r->row, &nd_ui_12, UI_TONE_DIM, 340, 8, 150);
         lv_label_set_long_mode(r->pg, LV_LABEL_LONG_MODE_WRAP);
         lv_obj_set_height(r->pg, 32);
-        r->rate = mk_lbl(r->row, &nd_ui_15, UI_TONE_TX, 546, 14, 44);
+        r->rate = mk_lbl(r->row, &nd_ui_15, UI_TONE_TX, 494, 14, 40);
         lv_obj_set_style_text_align(r->rate, LV_TEXT_ALIGN_RIGHT, 0);
         r->pill = ui_obj(r->row);
-        lv_obj_set_pos(r->pill, 598, 13);
+        lv_obj_set_pos(r->pill, 540, 13);
         lv_obj_set_size(r->pill, 68, 22);
         lv_obj_set_style_bg_opa(r->pill, LV_OPA_COVER, 0);
         lv_obj_set_style_border_width(r->pill, 1, 0);
@@ -1185,7 +1202,7 @@ static void n2k_create(lv_obj_t *parent)
         r->pill_lbl = ui_label(r->pill, &nd_ui_12, UI_TONE_TX, "");
         lv_obj_center(r->pill_lbl);
     }
-    for (int i = 0; i < PROW_N; i++) {
+    for (int i = 0; i < s_pn; i++) {
         prow_t *r = &s_pr[i];
         r->row = ui_obj(s_list);
         lv_obj_set_pos(r->row, 0, ROW_Y0 + i * PROW_H);
@@ -1196,11 +1213,11 @@ static void n2k_create(lv_obj_t *parent)
         lv_obj_set_style_border_side(r->row, LV_BORDER_SIDE_TOP, 0);
         lv_obj_set_style_border_color(r->row, ui_theme()->line, 0);
         lv_obj_add_event_cb(r->row, prow_cb, LV_EVENT_CLICKED, (void *)(intptr_t)i);
-        r->pgn = mk_lbl(r->row, &nd_ui_15, UI_TONE_TX, 8, 10, 62);
-        r->name = mk_lbl(r->row, &nd_ui_14, UI_TONE_TX, 74, 11, 168);
-        r->src = mk_lbl(r->row, &nd_ui_15, UI_TONE_TX, 246, 10, 46);
-        r->hz = mk_lbl(r->row, &nd_ui_15, UI_TONE_TX, 296, 10, 50);
-        r->txt = mk_lbl(r->row, &nd_ui_14, UI_TONE_TX, 350, 11, 310);
+        r->pgn = mk_lbl(r->row, &nd_ui_15, UI_TONE_TX, 8, 10, 58);
+        r->name = mk_lbl(r->row, &nd_ui_14, UI_TONE_TX, 70, 11, 150);
+        r->src = mk_lbl(r->row, &nd_ui_15, UI_TONE_TX, 226, 10, 44);
+        r->hz = mk_lbl(r->row, &nd_ui_15, UI_TONE_TX, 272, 10, 46);
+        r->txt = mk_lbl(r->row, &nd_ui_14, UI_TONE_TX, 322, 11, 316);
     }
 
     /* Pager column */

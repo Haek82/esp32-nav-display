@@ -20,12 +20,12 @@
 #include "vic_map.h"
 #include "vic_parse.h"
 
-#define PW          744
-#define CARD_H      72
+#define PW          s_pw
+#define CARD_H      68
 #define CARD_GAP    4
 #define NEAR_N      5
 #define NEAR_H      34
-#define NEAR_Y0     246
+#define NEAR_Y0     240
 
 static const char *const k_slot_name[VIC_SLOTS] = { "House battery: BMV-712", "Alternator: Orion XS",
                                                     "Shore charger: Blue Smart IP22" };
@@ -42,6 +42,7 @@ typedef struct {
     lv_obj_t *row, *mac, *model, *type, *rssi;
 } nrow_t;
 static nrow_t s_nr[NEAR_N];
+static int s_pw = 716, s_ph = 436, s_nn = 4;
 static lv_obj_t *s_near_hdr, *s_note, *s_msg;
 
 static vic_unconf_t s_un[NEAR_N];
@@ -453,15 +454,15 @@ static void vic_update(const bd_snapshot_t *snap, nd_time_ms_t now)
 
     s_un_n = 0;
     int total = vic_map_unconf_count();
-    for (int i = 0; i < total && s_un_n < NEAR_N; i++) {
+    for (int i = 0; i < total && s_un_n < s_nn; i++) {
         if (vic_map_unconf_get(i, &s_un[s_un_n])) {
             s_un_n++;
         }
     }
     char h[64];
-    snprintf(h, sizeof h, "SEEN NEARBY, NOT CONFIGURED%s", total > NEAR_N ? "  (newest 5)" : "");
+    snprintf(h, sizeof h, "SEEN NEARBY, NOT CONFIGURED%s", total > s_nn ? "  (newest shown)" : "");
     set_txt(s_near_hdr, h);
-    for (int i = 0; i < NEAR_N; i++) {
+    for (int i = 0; i < s_nn; i++) {
         nrow_t *r = &s_nr[i];
         if (i >= s_un_n) {
             lv_obj_add_flag(r->row, LV_OBJ_FLAG_HIDDEN);
@@ -506,7 +507,18 @@ static void vic_create(lv_obj_t *parent)
     lv_style_set_bg_color(&s_prs, ui_theme()->line);
     s_msg_until = 0;
     s_root = ui_obj(parent);
-    lv_obj_set_size(s_root, PW, 464);
+    lv_obj_update_layout(parent);
+    s_pw = lv_obj_get_content_width(parent);
+    s_ph = lv_obj_get_content_height(parent);
+    if (s_pw < 600) {
+        s_pw = 600;
+    }
+    if (s_ph < 300) {
+        s_ph = 300;
+    }
+    s_nn = (s_ph - NEAR_Y0 - 40) / (NEAR_H + 2);   /* leave room for the message and the note */
+    s_nn = s_nn < 1 ? 1 : (s_nn > NEAR_N ? NEAR_N : s_nn);
+    lv_obj_set_size(s_root, s_pw, s_ph);
 
     for (int i = 0; i < VIC_SLOTS; i++) {
         card_t *c = &s_card[i];
@@ -516,15 +528,15 @@ static void vic_create(lv_obj_t *parent)
         lv_obj_add_style(p, ui_st()->panel, 0);
         c->l_title = ui_label(p, &nd_ui_18, UI_TONE_TX, k_slot_name[i]);
         lv_obj_set_pos(c->l_title, 14, 6);
-        c->l_err = mk_lbl(p, &nd_ui_15, UI_TONE_WARN, 330, 8, 270);
-        c->l_cfg = mk_lbl(p, &nd_ui_14, UI_TONE_TX, 14, 30, 590);
-        c->l_stat = mk_lbl(p, &nd_ui_14, UI_TONE_DIM, 14, 50, 590);
-        c->btn_edit = mk_btn(p, 610, 4, 124, 64, &nd_ui_18, "Edit...", edit_cb, i, NULL);
+        c->l_err = mk_lbl(p, &nd_ui_15, UI_TONE_WARN, 300, 8, 250);
+        c->l_cfg = mk_lbl(p, &nd_ui_14, UI_TONE_TX, 14, 28, PW - 150);
+        c->l_stat = mk_lbl(p, &nd_ui_14, UI_TONE_DIM, 14, 47, PW - 150);
+        c->btn_edit = mk_btn(p, PW - 130, 2, 124, 64, &nd_ui_18, "Edit...", edit_cb, i, NULL);
     }
 
     s_near_hdr = ui_label(s_root, &nd_ui_12, UI_TONE_DIM, "");
     lv_obj_set_pos(s_near_hdr, 6, NEAR_Y0 - 20);
-    for (int i = 0; i < NEAR_N; i++) {
+    for (int i = 0; i < s_nn; i++) {
         nrow_t *r = &s_nr[i];
         r->row = ui_obj(s_root);
         lv_obj_set_pos(r->row, 0, NEAR_Y0 + i * (NEAR_H + 2));
@@ -535,15 +547,15 @@ static void vic_create(lv_obj_t *parent)
         lv_obj_add_event_cb(r->row, near_cb, LV_EVENT_CLICKED, (void *)(intptr_t)i);
         r->mac = mk_lbl(r->row, &nd_ui_15, UI_TONE_TX, 14, 9, 190);
         r->model = mk_lbl(r->row, &nd_ui_15, UI_TONE_DIM, 220, 9, 130);
-        r->type = mk_lbl(r->row, &nd_ui_15, UI_TONE_TX, 366, 9, 250);
-        r->rssi = mk_lbl(r->row, &nd_ui_15, UI_TONE_DIM, 640, 9, 90);
+        r->type = mk_lbl(r->row, &nd_ui_15, UI_TONE_TX, 366, 9, 230);
+        r->rssi = mk_lbl(r->row, &nd_ui_15, UI_TONE_DIM, PW - 104, 9, 90);
         lv_obj_set_style_text_align(r->rssi, LV_TEXT_ALIGN_RIGHT, 0);
         lv_obj_add_flag(r->row, LV_OBJ_FLAG_HIDDEN);
     }
-    s_msg = mk_lbl(s_root, &nd_ui_14, UI_TONE_DIM, 6, NEAR_Y0 + NEAR_N * (NEAR_H + 2) + 2, PW - 12);
+    s_msg = mk_lbl(s_root, &nd_ui_14, UI_TONE_DIM, 6, NEAR_Y0 + s_nn * (NEAR_H + 2) + 2, PW - 12);
     s_note = ui_label(s_root, &nd_ui_14, UI_TONE_DIM,
                       "Or put config.json on the SD card: it is read at start-up (easier than typing 32 digits).");
-    lv_obj_set_pos(s_note, 6, NEAR_Y0 + NEAR_N * (NEAR_H + 2) + 22);
+    lv_obj_set_pos(s_note, 6, NEAR_Y0 + s_nn * (NEAR_H + 2) + 22);
     lv_obj_set_width(s_note, PW - 12);
     lv_label_set_long_mode(s_note, LV_LABEL_LONG_MODE_DOTS);
 }
