@@ -159,7 +159,8 @@ static const item_t IT_DISPLAY[] = {
     { SET_BRIGHT_DUSK,  "Backlight, Dusk" },
     { SET_BRIGHT_NIGHT, "Backlight, Night" },
     { IT_GROUP, "Units" },
-    { SET_UNIT_SPEED,      "Speed" },
+    { SET_UNIT_SPEED,      "Boat speed" },
+    { SET_UNIT_WIND,       "Wind speed" },
     { SET_UNIT_DIST,       "Distance" },
     { SET_UNIT_DEPTH,      "Depth" },
     { SET_UNIT_TEMP,       "Temperature" },
@@ -209,6 +210,7 @@ static const char *const *enum_opts(int id, int *n)
     case SET_BOAT_TW_SOURCE:  o = OPT_TW; c = 2; break;
     case SET_DISP_THEME:      o = OPT_THEME; c = 3; break;
     case SET_UNIT_SPEED:      o = OPT_SPEED; c = 3; break;
+    case SET_UNIT_WIND:       o = OPT_SPEED; c = 3; break;
     case SET_UNIT_DIST:       o = OPT_DIST; c = 2; break;
     case SET_UNIT_DEPTH:      o = OPT_DEPTH_U; c = 2; break;
     case SET_UNIT_TEMP:       o = OPT_TEMP; c = 2; break;
@@ -469,6 +471,7 @@ static lv_obj_t *mk_btn(lv_obj_t *parent, lv_coord_t w, lv_coord_t h, const char
     lv_obj_set_user_data(b, ud);
     lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, NULL);
     lv_obj_t *l = ui_label(b, f, UI_TONE_TX, txt);
+    lv_label_set_long_mode(l, LV_LABEL_LONG_CLIP);   /* one line, never wrapped per character */
     lv_obj_center(l);
     return b;
 }
@@ -729,9 +732,6 @@ static void picker_create(lv_obj_t *parent)
     s_pick.title = ui_label(p, &nd_ui_18, UI_TONE_TX, "");
     lv_obj_align(s_pick.title, LV_ALIGN_TOP_LEFT, 14, 14);
 
-    lv_obj_t *cancel = mk_btn(p, 150, 56, "Cancel", &nd_ui_18, pick_cancel_cb, NULL);
-    lv_obj_align(cancel, LV_ALIGN_TOP_RIGHT, -10, 8);
-
     /* Two columns, up to 6 rows; each cell is about 480 x 58 px. */
     lv_obj_t *grid = ui_obj(p);
     lv_obj_set_size(grid, LV_PCT(100), LV_PCT(100));
@@ -756,6 +756,11 @@ static void picker_create(lv_obj_t *parent)
         s_pick.lbl[i] = ui_label(b, &nd_ui_18, UI_TONE_TX, "");
         lv_obj_center(s_pick.lbl[i]);
     }
+
+    /* Cancel last, so it is above the grid (the grid covers the whole overlay). */
+    lv_obj_t *cancel = mk_btn(p, 150, 56, "Cancel", &nd_ui_18, pick_cancel_cb, NULL);
+    lv_obj_align(cancel, LV_ALIGN_TOP_RIGHT, -10, 8);
+    lv_obj_move_foreground(cancel);
 }
 
 /* ---- Confirmation dialog (reset all) ----------------------------------------------------- */
@@ -846,14 +851,18 @@ static void row_build(lv_obj_t *parent, int id, const char *label, row_t *r)
     lv_obj_add_style(r->box, &s_sep, 0);
 
     /* Name and description (set_def) on the left. */
+    /* Width 0 + grow: takes the space left over by the control, so wrapped text has a width. */
     lv_obj_t *tc = ui_obj(r->box);
+    lv_obj_set_width(tc, 0);
     lv_obj_set_flex_grow(tc, 1);
     lv_obj_set_height(tc, LV_SIZE_CONTENT);
     lv_obj_set_flex_flow(tc, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(tc, 2, 0);
-    ui_label(tc, &nd_ui_15, UI_TONE_TX, label);
+    lv_obj_t *nl = ui_label(tc, &nd_ui_15, UI_TONE_TX, label);
+    lv_obj_set_width(nl, LV_PCT(100));
+    lv_label_set_long_mode(nl, LV_LABEL_LONG_WRAP);
     if (d) {
-        lv_obj_t *dl = ui_label(tc, &nd_ui_12, UI_TONE_DIM, d->desc);
+        lv_obj_t *dl = ui_label(tc, &nd_ui_14, UI_TONE_DIM, d->desc);
         lv_obj_set_width(dl, LV_PCT(100));
         lv_label_set_long_mode(dl, LV_LABEL_LONG_WRAP);
     }
@@ -868,12 +877,16 @@ static void row_build(lv_obj_t *parent, int id, const char *label, row_t *r)
     switch (r->kind) {
     case RK_NUM: {
         lv_obj_t *vb = ui_obj(ctl);
-        lv_obj_set_size(vb, 150, LV_SIZE_CONTENT);
+        /* Fixed 170 px: fits "100 %", "12.80 V", "Europe/Helsinki" (18 px) and "No timer".
+         * Labels are CLIP, not WRAP: a wrapped number was breaking into single digits. */
+        lv_obj_set_size(vb, 170, LV_SIZE_CONTENT);
         lv_obj_set_flex_flow(vb, LV_FLEX_FLOW_ROW);
         lv_obj_set_flex_align(vb, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
         lv_obj_set_style_pad_column(vb, 4, 0);
         r->val = ui_label(vb, &nd_num_24, UI_TONE_TX, "");
+        lv_label_set_long_mode(r->val, LV_LABEL_LONG_CLIP);
         r->unit = ui_label(vb, &nd_ui_15, UI_TONE_DIM, "");
+        lv_label_set_long_mode(r->unit, LV_LABEL_LONG_CLIP);
         r->minus = mk_btn(ctl, 52, 44, "-", &nd_ui_18, minus_cb, r);
         r->plus = mk_btn(ctl, 52, 44, "+", &nd_ui_18, plus_cb, r);
         break;
@@ -889,7 +902,8 @@ static void row_build(lv_obj_t *parent, int id, const char *label, row_t *r)
         break;
     case RK_RO:
         r->val = ui_label(ctl, &nd_ui_15, UI_TONE_TX, "");
-        lv_obj_set_width(r->val, 240);
+        lv_obj_set_width(r->val, 280);
+        lv_label_set_long_mode(r->val, LV_LABEL_LONG_CLIP);
         lv_obj_set_style_text_align(r->val, LV_TEXT_ALIGN_RIGHT, 0);
         break;
     }
@@ -916,7 +930,7 @@ static void items_build(lv_obj_t *root, const item_t *it, int n, sec_t *s)
             break;
         }
         case IT_NOTE: {
-            lv_obj_t *t = ui_label(root, &nd_ui_12, UI_TONE_DIM, it[i].label);
+            lv_obj_t *t = ui_label(root, &nd_ui_14, UI_TONE_DIM, it[i].label);
             lv_obj_set_width(t, LV_PCT(100));
             lv_label_set_long_mode(t, LV_LABEL_LONG_WRAP);
             lv_obj_set_style_pad_top(t, 8, 0);
