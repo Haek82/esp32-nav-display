@@ -244,10 +244,13 @@ void mon_step(mon_t *m, const bd_snapshot_t *s, uint32_t n2k_frames, nd_time_ms_
         cond_t cu;
         if (ist == ND_INTEGRITY_EP_INVALID) {
             cu = C_BAD;
-            snprintf(txt, sizeof txt, "AIS collision check unreliable: position unknown");
+            snprintf(txt, sizeof txt, "AIS check unreliable: no position");
         } else if (ep_mode && r_ok) {
             cu = high_cond(r, c->ais_unrel_m, c->ais_unrel_hyst_m);
-            snprintf(txt, sizeof txt, "AIS collision check unreliable (EP +-%.1f NM)", r / 1852.0);
+            /* Bounded so it always fits ALM_TEXT_MAX (48): r shown in tenths of NM, capped at 99.9. */
+            unsigned tenths = (unsigned)(r / 185.2 + 0.5);
+            if (tenths > 999u) tenths = 999u;
+            snprintf(txt, sizeof txt, "AIS check unreliable: EP +-%u.%u NM", tenths / 10u, tenths % 10u);
         } else {
             cu = C_OK;
             txt[0] = 0;

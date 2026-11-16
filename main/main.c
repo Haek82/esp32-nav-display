@@ -21,6 +21,9 @@
 #include "vic_ble.h"
 #include "vic_map.h"
 #include "log_sd.h"
+#if CONFIG_ND_REPLAY
+#include "replay.h"
+#endif
 
 static const char *TAG = "nav";
 
@@ -131,6 +134,20 @@ static void init_logic(nd_time_ms_t now)
     }
 }
 
+#if CONFIG_ND_REPLAY   /* ---- T42b serial replay: status probe for components/replay ---- */
+static void replay_probe(replay_probe_t *p)
+{
+    alm_banner_t b;
+    app_lock();
+    nd_integrity_t st = nc_state(&g_app.nc);
+    p->integrity = (int)st;
+    p->integrity_name = nc_state_name(st);
+    alm_get_banner(&b);
+    app_unlock();
+    snprintf(p->banner, sizeof p->banner, "%s", b.valid ? b.text : "");
+}
+#endif
+
 static void init_n2k(void)
 {
     brd_can_select(true);
@@ -144,7 +161,16 @@ static void init_n2k(void)
     bc.core.sink = app_event_sink;
     bc.core.ais_fn = on_ais_msg;
     bc.task_core = 0;
+#if CONFIG_ND_REPLAY   /* T42b: no TWAI driver, frames are injected from UART0 */
+    bc.virtual_bus = true;
+#endif
     esp_err_t e = n2k_bus_init(&bc);
+#if CONFIG_ND_REPLAY
+    if (e == ESP_OK) {
+        ESP_LOGW(TAG, "REPLAY BUILD: TWAI off, N2K frames come from UART0 (tools/serial_replay)");
+        (void)replay_start(replay_probe);
+    }
+#endif
     g_app.n2k_ok = (e == ESP_OK);
     ESP_LOGI(TAG, "N2K %s (%s)", g_app.n2k_ok ? "started" : "FAILED",
              bc.core.node.listen_only ? "listen-only" : "address claim");

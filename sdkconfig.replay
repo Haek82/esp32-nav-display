@@ -1,0 +1,6 @@
+# T42b serial replay test build (overlay on sdkconfig.defaults, see components/replay/README.md).
+# Use with: idf.py -B build-replay -D SDKCONFIG=build-replay/sdkconfig -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.replay" build
+CONFIG_ND_REPLAY=y
+CONFIG_ND_REPLAY_BAUD=921600
+# UART ISR survives flash writes (NVS) so the receive FIFO is not overrun.
+CONFIG_UART_ISR_IN_IRAM=y

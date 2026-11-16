@@ -45,6 +45,7 @@ static TaskHandle_t       s_task;
 static volatile bool      s_run;
 static volatile bool      s_task_done;
 static bool               s_enabled;
+static bool               s_virtual;      /* T42b: no TWAI node, frames are injected */
 
 static n2k_raw_hook_fn    s_hook;
 static void              *s_hook_ctx;
@@ -240,6 +241,9 @@ static void update_hw_status(void)
 
 static void handle_cmd(uint8_t cmd, nd_time_ms_t now)
 {
+    if (s_virtual && cmd != CMD_REQUEST_INFO) {
+        return;                              /* no controller to reconfigure */
+    }
     switch (cmd) {
     case CMD_REQUEST_INFO:
         (void)n2k_core_request_device_info(s_core, now);
@@ -329,6 +333,10 @@ esp_err_t n2k_bus_init(const n2k_bus_config_t *cfg)
         return ESP_ERR_INVALID_ARG;
     }
     s_cfg = *cfg;
+    s_virtual = cfg->virtual_bus;
+    if (s_virtual) {
+        s_cfg.core.node.listen_only = true;  /* nothing can be sent: the node TX gate stays closed */
+    }
     if (s_cfg.rx_queue_len < 64) {
         s_cfg.rx_queue_len = 64;
     }
@@ -362,7 +370,10 @@ esp_err_t n2k_bus_init(const n2k_bus_config_t *cfg)
     cc.tx_ctx = NULL;
     n2k_core_init(s_core, &cc);
 
-    esp_err_t e = node_open(cc.node.listen_only);
+    esp_err_t e = s_virtual ? ESP_OK : node_open(cc.node.listen_only);
+    if (s_virtual) {
+        s_state = TWAI_ERROR_ACTIVE;         /* status shows a healthy bus */
+    }
     if (e != ESP_OK) {
         n2k_bus_deinit();
         return e;
@@ -379,7 +390,8 @@ esp_err_t n2k_bus_init(const n2k_bus_config_t *cfg)
         n2k_bus_deinit();
         return ESP_ERR_NO_MEM;
     }
-    ESP_LOGI(TAG, "NMEA 2000 bus up, %s", cc.node.listen_only ? "listen-only" : "normal mode");
+    ESP_LOGI(TAG, "NMEA 2000 bus up, %s",
+             s_virtual ? "virtual (frames injected)" : cc.node.listen_only ? "listen-only" : "normal mode");
     return ESP_OK;
 }
 
@@ -438,6 +450,26 @@ esp_err_t n2k_bus_request_device_info(void)
 esp_err_t n2k_bus_set_listen_only(bool listen_only)
 {
     return post_cmd(listen_only ? CMD_LISTEN_ONLY : CMD_NORMAL);
+}
+
+esp_err_t n2k_bus_inject_frame(uint32_t id, const uint8_t *data, uint8_t dlc)
+{
+    if (s_rxq == NULL || !s_run || dlc > 8) {
+        return ESP_ERR_INVALID_STATE;
+    }
+    n2k_raw_frame_t r;
+    memset(&r, 0, sizeof r);
+    r.ts_us = (uint64_t)nd_now_ms() * 1000u;   /* app clock (scaled in replay fast-forward) */
+    r.id    = id & 0x1FFFFFFFu;
+    r.dlc   = dlc;
+    if (data != NULL) {
+        memcpy(r.data, data, dlc);
+    }
+    if (xQueueSend(s_rxq, &r, 0) != pdTRUE) {
+        __atomic_fetch_add(&s_dropped, 1, __ATOMIC_RELAXED);
+        return ESP_ERR_NO_MEM;
+    }
+    return ESP_OK;
 }
 
 void n2k_bus_set_raw_hook(n2k_raw_hook_fn fn, void *ctx)

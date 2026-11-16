@@ -1,0 +1,24 @@
+menu "Serial replay (T42b)"
+
+    config ND_REPLAY
+        bool "Replay recorded N2K scenarios streamed over UART0 (TWAI off)"
+        default n
+        help
+            Test build only. The TWAI driver is NOT started; N2K frames arrive from the PC
+            (tools/serial_replay/stream.py) over UART0, the same port as the log console, in a
+            binary protocol after a handshake that raises the baud rate. The frames go through
+            the same queue, task and core as real CAN frames.
+
+    config ND_REPLAY_BAUD
+        int "Baud rate after the handshake"
+        depends on ND_REPLAY
+        default 921600
+        range 115200 3000000
+
+    config ND_REPLAY_STATUS_S
+        int "Seconds between status lines in the log"
+        depends on ND_REPLAY
+        default 10
+        range 1 600
+
+endmenu

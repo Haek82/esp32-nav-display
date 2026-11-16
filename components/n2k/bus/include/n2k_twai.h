@@ -32,6 +32,7 @@ typedef struct {
     int               task_priority;  /**< default 10 */
     uint32_t          task_stack;     /**< bytes, default 6144 */
     int               task_core;      /**< -1 = any */
+    bool              virtual_bus;    /**< no TWAI node: frames only come from n2k_bus_inject_frame() (T42b replay); forces listen-only */
 } n2k_bus_config_t;
 
 void n2k_bus_config_default(n2k_bus_config_t *cfg);
@@ -54,6 +55,13 @@ esp_err_t n2k_bus_request_device_info(void);
 
 /** Switch listen-only <-> normal at run time (re-creates the TWAI node). */
 esp_err_t n2k_bus_set_listen_only(bool listen_only);
+
+/**
+ * Feed one frame into the RX queue as if the TWAI ISR had received it (same queue, same
+ * task, same bus lock; T42b serial replay). Never blocks. ESP_ERR_NO_MEM when the queue is
+ * full (counted as a dropped frame), ESP_ERR_INVALID_STATE when the bus is not running.
+ */
+esp_err_t n2k_bus_inject_frame(uint32_t id, const uint8_t *data, uint8_t dlc);
 
 /** Raw frame hook for the candump recorder; NULL removes it. */
 void n2k_bus_set_raw_hook(n2k_raw_hook_fn fn, void *ctx);
