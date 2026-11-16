@@ -618,3 +618,19 @@ Possible later additions (not v1.0): buzzer and DS3231 RTC (hardware already res
 ### 15.2 Still open
 
 None from the owner. Items to verify on the hardware are listed in M0/M1 (§14) and test §13.7.
+
+---
+
+## 16. Firmware update and log download over Wi-Fi (planned, wave 5)
+
+Decided 2026-11-17. The display will sit in a closed case (SD card and USB port not reachable), so updates and log access go over Wi-Fi. UI: mockup v0.5.
+
+- F-OTA-1 Settings → About shows firmware version, build date, active slot, uptime and memory, and a "Firmware update…" button. It is refused while underway (SOG > 1 kn).
+- F-OTA-2 The update runs in a separate **update mode** (restart). Only the minimal UI and Wi-Fi run; navigation, AIS, alarms, N2K, Victron BLE and logging are off, and the status bar says so. This keeps Wi-Fi away from normal operation (RAM and PSRAM bandwidth, display stability).
+- F-OTA-3 The display creates its **own Wi-Fi network** `NavDisplay-XXXX` with a **random WPA2 password shown on the screen**, new every time. Only someone at the display can connect. No marina network or hotspot is needed.
+- F-OTA-4 A web page at `http://192.168.4.1` uploads a `nav_display.bin`. **No signing** (owner decision). The file is checked before anything is written: ESP image header, chip, project name, size. It is written to the inactive slot, then the display restarts.
+- F-OTA-5 **Rollback:** two app slots; the new firmware must run healthy for 60 s (display, nav loop, N2K task, no watchdog) before it is marked valid, otherwise the previous firmware boots again. A power loss during the upload leaves the old firmware running.
+- F-OTA-6 Settings, Victron keys and engine hours (NVS) are kept across updates.
+- F-OTA-7 "Cancel" on the display and a 10-minute inactivity timeout return to normal operation.
+- F-OTA-8 The same web page lists the SD-card logs per day (files, sizes, free space) and downloads a day as .zip or single files, streamed.
+- F-OTA-9 The partition table changes once (two ~6 MB slots); that needs one USB flash, done before the display goes into its case.

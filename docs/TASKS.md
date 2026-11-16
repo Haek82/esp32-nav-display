@@ -79,3 +79,18 @@ W4  T40 integration ★ ── T41 perf/drift ★ (HW) ── T42 replay suite �
 - Opus is used for 4 tasks only (T00, T22, T40, T41), plus reviews by the orchestrator.
 - Review per wave, not per file. Small fixes go back to the same agent through SendMessage, with its context intact.
 - Agents get the SPEC sections they need by reference, not the whole conversation.
+
+## Wave 5 — Firmware update over Wi-Fi + log download (planned 2026-11-17, not started)
+
+Requirements: [SPEC.md §16](SPEC.md). UI approved in mockup v0.5 (Settings → About, update mode screen, maintenance web page).
+Decided by the owner: **no signed firmware**, **no SD-card update** (card not reachable in the case), **the display creates its own Wi-Fi network**, **log download included**.
+
+| ID | Task | Depends on | Model | Why this model | Acceptance criteria |
+|---|---|---|---|---|---|
+| O1 | Mockup: About section, update-mode screen, maintenance web page | — | orchestrator | — | **Done**: mockup v0.5 approved 2026-11-17 |
+| O2 | Partition table with two app slots (ota_0/ota_1 ~6 MB each, otadata, nvs at the same offset so settings survive, coredump, spare storage); app rollback (`CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE`); self-test that marks the new app valid after 60 s of healthy running (display up, nav loop running, N2K task alive, no watchdog) | — | Sonnet | Standard ESP-IDF OTA setup; the Speaker Clock (`esp32-P4-Speaker-Clock-POC`) has a working two-slot + rollback setup to copy from (without its signing) | Builds; flashed once over USB; settings, Victron keys and engine hours survive the repartition; a test image that crashes at boot rolls back to the previous slot |
+| O3 | Update mode: About → "Firmware update…" (refused while SOG > 1 kn) restarts into update mode (flag in RTC memory or NVS); in update mode only the minimal UI + Wi-Fi run (no N2K, BLE, logging, normal pages); SoftAP `NavDisplay-XXXX` (from the MAC) with a random WPA2 password shown on screen, new each time; HTTP server at 192.168.4.1 with the firmware page; streamed upload into the inactive slot (`esp_ota_*`); checks: ESP image header, chip type, project name `nav_display`, size; progress on screen and in the browser; restart into the new slot; "Cancel" and a 10-minute inactivity timeout return to normal | O2 | Sonnet | Moderate: httpd + OTA + a separate boot mode; needs care with RAM (Wi-Fi only in update mode) | Owner updates from a laptop and from a phone; a wrong file (other project, other chip, truncated) is rejected without touching the running firmware; cancel and timeout work; the display is stable (no drift) during the upload |
+| O4 | Log download on the same web page: list of days with files and sizes, download per day as .zip (streamed, no full copy in RAM) and single files, free space on the card | O3 | Haiku | Straightforward listing + streaming over the server from O3 | A day with ~25 MB of CSVs downloads completely; the .zip opens on Windows; the file list matches the card |
+| O5 | Board test + docs: normal update, broken firmware → rollback, wrong file rejected, power loss during upload (old firmware still boots), log download; update docs/INSTALL.md and docs/USER_GUIDE.md (update procedure; the one-time USB flash must happen **before** the display goes into its case) | O3, O4 | Sonnet + owner | Needs the board and the owner's laptop/phone | All cases pass on the board; docs updated |
+
+Note for O2: the one-time USB flash with the new partition table must be done before the display is mounted in its case. After that, all updates go over Wi-Fi.
