@@ -226,7 +226,16 @@ void app_main(void)
 
     init_n2k();
     vic_map_init();
-    g_app.ble_ok = (vic_ble_start() == ESP_OK);
+    /* The BLE controller crashes (instead of returning an error) when internal RAM
+     * runs out during init: seen when the SD logger still used internal buffers.
+     * Refuse to start it rather than boot-loop. */
+    size_t int_free = heap_caps_get_free_size(MALLOC_CAP_INTERNAL);
+    if (int_free < 48 * 1024) {
+        ESP_LOGE(TAG, "only %u B internal RAM free: Victron BLE NOT started", (unsigned)int_free);
+        g_app.ble_ok = false;
+    } else {
+        g_app.ble_ok = (vic_ble_start() == ESP_OK);
+    }
 
     ESP_LOGI(TAG, "boot done in %u ms; PSRAM free %u B, internal free %u B",
              (unsigned)(nd_now_ms() - now),

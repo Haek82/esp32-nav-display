@@ -362,9 +362,12 @@ esp_err_t log_sd_start(const log_sd_cfg_t *cfg)
         b->cap = (k == KIND_RAW) ? g.cfg.raw_batch_bytes : g.cfg.batch_bytes;
         b->active = 0;
         b->len[0] = b->len[1] = 0;
-        /* internal RAM: SD SPI DMA reads these buffers */
-        b->buf[0] = heap_caps_malloc(b->cap, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
-        b->buf[1] = heap_caps_malloc(b->cap, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+        /* PSRAM: 2 x (4 x 8 KB + 32 KB) = 128 KB would exhaust internal RAM; with a card
+         * inserted the BLE controller then crashed at init (seen on the board). The data
+         * goes through fwrite -> FATFS -> sdspi; spi_master copies non-DMA-capable
+         * buffers into an internal bounce buffer itself, so PSRAM is safe here. */
+        b->buf[0] = heap_caps_malloc(b->cap, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+        b->buf[1] = heap_caps_malloc(b->cap, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
         if (!b->buf[0] || !b->buf[1]) {
             return ESP_ERR_NO_MEM;
         }
