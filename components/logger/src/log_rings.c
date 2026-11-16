@@ -11,7 +11,7 @@
 
 log_rings_cfg_t log_rings_default_cfg(void)
 {
-    log_rings_cfg_t c = { 48, 32, 3600, 8640, 10080 };
+    log_rings_cfg_t c = { 48, 32, 3600, 8640, 10080, 0 };
     return c;
 }
 
@@ -81,7 +81,8 @@ nd_err_t log_rings_init(log_rings_t *r, const log_rings_cfg_t *cfg, void *mem, s
     r->tier[LOG_TIER_2] = (log_tier_state_t){ .cap = cfg->t2_slots, .slot_ms = SLOT_MS_T2,
                                               .nch = (uint16_t)n23, .data = p };
     p += (size_t)cfg->t2_slots * n23 * 3u;
-    r->tier[LOG_TIER_3] = (log_tier_state_t){ .cap = cfg->t3_slots, .slot_ms = SLOT_MS_T3,
+    r->tier[LOG_TIER_3] = (log_tier_state_t){ .cap = cfg->t3_slots,
+                                              .slot_ms = cfg->t3_slot_s ? cfg->t3_slot_s * 1000u : SLOT_MS_T3,
                                               .nch = (uint16_t)n23, .data = p };
     return ND_OK;
 }

@@ -4,3 +4,6 @@ CONFIG_ND_REPLAY=y
 CONFIG_ND_REPLAY_BAUD=921600
 # UART ISR survives flash writes (NVS) so the receive FIFO is not overrun.
 CONFIG_UART_ISR_IN_IRAM=y
+# T41 performance instrumentation (CONFIG_ND_PERF, default y with ND_REPLAY): per-task CPU time.
+CONFIG_FREERTOS_USE_TRACE_FACILITY=y
+CONFIG_FREERTOS_GENERATE_RUN_TIME_STATS=y

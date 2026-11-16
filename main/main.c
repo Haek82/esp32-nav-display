@@ -13,6 +13,7 @@
 #include "sdkconfig.h"
 
 #include "app.h"
+#include "app_perf.h"
 #include "bd.h"
 #include "brd.h"
 #include "n2k_twai.h"
@@ -128,6 +129,12 @@ static void init_logic(nd_time_ms_t now)
     app_monitor_init();
 
     log_rings_cfg_t rc = log_rings_default_cfg();
+    /* T41: T3 (7 days) in 5-min buckets instead of 1-min: 387 KB instead of 1.94 MB of PSRAM.
+     * With 1-min buckets only ~33 KB PSRAM stayed free and opening every page ran LVGL out of
+     * memory (crash in the SD writer, internal RAM exhausted by LVGL's fallback). The 7-day graph
+     * shows 240 points (42 min each), so 5-min buckets still give 8 samples per point. */
+    rc.t3_slot_s = 300;
+    rc.t3_slots = 7 * 24 * 12;
     g_app.rings = log_rings_create_psram(&rc);
     if (!g_app.rings) {
         ESP_LOGE(TAG, "log rings alloc failed (%u B PSRAM needed)", (unsigned)log_rings_size(&rc));
@@ -216,6 +223,9 @@ void app_main(void)
     app_events_start();
     if (g_app.sd_ok) {
         log_sd_cfg_t lc = LOG_SD_CFG_DEFAULT();
+        /* T41: raw capture at a full bus (~1800 frames/s, ~80 KB/s of candump text) lost 1.6 % of
+         * the lines with 32 KB batches: each batch costs a file open/close. 128 KB batches (x2, PSRAM). */
+        lc.raw_batch_bytes = 128 * 1024;
         if (log_sd_start(&lc) != ESP_OK) {
             ESP_LOGE(TAG, "SD logger did not start");
             g_app.sd_ok = false;
@@ -236,6 +246,8 @@ void app_main(void)
     } else {
         g_app.ble_ok = (vic_ble_start() == ESP_OK);
     }
+
+    app_perf_start();   /* T41: replay build only (CONFIG_ND_PERF) */
 
     ESP_LOGI(TAG, "boot done in %u ms; PSRAM free %u B, internal free %u B",
              (unsigned)(nd_now_ms() - now),

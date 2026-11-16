@@ -65,7 +65,7 @@ static void fill_snap(bd_snapshot_t *s, int sec, nd_time_ms_t now)
 
 void test_refill_equals_live(void)
 {
-    log_rings_cfg_t cfg = { 48, 32, 100, 360, 60 };     /* T2 = 1 h, T3 = 1 h so both wrap */
+    log_rings_cfg_t cfg = { 48, 32, 100, 360, 60, 0 };     /* T2 = 1 h, T3 = 1 h so both wrap */
     log_rings_t *a = malloc(sizeof *a), *b = malloc(sizeof *b);
     void *ma = malloc(log_rings_size(&cfg)), *mb = malloc(log_rings_size(&cfg));
     TEST_ASSERT_EQUAL(ND_OK, log_rings_init(a, &cfg, ma, log_rings_size(&cfg)));
@@ -146,7 +146,7 @@ void test_refill_equals_live(void)
 
 void test_refill_skips_bad_and_out_of_range(void)
 {
-    log_rings_cfg_t cfg = { 48, 32, 100, 360, 60 };
+    log_rings_cfg_t cfg = { 48, 32, 100, 360, 60, 0 };
     log_rings_t *r = malloc(sizeof *r);
     void *m = malloc(log_rings_size(&cfg));
     TEST_ASSERT_EQUAL(ND_OK, log_rings_init(r, &cfg, m, log_rings_size(&cfg)));

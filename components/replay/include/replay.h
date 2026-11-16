@@ -35,6 +35,13 @@ typedef void (*replay_probe_fn)(replay_probe_t *out);
 /** Start the UART receiver task. Call after n2k_bus_init(). probe may be NULL. */
 esp_err_t replay_start(replay_probe_fn probe);
 
+/** Speed factor of the application clock nd_now_ms() (1.0 outside a fast-forward replay). */
+double replay_clock_scale(void);
+
+/** Text-mode lines other than the handshake (e.g. T41 "PERF ..." commands), called from the
+ *  replay RX task. Weak default does nothing; the application overrides it. */
+void replay_text_cmd(const char *line);
+
 #ifdef __cplusplus
 }
 #endif

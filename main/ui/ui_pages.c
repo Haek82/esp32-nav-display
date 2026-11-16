@@ -17,6 +17,7 @@ static lv_obj_t *s_content;
 static int s_cur = -1;
 static const bd_snapshot_t *s_snap;
 static nd_time_ms_t s_now;
+static nd_time_ms_t s_sched;    /* real ms: update periods (== s_now except in the replay build) */
 
 /* ---- Placeholders (weak: a page task overrides one by defining the symbol) ------ */
 static void placeholder_create(lv_obj_t *parent, const char *title, const char *task)
@@ -75,7 +76,7 @@ static void run_update(int idx)
     if (p->update && s_snap) {
         p->update(s_snap, s_now);
     }
-    s_slot[idx].last_update = s_now;
+    s_slot[idx].last_update = s_sched;
 }
 
 void ui_pages_init(lv_obj_t *content)
@@ -133,9 +134,10 @@ void ui_pages_tick(const ui_tick_t *t)
 {
     s_snap = t->snap;
     s_now = t->now;
+    s_sched = t->sched;
     for (int i = 0; i < UI_PAGE_COUNT; i++) {   /* background statistics of hidden pages */
         if (i != s_cur && s_slot[i].root && page(i)->bg_update &&
-            s_now - s_slot[i].last_update >= 1000) {
+            s_sched - s_slot[i].last_update >= 1000) {
             run_update(i);
         }
     }
@@ -147,7 +149,7 @@ void ui_pages_tick(const ui_tick_t *t)
     if (period < 200) {
         period = 200;
     }
-    if (s_now - s_slot[s_cur].last_update + 20 >= period) {   /* 20 ms slack: the tick is 200 ms */
+    if (s_sched - s_slot[s_cur].last_update + 20 >= period) {   /* 20 ms slack: the tick is 200 ms */
         run_update(s_cur);
     }
 }

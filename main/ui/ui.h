@@ -28,6 +28,7 @@
 #include <stdint.h>
 
 #include "lvgl.h"
+#include "sdkconfig.h"
 
 #include "alm.h"
 #include "bd.h"
@@ -198,6 +199,39 @@ bool ui_fmt_lon(char *buf, size_t n, const bd_snapshot_t *s, nd_field_t f, nd_ti
 
 /** UTC time of this tick (0 = unknown), cached by the UI task. */
 nd_utc_ms_t ui_utc(void);
+
+/** RGB scan-out: frames since boot whose bounce-buffer refill count was wrong (NF-4, see ui_core.c). */
+uint32_t ui_lcd_glitches(void);
+
+#if CONFIG_ND_PERF
+/* ---- T41 performance instrumentation (replay build only) --------------------- */
+typedef struct {
+    uint32_t ticks;          /**< UI data ticks (snapshot + widget update) */
+    uint32_t swaps;          /**< frames rendered and shown (panel buffer swaps) */
+    uint32_t noswap;         /**< ticks that changed nothing on screen before the next tick */
+    int64_t  render_us;      /**< lv_timer_handler time minus waiting for the panel swap */
+    int64_t  wait_us;        /**< waiting for the panel frame end (swap sync) */
+    int64_t  handler_max_us; /**< longest lv_timer_handler call (render + swap) */
+    int64_t  upd_sum_us, upd_max_us;  /**< tick work: status bar + page updates */
+    int64_t  gap_max_us;     /**< longest time between two UI loop iterations */
+    uint32_t lat_n;
+    int64_t  lat_sum_us, lat_max_us;  /**< tick (snapshot) -> panel swap */
+    uint32_t e2e_n;
+    int64_t  e2e_sum_us, e2e_max_us;  /**< AWA frame received -> value on screen (NF-2) */
+    int      page;
+    bool     exer;
+    bool     lcd_mon;        /**< scan-out monitor found the driver's EOF counter */
+    uint32_t lcd_glitch;     /**< frames with a wrong bounce-fill count since boot */
+    uint32_t lcd_odd;        /**< frames shown with flipped bounce-buffer parity (RESTART_IN_VSYNC only) */
+    uint32_t vs_min_us, vs_max_us;    /**< VSYNC interrupt period this window (nominal 38.5 ms) */
+} ui_perf_t;
+/** Copy this window's UI counters and start a new window. Any task. */
+void ui_perf_take(ui_perf_t *out);
+/** UI exerciser on/off (cycles pages and settings sections every CONFIG_ND_UI_EXERCISE_S). */
+void ui_exercise_enable(bool on);
+/** Show a page without persisting it. Any task. */
+void ui_perf_page(int idx);
+#endif
 
 #ifdef __cplusplus
 }

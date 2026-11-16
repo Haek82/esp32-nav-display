@@ -20,5 +20,5 @@ idf_component_register(
     SRCS ${N2K_CODEC_SRCS} ${N2K_BUS_SRCS}
     INCLUDE_DIRS "codec/include" "bus/include"
     REQUIRES common boatdata
-    PRIV_REQUIRES esp_driver_twai esp_timer freertos log
+    PRIV_REQUIRES esp_driver_twai esp_timer esp_system freertos log
 )

@@ -15,6 +15,33 @@ static esp_lcd_panel_handle_t s_panel;
 
 #define FILL_STRIP_ROWS 8
 
+/* The RGB driver allocates its LCD and GDMA interrupts on the core that creates the panel, so the
+ * panel is created by a short-lived task pinned to CONFIG_BRD_LCD_ISR_CORE (T41, NF-4). */
+typedef struct {
+    const esp_lcd_rgb_panel_config_t *cfg;
+    esp_err_t    result;
+    TaskHandle_t waiter;
+} create_job_t;
+
+static void create_task(void *arg)
+{
+    create_job_t *j = arg;
+    j->result = esp_lcd_new_rgb_panel(j->cfg, &s_panel);
+    xTaskNotifyGive(j->waiter);
+    vTaskDelete(NULL);
+}
+
+static esp_err_t create_on_core(const esp_lcd_rgb_panel_config_t *cfg)
+{
+    create_job_t j = { .cfg = cfg, .result = ESP_FAIL, .waiter = xTaskGetCurrentTaskHandle() };
+    if (xTaskCreatePinnedToCore(create_task, "lcd_new", 4096, &j, uxTaskPriorityGet(NULL), NULL,
+                                CONFIG_BRD_LCD_ISR_CORE) != pdPASS) {
+        return esp_lcd_new_rgb_panel(cfg, &s_panel);   /* fallback: interrupts on this core */
+    }
+    ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+    return j.result;
+}
+
 esp_err_t brd_lcd_init(void)
 {
     if (s_panel) {
@@ -83,7 +110,7 @@ esp_err_t brd_lcd_init(void)
         },
     };
 
-    e = esp_lcd_new_rgb_panel(&cfg, &s_panel);
+    e = create_on_core(&cfg);
     if (e != ESP_OK) {
         ESP_LOGE(TAG, "esp_lcd_new_rgb_panel: %s (PSRAM in OPI mode?)", esp_err_to_name(e));
         s_panel = NULL;
@@ -97,8 +124,8 @@ esp_err_t brd_lcd_init(void)
         return e;
     }
     brd_lcd_fill(0, 0, BRD_LCD_W, BRD_LCD_H, 0);
-    ESP_LOGI(TAG, "RGB panel up: %dx%d, pclk %d MHz, bounce %d rows, timing %s", BRD_LCD_W, BRD_LCD_H,
-             CONFIG_BRD_LCD_PCLK_MHZ, CONFIG_BRD_LCD_BOUNCE_ROWS,
+    ESP_LOGI(TAG, "RGB panel up: %dx%d, pclk %d MHz, bounce %d rows, ISRs on core %d, timing %s", BRD_LCD_W, BRD_LCD_H,
+             CONFIG_BRD_LCD_PCLK_MHZ, CONFIG_BRD_LCD_BOUNCE_ROWS, CONFIG_BRD_LCD_ISR_CORE,
 #if CONFIG_BRD_LCD_TIMING_PORSSISAHKO
              "porssisahko"
 #else

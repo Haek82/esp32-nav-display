@@ -18,6 +18,7 @@
 #include "esp_attr.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
+#include "esp_task_wdt.h"
 #include "esp_timer.h"
 #include "esp_twai.h"
 #include "esp_twai_onchip.h"
@@ -56,6 +57,7 @@ static volatile uint32_t  s_bus_errors;
 static volatile uint32_t  s_bus_off_events;
 static volatile uint32_t  s_state = TWAI_ERROR_BUS_OFF;
 static volatile uint32_t  s_inflight;
+static uint32_t           s_rxq_hwm;      /* most frames ever waiting in the RX queue (T41) */
 
 static twai_frame_t       s_txf[TX_POOL_MAX];
 static uint8_t            s_txb[TX_POOL_MAX][8];
@@ -268,9 +270,15 @@ static void handle_cmd(uint8_t cmd, nd_time_ms_t now)
 static void rx_task(void *arg)
 {
     (void)arg;
+    esp_task_wdt_add(NULL);   /* NF-6: the loop runs at least every LOOP_MS */
     while (s_run) {
+        esp_task_wdt_reset();
         n2k_raw_frame_t r;
         if (xQueueReceive(s_rxq, &r, pdMS_TO_TICKS(LOOP_MS)) == pdTRUE) {
+            uint32_t waiting = (uint32_t)uxQueueMessagesWaiting(s_rxq) + 1;
+            if (waiting > s_rxq_hwm) {
+                s_rxq_hwm = waiting;
+            }
             nd_mutex_lock(s_lock);
             int n = 0;
             do {
@@ -305,6 +313,7 @@ static void rx_task(void *arg)
             s_busoff_since = 0;
         }
     }
+    esp_task_wdt_delete(NULL);
     s_task_done = true;
     vTaskDelete(NULL);
 }
@@ -470,6 +479,11 @@ esp_err_t n2k_bus_inject_frame(uint32_t id, const uint8_t *data, uint8_t dlc)
         return ESP_ERR_NO_MEM;
     }
     return ESP_OK;
+}
+
+uint32_t n2k_bus_rxq_hwm(void)
+{
+    return s_rxq_hwm;
 }
 
 void n2k_bus_set_raw_hook(n2k_raw_hook_fn fn, void *ctx)

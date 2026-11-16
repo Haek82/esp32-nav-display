@@ -89,6 +89,9 @@ static esp_err_t post(int kind, int64_t utc_ms, const char *data, size_t len)
     size_t need = sizeof(uint32_t) + sizeof(int32_t) + len;
     if (b->len[b->active] + need > b->cap) {
         g.st.lines_dropped++;
+        if (kind == KIND_RAW) {
+            g.st.raw_dropped++;
+        }
         ret = ESP_ERR_NO_MEM;
         early = true;
     } else {
@@ -205,7 +208,7 @@ static void write_records(int kind, const char *buf, size_t len, bool sync)
             }
             open_day = day;
             if (kind != KIND_RAW && ftell(fp) == 0) {
-                char hdr[800];
+                static char hdr[800];   /* writer task only; off its 4 KB stack (T41: 650 B were left) */
                 size_t hn = log_csv_header((log_file_t)kind, hdr, sizeof hdr);
                 if (hn && fwrite(hdr, 1, hn, fp) != hn) {
                     g.st.write_errors++;
@@ -335,6 +338,10 @@ static void writer_task(void *arg)
         uint64_t now = (uint64_t)esp_timer_get_time();
         bool sync = (now - g.last_fsync_us) >= (uint64_t)g.cfg.fsync_ms * 1000u;
         flush_all(sync);
+        uint32_t took_ms = (uint32_t)(((uint64_t)esp_timer_get_time() - now) / 1000u);
+        if (took_ms > g.st.flush_max_ms) {
+            g.st.flush_max_ms = took_ms;
+        }
         if (sync) {
             g.last_fsync_us = now;
         }

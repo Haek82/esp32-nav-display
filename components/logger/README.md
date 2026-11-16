@@ -79,6 +79,11 @@ Not logged as channels: GNSS UTC, log total, Victron error / alarm bit fields, A
 | T3 1 min min/avg/max, 7 d | 10080 | 32 x 6 = 192 | 1,935,360 |
 | **Total (ring memory)** | | | **3,939,840 B (3.76 MiB)** |
 
+**On the target (T41) T3 uses 5-min buckets** (`t3_slot_s = 300`, 2016 slots = 7 days, 387,072 B; total
+2,391,552 B), set in `main/main.c`: with 1-min buckets only ~33 KB of PSRAM stayed free with the SD logger
+running and opening all pages ran LVGL out of memory. The 7-day graph draws 240 points (42 min each), so
+nothing visible changes. `t3_slot_s = 0` keeps the 1-min default above (host tests).
+
 `log_rings_t` itself (about 2.5 KB incl. open-bucket accumulators) lives in internal RAM. Sizing
 functions: `log_rings_size`, `log_rings_bytes_t1/2/3`, so integration can trade channels for memory
 (`log_rings_cfg_t`). Allocation on target: `log_rings_create_psram`.

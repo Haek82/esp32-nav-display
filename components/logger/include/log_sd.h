@@ -54,6 +54,8 @@ typedef struct {
     uint32_t lines_dropped;      /**< batch full when posting */
     uint32_t write_errors;
     uint32_t days_deleted;
+    uint32_t raw_dropped;        /**< candump lines lost (raw batch full), included in lines_dropped */
+    uint32_t flush_max_ms;       /**< longest writer batch (all files) since start */
 } log_sd_status_t;
 
 /** Allocate batch buffers, create mutex and the writer task. */

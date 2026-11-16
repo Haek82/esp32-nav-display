@@ -36,6 +36,15 @@ menu "Board (Waveshare ESP32-S3-Touch-LCD-7B)"
         help
             Try 20 if drift appears while PSRAM is busy.
 
+    config BRD_LCD_ISR_CORE
+        int "CPU core for the RGB panel interrupts (bounce-buffer refill, VSYNC)"
+        range 0 1
+        default 1
+        help
+            The panel is created on this core, so its interrupts run there. Core 1 (T41): core 0
+            also serves the BLE controller, CAN, UART and SD interrupts and their critical
+            sections, which delayed the 0.58 ms bounce-buffer refills.
+
     config BRD_SD_FREQ_KHZ
         int "microSD SPI clock (kHz)"
         range 400 40000

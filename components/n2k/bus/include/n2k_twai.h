@@ -63,6 +63,9 @@ esp_err_t n2k_bus_set_listen_only(bool listen_only);
  */
 esp_err_t n2k_bus_inject_frame(uint32_t id, const uint8_t *data, uint8_t dlc);
 
+/** Most frames ever waiting in the RX queue (high-water mark; queue length = rx_queue_len). */
+uint32_t n2k_bus_rxq_hwm(void);
+
 /** Raw frame hook for the candump recorder; NULL removes it. */
 void n2k_bus_set_raw_hook(n2k_raw_hook_fn fn, void *ctx);
 

@@ -6,10 +6,13 @@
 
 #include "esp_heap_caps.h"
 #include "esp_log.h"
+#include "esp_task_wdt.h"
+#include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
 #include "app.h"
+#include "app_perf.h"
 #include "bd.h"
 #include "log_csv.h"
 #include "log_sd.h"
@@ -57,10 +60,13 @@ static void boot_refill_task(void *arg)
     nd_utc_ms_t now_utc = app_utc_now(nd_now_ms());
     log_refill_stats_t st;
     memset(&st, 0, sizeof st);
+    int64_t t0 = esp_timer_get_time();
     app_rings_lock();
     esp_err_t e = log_sd_refill(g_app.rings, "/sdcard", now_utc, 4, &st);
     app_rings_unlock();
-    ESP_LOGI(TAG, "ring refill from SD: %s", esp_err_to_name(e));
+    ESP_LOGI(TAG, "ring refill from SD: %s, %lu rows (%lu bad, %lu skipped) in %.1f s (ring sampling paused meanwhile)",
+             esp_err_to_name(e), (unsigned long)st.rows, (unsigned long)st.bad, (unsigned long)st.skipped,
+             (double)(esp_timer_get_time() - t0) / 1e6);
     vTaskDelete(NULL);
 }
 
@@ -80,8 +86,13 @@ static void nav_task(void *arg)
         }
     }
 
+    esp_task_wdt_add(NULL);   /* NF-6 */
     for (;;) {
         vTaskDelayUntil(&wake, pdMS_TO_TICKS(1000));
+        esp_task_wdt_reset();
+#if CONFIG_ND_PERF
+        int64_t perf_wake_us = esp_timer_get_time();
+#endif
         nd_time_ms_t now = nd_now_ms();
         tick++;
 
@@ -178,6 +189,9 @@ static void nav_task(void *arg)
                      (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL),
                      (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
         }
+#if CONFIG_ND_PERF
+        app_perf_nav(perf_wake_us, esp_timer_get_time());
+#endif
     }
 }
 

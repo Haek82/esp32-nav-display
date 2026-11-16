@@ -79,6 +79,11 @@ static void clk_set_scale(double scale)
     portEXIT_CRITICAL(&s_clk_mux);
 }
 
+double replay_clock_scale(void)
+{
+    return s_clk_scale;
+}
+
 static uint8_t crc8(const uint8_t *p, size_t n)
 {
     uint8_t c = 0;
@@ -178,6 +183,12 @@ static void feed_binary(const uint8_t *p, int len)
     }
 }
 
+/* Other text lines (T41 "PERF ..." commands) go to the application; weak default ignores them. */
+__attribute__((weak)) void replay_text_cmd(const char *line)
+{
+    (void)line;
+}
+
 /* Text mode: look for "RPL BAUD <n>" lines. */
 static char s_line[64];
 static int  s_ll;
@@ -199,6 +210,9 @@ static void feed_text(const uint8_t *p, int len)
                 s_n = 0;
                 enter_binary(baud, speed);
                 return;       /* the rest of this buffer is dropped; the PC waits for REPLAY-BINARY */
+            }
+            if (s_ll > 0) {
+                replay_text_cmd(s_line);
             }
             s_ll = 0;
         } else if (s_ll < (int)sizeof s_line - 1) {
@@ -346,6 +360,11 @@ esp_err_t replay_start(replay_probe_fn probe)
 {
     (void)probe;
     return ESP_ERR_NOT_SUPPORTED;
+}
+
+double replay_clock_scale(void)
+{
+    return 1.0;
 }
 
 #endif

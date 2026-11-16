@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "esp_log.h"
+#include "esp_task_wdt.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
 #include "freertos/task.h"
@@ -15,6 +16,7 @@
 static const char *TAG = "app_ev";
 static QueueHandle_t s_q;
 static uint32_t s_dropped;
+static uint32_t s_hwm;          /* most events ever waiting (T41) */
 
 void app_event_sink(const nd_event_t *ev, void *ctx)
 {
@@ -23,6 +25,16 @@ void app_event_sink(const nd_event_t *ev, void *ctx)
     if (xQueueSend(s_q, ev, 0) != pdTRUE) {
         s_dropped++;   /* never block a logic module */
     }
+    uint32_t w = (uint32_t)uxQueueMessagesWaiting(s_q);
+    if (w > s_hwm) {
+        s_hwm = w;
+    }
+}
+
+void app_events_stats(uint32_t *dropped, uint32_t *hwm)
+{
+    *dropped = s_dropped;
+    *hwm = s_hwm;
 }
 
 static bool ep_mode(nd_integrity_t s)
@@ -174,8 +186,10 @@ static void ev_task(void *arg)
 {
     (void)arg;
     nd_event_t ev;
+    esp_task_wdt_add(NULL);   /* NF-6: a hang (e.g. a lock-order deadlock) reboots in 10 s */
     for (;;) {
-        if (xQueueReceive(s_q, &ev, portMAX_DELAY) == pdTRUE) {
+        esp_task_wdt_reset();
+        if (xQueueReceive(s_q, &ev, pdMS_TO_TICKS(2000)) == pdTRUE) {
             route(&ev);
             log_event(&ev);
         }
@@ -186,7 +200,9 @@ static void alm_task(void *arg)
 {
     (void)arg;
     uint32_t last_dropped = 0;
+    esp_task_wdt_add(NULL);
     for (;;) {
+        esp_task_wdt_reset();
         nd_time_ms_t now = nd_now_ms();
         app_lock();
         alm_tick(now);

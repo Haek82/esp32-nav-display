@@ -1294,6 +1294,17 @@ static void settings_on_hide(void)
     leave_section();
 }
 
+#if CONFIG_ND_PERF   /* T41 UI exerciser: step through every section (create + destroy) */
+int ui_settings_exercise_count(void) { return SEC_COUNT; }
+
+void ui_settings_exercise_show(int sec)
+{
+    if (s_right && sec >= 0 && sec < SEC_COUNT) {
+        show_section(sec);
+    }
+}
+#endif
+
 static void settings_on_theme(void)
 {
     styles_refresh();

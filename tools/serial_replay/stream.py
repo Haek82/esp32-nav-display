@@ -93,7 +93,7 @@ class Reader(threading.Thread):
                 txt = txt.replace("\x1b[0;32m", "").replace("\x1b[0;33m", "").replace("\x1b[0;31m", "").replace("\x1b[0m", "")
                 with self.lock:
                     self.lines.append(txt)
-                if not self.quiet or "replay" in txt.lower() or "REPLAY" in txt or " E (" in txt or " W (" in txt:
+                if not self.quiet or "replay" in txt.lower() or "REPLAY" in txt or " E (" in txt or " W (" in txt or "PERF" in txt:
                     print("[scn %7.1fs] board: %s" % (self.state["scn"], txt), flush=True)
 
     def wait_for(self, token, timeout):
@@ -129,7 +129,9 @@ def main():
     ap.add_argument("--baud", type=int, default=921600)
     ap.add_argument("--duration", type=float, default=None, help="stop after this many scenario seconds")
     ap.add_argument("--reset", action="store_true", help="reset the board (RTS pulse) first so every run starts from a clean state")
-    ap.add_argument("--quiet", action="store_true", help="only print replay lines, warnings and errors from the board")
+    ap.add_argument("--quiet", action="store_true", help="only print replay lines, warnings, errors and PERF lines from the board")
+    ap.add_argument("--loop", type=int, default=1, help="send the scenario this many times back to back (soak tests)")
+    ap.add_argument("--cmd", action="append", default=[], help='text command sent before the handshake, e.g. "PERF RAW 1" (repeatable)')
     args = ap.parse_args()
 
     print("loading %s ..." % args.candump, flush=True)
@@ -137,8 +139,10 @@ def main():
     if not frames:
         print("no frames", file=sys.stderr)
         return 2
-    print("%d frames, %.1f s scenario, speed %.1fx -> %.1f s wall" %
-          (len(frames), frames[-1][0] / 1000.0, args.speed, frames[-1][0] / 1000.0 / args.speed), flush=True)
+    loops = max(1, args.loop)
+    period_ms = frames[-1][0] + 1000          # scenario time of one pass (+1 s gap between passes)
+    print("%d frames x %d, %.1f s scenario, speed %.1fx -> %.1f s wall" %
+          (len(frames), loops, period_ms * loops / 1000.0, args.speed, period_ms * loops / 1000.0 / args.speed), flush=True)
 
     state = {"scn": 0.0}
     ser = open_port(args.port, 115200)
@@ -154,6 +158,10 @@ def main():
         if not rd.wait_for("REPLAY-READY", 30.0):
             print("board did not report REPLAY-READY after reset (continuing)", flush=True)
         time.sleep(1.0)
+
+    for c in args.cmd:                        # T41 "PERF ..." commands (text mode)
+        ser.write(("\n" + c + "\n").encode())
+        time.sleep(0.3)
 
     # Handshake at 115200. If a previous run left the board in binary mode it reverts after 5 s idle.
     ok = False
@@ -173,7 +181,12 @@ def main():
         print("no REPLAY-BINARY confirmation at %d baud (continuing anyway)" % args.baud, flush=True)
 
     start = time.perf_counter()
-    n = len(frames)
+    nf = len(frames)
+    n = nf * loops
+
+    def ft(j):                                # scenario time of the j-th frame sent
+        return frames[j % nf][0] + (j // nf) * period_ms
+
     i = 0
     prev_ms = 0
     sent_bytes = 0
@@ -188,10 +201,11 @@ def main():
             horizon = now + 0.002
             batch = bytearray()
             lag_here = 0.0
-            while i < n and frames[i][0] / 1000.0 / sp <= horizon:
-                t_ms, cid, data = frames[i]
+            while i < n and ft(i) / 1000.0 / sp <= horizon:
+                _, cid, data = frames[i % nf]
+                t_ms = ft(i)
                 batch += pack(cid, len(data), data, t_ms - prev_ms)
-                lag_here = max(lag_here, now - frames[i][0] / 1000.0 / sp)
+                lag_here = max(lag_here, now - t_ms / 1000.0 / sp)
                 prev_ms = t_ms
                 i += 1
                 if len(batch) >= 19 * 64:
@@ -202,7 +216,7 @@ def main():
                 state["scn"] = prev_ms / 1000.0
                 max_lag = max(max_lag, lag_here)
             else:
-                nxt = frames[i][0] / 1000.0 / sp - now
+                nxt = ft(i) / 1000.0 / sp - now
                 time.sleep(min(max(nxt - 0.001, 0.0005), 0.05))
             t = time.perf_counter()
             if t - last_prog >= 5.0:

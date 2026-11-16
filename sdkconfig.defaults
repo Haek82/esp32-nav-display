@@ -35,9 +35,15 @@ CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY=y
 CONFIG_SPIRAM_MALLOC_RESERVE_INTERNAL=32768
 
 # --- RGB LCD ---
-# Keep the RGB ISR and restart logic working while flash is being written.
+# Keep the RGB ISR working while flash is being written.
 CONFIG_LCD_RGB_ISR_IRAM_SAFE=y
-CONFIG_LCD_RGB_RESTART_IN_VSYNC=y
+# RESTART_IN_VSYNC must stay OFF (T41, NF-4): in IDF 5.5.4 it restarts the DMA at bounce buffer 0
+# every frame but never resets the driver's EOF counter, which picks the bounce buffer to refill.
+# One late bounce-buffer interrupt then left the picture shifted by 10 rows (top rows at the bottom)
+# for minutes, until the next late interrupt. Without it the driver resets the counter every VSYNC
+# and restarts the DMA itself when a refill was missed, so a glitch lasts 1-2 frames. The UI task
+# also requests a restart every 5 s (main/ui/ui_core.c).
+# CONFIG_LCD_RGB_RESTART_IN_VSYNC is not set
 # Display jitter fix (seen on the board after T30): bigger caches so CPU,
 # LVGL and the RGB scan-out compete less for PSRAM bandwidth (Espressif RGB
 # LCD guidance). Pixel clock: 24 MHz = 26 Hz refresh; this needs PSRAM at 120 MHz

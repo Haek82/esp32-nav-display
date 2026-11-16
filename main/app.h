@@ -71,6 +71,8 @@ nd_utc_ms_t app_utc_now(nd_time_ms_t now);
 /* ---- Started by app_main ------------------------------------------------- */
 void app_events_start(void);
 void app_nav_start(void);
+/** Event queue: events dropped (queue full) and most events ever waiting (queue length 64). */
+void app_events_stats(uint32_t *dropped, uint32_t *hwm);
 
 /* ---- Settings -> component configuration (app_cfg.c, T40b) ---------------- */
 void app_cfg_navcore(nc_config_t *c);

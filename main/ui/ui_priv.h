@@ -11,6 +11,8 @@ extern "C" {
 typedef struct {
     const bd_snapshot_t *snap;
     nd_time_ms_t         now;
+    nd_time_ms_t         sched;             /**< real ms for update scheduling: == now, except in the
+                                                 replay build where now runs N times faster (T41) */
     nd_utc_ms_t          utc;               /**< 0 = unknown */
     alm_counts_t         counts;
     alm_banner_t         banner;
@@ -43,6 +45,12 @@ void ui_core_req_theme_next(void);
 
 /* ui_fmt.c */
 void ui_fmt_tick(nd_utc_ms_t utc);
+
+#if CONFIG_ND_PERF
+/* ui_page_settings.c: T41 UI exerciser */
+int  ui_settings_exercise_count(void);
+void ui_settings_exercise_show(int sec);
+#endif
 
 #ifdef __cplusplus
 }

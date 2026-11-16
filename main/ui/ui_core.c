@@ -13,10 +13,12 @@
 #include <string.h>
 
 #include "esp_attr.h"
+#include "esp_cpu.h"
 #include "esp_heap_caps.h"
 #include "esp_lcd_panel_ops.h"
 #include "esp_lcd_panel_rgb.h"
 #include "esp_log.h"
+#include "esp_task_wdt.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
@@ -27,6 +29,9 @@
 #include "brd.h"
 #include "nd_port.h"
 #include "ui_priv.h"
+#if CONFIG_ND_REPLAY
+#include "replay.h"
+#endif
 
 static const char *TAG = "ui";
 
@@ -46,6 +51,12 @@ static esp_lcd_panel_handle_t s_panel;
 static SemaphoreHandle_t s_swap_sem;
 static StaticSemaphore_t s_swap_sem_buf;
 static volatile uint32_t s_frame_cnt, s_vsync_cnt;
+/* scan-out monitor (see on_vsync) */
+static volatile size_t *s_eof_cnt;      /* NULL: field not found, monitor off */
+static size_t s_eof_expect, s_eof_last;
+static volatile uint32_t s_lcd_glitch;  /* frames with a wrong EOF count since boot */
+static volatile uint32_t s_lcd_odd;     /* frames shown with the bounce-buffer parity flipped (RESTART_IN_VSYNC only) */
+static volatile uint32_t s_vs_cyc_last, s_vs_cyc_min = UINT32_MAX, s_vs_cyc_max;
 static volatile int64_t s_wait_us;            /* time the UI task spent waiting for a swap */
 static volatile uint32_t s_swaps;
 
@@ -61,6 +72,114 @@ static ui_tick_t s_tick;
 
 static volatile bool s_tpressed;
 static volatile uint16_t s_tx, s_ty;
+
+/* Real-time ms for the UI's own scheduling (touch poll, tick period, page update periods).
+ * Identical to nd_now_ms() except in the replay build, where nd_now_ms() runs N times faster
+ * in fast-forward and the UI would otherwise tick N times more often than on the boat (T41). */
+static inline nd_time_ms_t sched_ms(void)
+{
+#if CONFIG_ND_REPLAY
+    return (nd_time_ms_t)(esp_timer_get_time() / 1000);
+#else
+    return nd_now_ms();
+#endif
+}
+
+#if CONFIG_ND_PERF   /* ---- T41 measurements (replay build only) ------------------------------- */
+static portMUX_TYPE s_pf_mux = portMUX_INITIALIZER_UNLOCKED;
+static ui_perf_t s_pf;
+static int64_t s_pf_tick_us, s_pf_age_us = -1, s_pf_loop_us;
+static bool s_pf_pending;
+static uint32_t s_pf_swaps0;
+static int64_t s_pf_wait0;
+#ifdef CONFIG_ND_UI_EXERCISE
+static volatile bool s_exer_on = true;
+#else
+static volatile bool s_exer_on = false;
+#endif
+static volatile int s_pf_page_req = -1;
+static unsigned s_exer_step;
+static nd_time_ms_t s_exer_t;
+
+static void pf_max(int64_t *m, int64_t v) { if (v > *m) *m = v; }
+
+/* After a panel swap (UI task, flush_cb): first frame shown since the last tick. */
+static void pf_on_swap(void)
+{
+    if (!s_pf_pending) {
+        return;
+    }
+    s_pf_pending = false;
+    int64_t d = esp_timer_get_time() - s_pf_tick_us;
+    portENTER_CRITICAL(&s_pf_mux);
+    s_pf.lat_n++;
+    s_pf.lat_sum_us += d;
+    pf_max(&s_pf.lat_max_us, d);
+    if (s_pf_age_us >= 0) {
+        int64_t e = d + s_pf_age_us;
+        s_pf.e2e_n++;
+        s_pf.e2e_sum_us += e;
+        pf_max(&s_pf.e2e_max_us, e);
+    }
+    portEXIT_CRITICAL(&s_pf_mux);
+}
+
+/* At a tick (UI task): remember when the snapshot was taken and how old the wind angle was. */
+static void pf_on_tick(const bd_snapshot_t *snap, nd_time_ms_t now)
+{
+    const nd_value_t *v = &snap->f[ND_F_AWA];
+    double sc = replay_clock_scale();
+    portENTER_CRITICAL(&s_pf_mux);
+    s_pf.ticks++;
+    if (s_pf_pending) {
+        s_pf.noswap++;
+    }
+    portEXIT_CRITICAL(&s_pf_mux);
+    s_pf_tick_us = esp_timer_get_time();
+    s_pf_age_us = (v->t != 0 && now >= v->t) ? (int64_t)((double)(now - v->t) * 1000.0 / (sc > 0 ? sc : 1.0)) : -1;
+    s_pf_pending = true;
+}
+
+void ui_perf_take(ui_perf_t *out)
+{
+    uint32_t sw = s_swaps;
+    int64_t wt = s_wait_us;
+    portENTER_CRITICAL(&s_pf_mux);
+    *out = s_pf;
+    memset(&s_pf, 0, sizeof s_pf);
+    portEXIT_CRITICAL(&s_pf_mux);
+    out->swaps = sw - s_pf_swaps0;
+    out->wait_us = wt - s_pf_wait0;
+    out->render_us -= out->wait_us;
+    s_pf_swaps0 = sw;
+    s_pf_wait0 = wt;
+    out->page = ui_page_current();
+    out->exer = s_exer_on;
+    out->lcd_mon = s_eof_cnt != NULL;
+    out->lcd_glitch = s_lcd_glitch;
+    out->lcd_odd = s_lcd_odd;
+    out->vs_min_us = s_vs_cyc_min == UINT32_MAX ? 0 : s_vs_cyc_min / CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ;
+    out->vs_max_us = s_vs_cyc_max / CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ;
+    s_vs_cyc_min = UINT32_MAX;
+    s_vs_cyc_max = 0;
+}
+
+void ui_exercise_enable(bool on) { s_exer_on = on; }
+void ui_perf_page(int idx) { s_pf_page_req = idx; }
+
+/* UI exerciser (ui_lock held): Dash .. Graphs, then Settings with every section in turn. */
+static void exer_step(void)
+{
+    unsigned nsec = (unsigned)ui_settings_exercise_count();
+    unsigned k = s_exer_step++ % (UI_PAGE_SETTINGS + nsec);
+    if (k < UI_PAGE_SETTINGS) {
+        ui_page_select((int)k, false);
+    } else {
+        ui_page_select(UI_PAGE_SETTINGS, false);
+        ui_settings_exercise_show((int)(k - UI_PAGE_SETTINGS));
+    }
+}
+#endif
 
 
 /* ---- Lock ---------------------------------------------------------------------- */
@@ -78,12 +197,64 @@ static IRAM_ATTR bool on_frame_buf_complete(esp_lcd_panel_handle_t panel, const 
     return hp == pdTRUE;
 }
 
+/* ---- Scan-out monitor (T41, NF-4) --------------------------------------------------------------
+ * The RGB driver copies the PSRAM framebuffer into two internal bounce buffers, 10 rows at a time,
+ * from the GDMA EOF interrupt; it picks the buffer to refill as (EOF count % 2). One frame = 60 EOFs.
+ * If the ISR is serviced too late (two EOFs merged into one interrupt, or the VSYNC interrupt arrives
+ * after the next frame has started), one frame sees 59 or 61 EOFs. With LCD_RGB_RESTART_IN_VSYNC the
+ * driver restarts the DMA at bounce buffer 0 every frame but never resets the EOF count, so after an
+ * odd frame every refill goes into the wrong buffer: the picture stays shifted by 10 rows (top rows at
+ * the bottom) until another odd frame flips it back. Without RESTART_IN_VSYNC (our setting since T41)
+ * the driver resets the count every VSYNC and restarts the DMA when EOFs were missing, so a glitch lasts
+ * one or two frames. This monitor reads the driver's EOF counter (private field, located once at start
+ * by its neighbours, which are our own callback pointers) and counts frames whose EOF count was wrong. */
+
 static IRAM_ATTR bool on_vsync(esp_lcd_panel_handle_t panel, const esp_lcd_rgb_panel_event_data_t *e, void *ctx)
 {
     (void)panel; (void)e; (void)ctx;
     s_vsync_cnt++;
+    uint32_t cyc = esp_cpu_get_cycle_count();   /* same core every time: the ISR is pinned */
+    if (s_vs_cyc_last) {
+        uint32_t d = cyc - s_vs_cyc_last;
+        if (d < s_vs_cyc_min) s_vs_cyc_min = d;
+        if (d > s_vs_cyc_max) s_vs_cyc_max = d;
+    }
+    s_vs_cyc_last = cyc;
+    if (s_eof_cnt) {
+        size_t c = *s_eof_cnt;              /* read before the driver's own VSYNC handling */
+#if CONFIG_LCD_RGB_RESTART_IN_VSYNC
+        size_t d = c - s_eof_last;
+        s_eof_last = c;
+        if (c & 1u) {
+            s_lcd_odd++;
+        }
+#else
+        size_t d = c;                       /* the driver resets it right after this callback */
+#endif
+        if (d != s_eof_expect) {
+            s_lcd_glitch++;
+        }
+    }
     return false;
 }
+
+static void lcd_monitor_locate(void)
+{
+    const uintptr_t *w = (const uintptr_t *)s_panel;
+    const size_t expect = UI_H / CONFIG_BRD_LCD_BOUNCE_ROWS;
+    for (int k = 4; k < 120; k++) {
+        if (w[k] == (uintptr_t)on_frame_buf_complete && w[k + 1] == (uintptr_t)on_vsync && w[k - 2] == expect) {
+            s_eof_expect = expect;
+            s_eof_last = w[k - 3];
+            s_eof_cnt = (volatile size_t *)&w[k - 3];
+            ESP_LOGI(TAG, "scan-out monitor on (%u bounce fills per frame)", (unsigned)expect);
+            return;
+        }
+    }
+    ESP_LOGW(TAG, "scan-out monitor off: driver layout not recognised");
+}
+
+uint32_t ui_lcd_glitches(void) { return s_lcd_glitch; }
 
 /* ---- LVGL glue ------------------------------------------------------------------- */
 static uint32_t tick_cb(void) { return (uint32_t)(esp_timer_get_time() / 1000); }
@@ -107,6 +278,9 @@ static void flush_cb(lv_display_t *d, const lv_area_t *area, uint8_t *px_map)
         }
         s_wait_us += esp_timer_get_time() - t0;
         s_swaps++;
+#if CONFIG_ND_PERF
+        pf_on_swap();
+#endif
     }
     lv_display_flush_ready(d);
 }
@@ -143,6 +317,7 @@ static bool init_display(void)
         ESP_LOGE(TAG, "panel callbacks: %s", esp_err_to_name(e));
         return false;
     }
+    lcd_monitor_locate();
 
     s_disp = lv_display_create(UI_W, UI_H);
     lv_display_set_color_format(s_disp, LV_COLOR_FORMAT_RGB565);
@@ -239,6 +414,7 @@ static void gather(ui_tick_t *t, nd_time_ms_t now)
     bd_snapshot(&s_snap);               /* one snapshot per tick, no other lock held */
     t->snap = &s_snap;
     t->now = now;
+    t->sched = sched_ms();
     t->utc = app_utc_now(now);
 
     app_lock();
@@ -341,15 +517,30 @@ static void ui_task(void *arg)
     ESP_LOGI(TAG, "UI up: LVGL %d.%d.%d, direct mode, 2 framebuffers, theme %s, page %d",
              LVGL_VERSION_MAJOR, LVGL_VERSION_MINOR, LVGL_VERSION_PATCH, ui_theme_name(theme), ui_page_current());
 
-    nd_time_ms_t t_start = nd_now_ms(), t_touch = 0, t_tick = 0;
+    nd_time_ms_t t_start = sched_ms(), t_touch = 0, t_tick = 0, t_lcd = 0, t_glitch_log = 0;
+    uint32_t glitch_logged = 0;
     bool measured = false;
     s_force_tick = true;
 
+    esp_task_wdt_add(NULL);   /* NF-6: a stuck UI (deadlock, LVGL assert loop) reboots in 10 s */
     for (;;) {
+        esp_task_wdt_reset();
         nd_time_ms_t now = nd_now_ms();
+        nd_time_ms_t st = sched_ms();
+#if CONFIG_ND_PERF
+        {
+            int64_t lu = esp_timer_get_time();
+            if (s_pf_loop_us) {
+                portENTER_CRITICAL(&s_pf_mux);
+                pf_max(&s_pf.gap_max_us, lu - s_pf_loop_us);
+                portEXIT_CRITICAL(&s_pf_mux);
+            }
+            s_pf_loop_us = lu;
+        }
+#endif
 
-        if (now - t_touch >= TOUCH_POLL_MS) {
-            t_touch = now;
+        if (st - t_touch >= TOUCH_POLL_MS) {
+            t_touch = st;
             poll_touch(now);
         }
 
@@ -366,11 +557,14 @@ static void ui_task(void *arg)
             req = p;
         }
 
-        bool tick_due = s_force_tick || (now - t_tick >= UI_TICK_MS);
+        bool tick_due = s_force_tick || (st - t_tick >= UI_TICK_MS);
         if (tick_due) {
             s_force_tick = false;
-            t_tick = now;
+            t_tick = st;
             gather(&s_tick, now);
+#if CONFIG_ND_PERF
+            pf_on_tick(&s_snap, now);
+#endif
         }
 
         ui_lock();
@@ -385,12 +579,39 @@ static void ui_task(void *arg)
         if (jump >= 0) {
             ui_page_select(jump, false);   /* alarm page jump (already filtered by the 30 s touch rule) */
         }
+#if CONFIG_ND_PERF
+        if (s_pf_page_req >= 0) {
+            ui_page_select(s_pf_page_req, false);
+            s_pf_page_req = -1;
+        }
+        if (s_exer_on && st - s_exer_t >= (nd_time_ms_t)CONFIG_ND_UI_EXERCISE_S * 1000) {
+            s_exer_t = st;
+            exer_step();
+        }
+        int64_t pu0 = esp_timer_get_time();
+#endif
         if (tick_due) {
             ui_fmt_tick(s_tick.utc);
             ui_frame_update(&s_tick);
             ui_pages_tick(&s_tick);
         }
+#if CONFIG_ND_PERF
+        int64_t pu1 = esp_timer_get_time();
+#endif
         uint32_t wait = lv_timer_handler();
+#if CONFIG_ND_PERF
+        {
+            int64_t pu2 = esp_timer_get_time();
+            portENTER_CRITICAL(&s_pf_mux);
+            if (tick_due) {
+                s_pf.upd_sum_us += pu1 - pu0;
+                pf_max(&s_pf.upd_max_us, pu1 - pu0);
+            }
+            s_pf.render_us += pu2 - pu1;
+            pf_max(&s_pf.handler_max_us, pu2 - pu1);
+            portEXIT_CRITICAL(&s_pf_mux);
+        }
+#endif
         ui_unlock();
 
         if (s_req_ack) {                  /* outside ui_lock: alarm lock only */
@@ -401,7 +622,24 @@ static void ui_task(void *arg)
             s_force_tick = true;
         }
 
-        if (!measured && now - t_start >= 4000) {
+        /* NF-4: a DMA restart in the next VBlank re-aligns the scan-out with the framebuffer (resets
+         * the LCD FIFO and the bounce-buffer state). Invisible when the picture is right; repairs any
+         * desync the driver's own EOF check does not catch within 5 s. */
+        if (st - t_lcd >= 5000) {
+            t_lcd = st;
+#if !CONFIG_LCD_RGB_RESTART_IN_VSYNC
+            esp_lcd_rgb_panel_restart(s_panel);
+#endif
+            uint32_t g = s_lcd_glitch;
+            if (g != glitch_logged && st - t_glitch_log >= 60000) {
+                ESP_LOGW(TAG, "LCD scan-out: %lu bounce-buffer timing glitch(es) since boot (each repaired at the next VSYNC)",
+                         (unsigned long)g);
+                glitch_logged = g;
+                t_glitch_log = st;
+            }
+        }
+
+        if (!measured && st - t_start >= 4000) {
             measured = true;
             log_measurements();
         }

@@ -21,4 +21,37 @@ menu "Serial replay (T42b)"
         default 10
         range 1 600
 
+    config ND_PERF
+        bool "Performance instrumentation (T41): status line, CPU, stacks, heap, latencies"
+        depends on ND_REPLAY
+        default y
+        help
+            Prints one compact "PERF" status line every ND_PERF_PERIOD_S seconds: per-task CPU %
+            (needs FREERTOS_GENERATE_RUN_TIME_STATS, set in sdkconfig.replay), stack high-water
+            marks, internal/PSRAM free and minimum, largest blocks, nav-loop period jitter,
+            event-queue and N2K RX-queue high-water and drops, LVGL frames/s and render time,
+            frame->display latency, SD logger counters. Text commands on UART0 (before the
+            replay handshake): "PERF RAW 1|0", "PERF EXER 1|0", "PERF PAGE <n>", "PERF STAT".
+
+    config ND_PERF_PERIOD_S
+        int "Seconds between PERF status lines"
+        depends on ND_PERF
+        default 30
+        range 5 600
+
+    config ND_UI_EXERCISE
+        bool "Start the UI exerciser at boot (cycles pages and settings sections)"
+        depends on ND_PERF
+        default n
+        help
+            Load test only: every ND_UI_EXERCISE_S seconds the UI shows the next page; on the
+            Settings page it steps through every section (each one is created and destroyed).
+            Can also be switched at run time with "PERF EXER 1|0".
+
+    config ND_UI_EXERCISE_S
+        int "Seconds per UI exerciser step"
+        depends on ND_PERF
+        default 3
+        range 1 60
+
 endmenu

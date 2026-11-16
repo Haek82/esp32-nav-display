@@ -15,6 +15,23 @@ On-board scenario replay: the PC streams a recorded candump (`tools/scenarios/ou
 
 `run.ps1` options: `-Port COM8`, `-Speed 1..` (default 1), `-Duration <scenario s>`, `-Baud 921600`, `-Quiet` (only replay lines, warnings, errors from the board), `-NoReset`. To return to the normal firmware: `.\tools\build.ps1 -Flash -Port COM8`.
 
+## Performance instrumentation (T41)
+
+`CONFIG_ND_PERF` (default on in the replay build, `main/app_perf.c`) prints a `PERF` block every 30 s
+(`CONFIG_ND_PERF_PERIOD_S`): N2K fps / drops / RX-queue high-water, event-queue drops / high-water, nav-loop
+period, lateness and execution time, UI ticks/s, frames/s, render ms per frame, longest `lv_timer_handler`,
+page-update time, longest UI loop gap, tick->screen and AWA-frame->screen latency (NF-2), RGB scan-out glitch
+counter and VSYNC period (NF-4), internal / DMA / PSRAM free, minimum and largest block, SD logger drops,
+errors, raw-capture bytes and the longest batch write; then `PERF-CPU` (per-task % of one core over the
+window) and `PERF-STK` (stack bytes never used). `sdkconfig.replay` enables FreeRTOS run-time stats for it.
+
+Text commands, sent before the handshake with `run.ps1 -Cmd "..."`: `PERF PAGE <n>` (show page n, not
+persisted), `PERF EXER 1|0` (UI exerciser: next page every 3 s, every Settings section in turn;
+`CONFIG_ND_UI_EXERCISE` starts it at boot), `PERF RAW 1|0` (raw N2K capture to `n2k.candump` without the
+Settings page), `PERF STAT` (status block now). `run.ps1 -Loop N` sends the scenario N times back to back
+(soak tests). In this build the UI schedules its ticks and page updates on real time, not on the
+fast-forward clock, so its load is the same as on the boat.
+
 ## Design
 
 * `n2k_bus_config_t.virtual_bus = true` starts the n2k RX task and core **without the TWAI driver** (forced listen-only, no TX). `n2k_bus_inject_frame()` puts a frame into the same RX queue the TWAI ISR uses, so the lock, batching, `n2k_core_on_frame`, mapper, AIS callback and bus statistics are exactly the production path. A full queue counts as a dropped frame (`hw.dropped_frames`). The status-bar/LED "N2K alive" comes from fresh N2K-sourced boatdata and works unchanged.

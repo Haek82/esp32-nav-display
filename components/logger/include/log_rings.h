@@ -42,6 +42,7 @@ typedef struct {
     uint32_t t1_slots;    /**< 3600  = 1 h  of 1 s */
     uint32_t t2_slots;    /**< 8640  = 24 h of 10 s */
     uint32_t t3_slots;    /**< 10080 = 7 d  of 1 min */
+    uint32_t t3_slot_s;   /**< T3 bucket length in s; 0 = 60 (1 min). The target uses 300 s (T41: PSRAM) */
 } log_rings_cfg_t;
 
 /** 48 / 32 channels, 3600 / 8640 / 10080 slots. */
