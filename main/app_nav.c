@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <sys/time.h>
 
 #include "esp_heap_caps.h"
 #include "esp_log.h"
@@ -92,6 +93,17 @@ static void nav_task(void *arg)
         nd_utc_ms_t utc = nc_utc_now(&g_app.nc, now, NULL);
         if (utc > 0) {
             eng_set_utc(&g_app.eng, utc);
+            /* System clock follows navcore's clock (GNSS or AIS base-station UTC, already
+             * protected against spoofed time by G7), so FAT file dates and localtime()
+             * are right. Only corrected when off by > 2 s. */
+            struct timeval tv;
+            gettimeofday(&tv, NULL);
+            int64_t sys_ms = (int64_t)tv.tv_sec * 1000 + tv.tv_usec / 1000;
+            if (llabs(sys_ms - (int64_t)utc) > 2000) {
+                tv.tv_sec = (time_t)(utc / 1000);
+                tv.tv_usec = (suseconds_t)((utc % 1000) * 1000);
+                settimeofday(&tv, NULL);
+            }
         }
         eng_step(&g_app.eng, &s_snap, now);
         bd_snapshot(&s_snap);                 /* include engine fields */
