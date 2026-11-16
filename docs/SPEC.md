@@ -469,7 +469,7 @@ Each logged channel is stored as int16 (scaled) in three tiered ring buffers:
 |---|---|---|---|
 | T1 | 1 s | 1 h | 3600 × 48 × 2 B ≈ 345 KB |
 | T2 | 10 s (min/avg/max) | 24 h | 8640 × 48 × 6 B ≈ 2.5 MB → reduced to 32 channels for T2 ≈ 1.6 MB |
-| T3 | 1 min (min/avg/max) | 7 days | 10080 × 32 × 6 B ≈ 1.9 MB |
+| T3 | **5 min** (min/avg/max) | 7 days | 2016 × 32 × 6 B ≈ 387 KB (decided 2026-11-16, T41: 1 min used 1.9 MB and ran PSRAM out; the 7-day graph shows 240 points either way, and the 1 s CSVs on SD keep full detail) |
 
 Budget check (8 MB PSRAM): framebuffers 2 × 1.2 MB = 2.4 MB, LVGL heap/draw ~1 MB, AIS 300 × ~200 B = 60 KB, history ~3.9 MB → **≈ 7.4 MB. Tight**; the final channel count is set in M1 after measuring. Fallback: T3 is read from the SD card on demand instead of kept in RAM.
 
@@ -558,7 +558,7 @@ An interactive HTML mockup of the screens is published with this draft; it is th
 | NF-3 | No N2K frame loss at 100 % bus load (~1800 fps peak): TWAI RX queue ≥ 64, decode task never blocked by UI or SD. Dropped-frame counter visible in Settings → Diagnostics. |
 | NF-4 | No visible display drift/tearing during BLE scanning, SD writes and NVS writes (bounce buffers, `CONFIG_LCD_RGB_ISR_IRAM_SAFE`, NVS writes batched ≤ 1 per minute). |
 | NF-5 | Survives power loss at any moment without corrupting settings (NVS) or more than the current SD batch. |
-| NF-6 | Task watchdog on all tasks; a crash reboots in < 10 s and the event log records the reset reason. |
+| NF-6 | Task watchdog on all app tasks (nav, events, alarm tick, UI, N2K RX): a task hung for 10 s reboots the board (~0.5 s boot; approved by the owner 2026-11-16 as better than a frozen screen). The event log records the reset reason. |
 | NF-7 | Runs 30+ days without a reboot (no heap growth; heap watermarks in Diagnostics). |
 | NF-8 | Listen-only (phase 1) mode guarantees zero transmissions on the N2K bus. |
 | NF-9 | Victron keys stored in NVS only (never logged, never shown in full after entry). |
