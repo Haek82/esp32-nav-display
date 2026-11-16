@@ -23,6 +23,26 @@ header p{margin:0;color:var(--pg-dim);font-size:14px;max-width:70ch;line-height:
 .ctl button:focus-visible,.dev button:focus-visible{outline:2px solid var(--pg-accent);outline-offset:2px}
 .stage{width:100%;position:relative}
 .bezel{position:absolute;top:0;left:0;transform-origin:0 0;padding:14px;background:#050607;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.web h2{font-size:17px;margin:8px 0 10px}
+.browser{border:1px solid var(--pg-line);border-radius:10px;overflow:hidden;background:var(--pg-btn)}
+.browser .bar{display:flex;align-items:center;gap:12px;padding:8px 12px;border-bottom:1px solid var(--pg-line);background:var(--pg-bg)}
+.browser .dots{display:flex;gap:6px}.browser .dots i{width:10px;height:10px;border-radius:50%;background:var(--pg-line);display:block}
+.browser .url{font-size:13px;color:var(--pg-dim);font-family:var(--f-ui)}
+.wp{padding:16px max(16px,2vw);display:flex;flex-direction:column;gap:14px;font-size:14px}
+.wp-h{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}.wp-h b{font-size:18px}.wp-h span{color:var(--pg-dim);font-size:13px}
+.wp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.card{border:1px solid var(--pg-line);border-radius:8px;padding:14px 16px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.card h3{margin:0;font-size:15px}
+.muted{color:var(--pg-dim);margin:0;line-height:1.45}.small{font-size:12.5px}
+.file{display:flex;flex-direction:column;gap:2px;border:1px dashed var(--pg-line);border-radius:6px;padding:10px 12px;cursor:pointer}
+.file small{color:var(--pg-dim)}
+.prog{height:10px;border-radius:5px;background:var(--pg-bg);overflow:hidden;border:1px solid var(--pg-line)}.prog i{display:block;height:100%;background:var(--pg-accent)}
+.wbtn{font:600 13px var(--f-ui);padding:8px 12px;border-radius:6px;border:1px solid var(--pg-line);background:var(--pg-bg);color:var(--pg-fg);cursor:pointer;white-space:nowrap}
+.wbtn.pri{border-color:var(--pg-accent);color:var(--pg-accent);align-self:flex-start}
+.logs{width:100%;border-collapse:collapse;font-size:13px}.card:has(.logs){overflow-x:auto}
+.logs th{text-align:left;color:var(--pg-dim);font-weight:600;font-size:12px;padding:4px 6px;border-bottom:1px solid var(--pg-line)}
+.logs td{padding:6px;border-bottom:1px solid var(--pg-line);font-variant-numeric:tabular-nums}
+.wp-f{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 .notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px 24px;font-size:13.5px;line-height:1.5;color:var(--pg-dim)}
 .notes b{color:var(--pg-fg)}
 .notes p{margin:0}
@@ -130,7 +150,7 @@ svg text{font-family:var(--f-num)}
 
 <div class="wrap">
   <header>
-    <h1>Chart Table Display — UI mockup v0.4</h1>
+    <h1>Chart Table Display — UI mockup v0.5</h1>
     <p>Mockup of the 7-inch 1024×600 screen (Waveshare ESP32-S3-Touch-LCD-7B) for review against SPEC.md before any firmware is written. All values are example data. Tap the tabs on the screen; use the controls below to switch the screen's light theme and play the alarm scenarios.</p>
   </header>
   <div class="controls">
@@ -144,6 +164,7 @@ svg text{font-family:var(--f-num)}
       <button id="sc-gnss" data-v="gnss" aria-pressed="false">GNSS jump (spoofing)</button>
       <button id="sc-ais" data-v="ais" aria-pressed="false">AIS collision alarm</button>
       <button id="sc-harbour" data-v="harbour" aria-pressed="false">Harbour mode on</button>
+      <button id="sc-update" data-v="update" aria-pressed="false">Firmware update mode</button>
     </div>
   </div>
   <div class="stage" id="stage">
@@ -164,8 +185,44 @@ svg text{font-family:var(--f-num)}
     <p><b>NMEA 2000 bus</b> is under Settings. It lists every device on the bus with its address, model and software version, plus a live PGN monitor and recording to the SD card. The device list and PGN rows are example data.</p>
     <p><b>AIS MUTED</b> is an amber badge in the status bar, shown on every page while harbour mode is on. A mute without a timer can then not be forgotten when you leave harbour.</p>
     <p><b>Alarms are visual only in v1.0</b> because there is no buzzer yet. A high-priority alarm flashes the banner, turns the backlight to full (even in Night theme) and jumps to the relevant page.</p>
+    <p><b>Mockup:</b> open Settings → About and tap "Firmware update…", or press the "Firmware update mode" scenario. "Demo: next state" steps through waiting, uploading and done. The laptop's web page is shown below the display.</p>
+    <p><b>Firmware update</b> starts from Settings → About. The display restarts into update mode and opens its own Wi-Fi network with a new password every time. Navigation is off until the update ends or is cancelled. After 10 minutes without an upload it returns to normal.</p>
     <p><b>Touch targets</b> are at least 44 px, and 56 px or more for main actions, because the boat moves. Colour always comes with a text label, so the red-only night theme still works.</p>
   </div>
+
+  <section class="web" aria-label="Maintenance web page mockup">
+    <h2>Laptop / phone: http://192.168.4.1</h2>
+    <div class="browser">
+      <div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">192.168.4.1</span></div>
+      <div class="wp">
+        <header class="wp-h"><b>Nav Display</b><span>maintenance · v1.0.3 · slot A</span></header>
+        <div class="wp-grid">
+          <div class="card">
+            <h3>Firmware</h3>
+            <p class="muted">Upload a <code>nav_display.bin</code> built for this display. It is checked (project name and chip) before anything is written. If the new version fails within a minute after the restart, the old one comes back by itself.</p>
+            <label class="file" for="wp-file"><span>nav_display.bin</span><small>1 290 KB · v1.0.4 · built 2026-11-20</small></label>
+            <input id="wp-file" type="file" hidden>
+            <div class="prog"><i style="width:63%"></i></div>
+            <p class="muted small">63 % · 812 of 1 290 KB</p>
+            <button id="wp-upload" class="wbtn pri">Install and restart</button>
+          </div>
+          <div class="card">
+            <h3>Logs on the SD card</h3>
+            <table class="logs">
+              <thead><tr><th>Day</th><th>Files</th><th>Size</th><th></th></tr></thead>
+              <tbody>
+                <tr><td>2026-11-16</td><td>nav, wind, energy, events</td><td>27.4 MB</td><td><button class="wbtn" id="dl-1">Download .zip</button></td></tr>
+                <tr><td>2026-11-15</td><td>nav, wind, energy, events, engine</td><td>24.9 MB</td><td><button class="wbtn" id="dl-2">Download .zip</button></td></tr>
+                <tr><td>2026-11-14</td><td>nav, wind, energy, events</td><td>3.2 MB</td><td><button class="wbtn" id="dl-3">Download .zip</button></td></tr>
+              </tbody>
+            </table>
+            <p class="muted small">Single files can be opened per day. Free on card: 13.9 of 14.6 GB.</p>
+          </div>
+        </div>
+        <footer class="wp-f"><button class="wbtn" id="wp-done">Finish, back to normal</button><span class="muted small">The display returns to normal after 10 minutes without activity.</span></footer>
+      </div>
+    </div>
+  </section>
 </div>
 
 <script>
@@ -403,6 +460,15 @@ function pSettings(){
     ${setSec==='alarms'?rows.map(r=>`<div class="srow"><div><div style="font-weight:600">${r[0]}</div>${r[1]?`<div class="d">${r[1]}</div>`:''}</div><div class="val">${r[2]}</div><div class="stepper"><button>−</button><button>+</button></div></div>`).join('')+
      `<div class="srow"><div><div style="font-weight:600">GNSS integrity alarm</div><div class="d">Sounds when GNSS is rejected or lost</div></div><div></div><div class="toggle"></div></div>
       <div class="srow" style="border:0"><div><div style="font-weight:600">Night mute</div><div class="d">Mutes medium and low alarms 22–07</div></div><div></div><div class="toggle off"></div></div>`
+    :setSec==='about'?`<div class="kv" style="padding:14px 0;max-width:560px">
+        <span class="k">Firmware</span><span class="v">v1.0.3</span>
+        <span class="k">Built</span><span class="v">2026-11-17 14:02</span>
+        <span class="k">Running from</span><span class="v">slot A</span>
+        <span class="k">Uptime</span><span class="v">3 d 04:12</span>
+        <span class="k">Free memory</span><span class="v">int 57 KB · PSRAM 1.5 MB</span></div>
+       <button class="btn pri" id="fw-update" style="height:64px;padding:0 24px;font-size:17px">Firmware update…</button>
+       <div style="margin-top:10px;color:var(--dim);font-size:13px;max-width:620px;line-height:1.45">Restarts into update mode: navigation, AIS and alarms are OFF until the update is done or cancelled. Not possible while underway (SOG &gt; 1 kn).</div>
+       <div style="margin-top:22px;color:var(--dim);font-size:12.5px;max-width:620px;line-height:1.45">This display is an aid to navigation. It never replaces the chartplotter, paper charts, a proper lookout or the watchkeeper's judgement.</div>`
     :`<div style="padding:40px 0;color:var(--dim)">The ${secs[setSec]} screen comes in the next mockup round. Its contents are listed in SPEC.md §11.2.</div>`}
    </div></div>`}
 
@@ -457,20 +523,63 @@ function banner(){
 }
 
 const pages={dash:pDash,nav:pNav,wind:pWind,ais:pAIS,energy:pEnergy,graphs:pGraphs,settings:pSettings};
+let updState='wait';   /* wait | upload | done */
+function pUpdate(){
+  const st={wait:{t:'Waiting for upload',c:'var(--acc)',p:0,s:'9:42 left before the display returns to normal'},
+            upload:{t:'Receiving firmware v1.0.4',c:'var(--warn)',p:63,s:'812 of 1 290 KB · do not switch off'},
+            done:{t:'Update OK, restarting',c:'var(--ok)',p:100,s:'New firmware is checked for 60 s after the restart; if it fails, the old one comes back'}}[updState];
+  const big='font-family:var(--f-num);font-weight:600;font-size:52px;line-height:1.05;letter-spacing:.02em';
+  return `<div class="page" style="display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:16px">
+   <div class="panel" style="display:flex;flex-direction:column;gap:14px;padding:18px 22px">
+    <div class="lbl">1 · Connect to this Wi-Fi network</div>
+    <div style="${big}">NavDisplay-1A2B</div>
+    <div class="lbl">Password</div>
+    <div style="${big};color:var(--acc)">K7Q3-MX9P</div>
+    <div class="lbl">2 · Open in a browser</div>
+    <div style="${big};font-size:44px">http://192.168.4.1</div>
+   </div>
+   <div style="display:flex;flex-direction:column;gap:14px">
+    <div class="panel" style="padding:18px 22px;display:flex;flex-direction:column;gap:10px">
+     <div class="lbl">Status</div>
+     <div style="font-size:26px;font-weight:600;color:${st.c}">${st.t}</div>
+     <div class="socbar" style="height:26px"><i style="width:${st.p}%;background:${st.c}"></i></div>
+     <div style="color:var(--dim);font-size:14px;line-height:1.4">${st.s}</div>
+     <div class="kv" style="margin-top:6px"><span class="k">Running</span><span class="v">v1.0.3 (slot A)</span><span class="k">Laptop connected</span><span class="v">${updState==='wait'?'—':'192.168.4.2'}</span></div>
+    </div>
+    <div class="panel" style="padding:12px 22px;color:var(--dim);font-size:14px;line-height:1.45">Logs can be downloaded from the same page. Settings, Victron keys and engine hours are kept.</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:auto">
+     <button class="btn" id="upd-next" style="height:64px">Demo: next state</button>
+     <button class="btn dng" id="upd-cancel" style="height:64px" ${updState==='upload'?'disabled style="opacity:.4"':''}>Cancel, back to normal</button>
+    </div>
+   </div></div>`;
+}
 function render(){
   $('#dev').dataset.t=theme;
+  const upd=scen==='update';
+  $('#dev').style.gridTemplateRows=upd?'44px 1fr':'';
+  $('#tabs').style.display=upd?'none':'';
+  if(upd){
+    $('#sb').innerHTML=`<span class="badge b-warn">UPDATE MODE</span><span class="lbl c-warn" style="text-transform:none;letter-spacing:0;font-size:14px">Navigation, AIS and alarms are OFF</span><span class="grow"></span><span class="time">12:47 UTC</span>`;
+    $('#content').innerHTML=pUpdate();
+    $('#upd-next').onclick=()=>{updState=updState==='wait'?'upload':updState==='upload'?'done':'wait';render()};
+    const c=$('#upd-cancel');if(c)c.onclick=()=>{scen='normal';updState='wait';tab='settings';setSec='about';render()};
+    ['normal','gnss','ais','harbour','update'].forEach(s=>$('#sc-'+s).setAttribute('aria-pressed',s===scen));
+    ['day','dusk','night'].forEach(t=>$('#th-'+t).setAttribute('aria-pressed',t===theme));
+    return;
+  }
   renderSB();renderTabs();
   $('#content').innerHTML=pages[tab]()+banner();
+  const fu=$('#fw-update');if(fu)fu.onclick=()=>{scen='update';updState='wait';render()};
   const a=$('#ackBtn');if(a)a.onclick=()=>{ack=true;render()};
   const l=$('#av-list'),p=$('#av-plot');if(l){l.onclick=()=>{aisView='list';render()};p.onclick=()=>{aisView='plot';render()}}
   document.querySelectorAll('[id^="ss-"]').forEach(b=>b.onclick=()=>{setSec=b.id.slice(3);render()});
   const nd=$('#nv-dev'),np=$('#nv-pgn');if(nd){nd.onclick=()=>{n2kView='dev';render()};np.onclick=()=>{n2kView='pgn';render()}}
   ['day','dusk','night'].forEach(t=>$('#th-'+t).setAttribute('aria-pressed',t===theme));
-  ['normal','gnss','ais','harbour'].forEach(s=>$('#sc-'+s).setAttribute('aria-pressed',s===scen));
+  ['normal','gnss','ais','harbour','update'].forEach(s=>$('#sc-'+s).setAttribute('aria-pressed',s===scen));
 }
 function setTheme(t){theme=t;try{localStorage.setItem('ctd-theme',t)}catch(e){}render()}
 document.querySelectorAll('#ctlTheme button').forEach(b=>b.onclick=()=>setTheme(b.dataset.v));
-document.querySelectorAll('#ctlScen button').forEach(b=>b.onclick=()=>{scen=b.dataset.v;ack=false;if(scen==='gnss')tab='nav';if(scen==='ais')tab='ais';render()});
+document.querySelectorAll('#ctlScen button').forEach(b=>b.onclick=()=>{scen=b.dataset.v;ack=false;updState='wait';if(scen==='gnss')tab='nav';if(scen==='ais')tab='ais';render()});
 try{const t=localStorage.getItem('ctd-theme');if(t&&['day','dusk','night'].includes(t))theme=t}catch(e){}
 
 function fit(){const st=$('#stage'),bz=$('#bezel');const W=1024+28,H=600+28;const s=Math.min(1,st.clientWidth/W);bz.style.transform=`scale(${s})`;st.style.height=(H*s)+'px'}
