@@ -186,7 +186,7 @@ svg text{font-family:var(--f-num)}
     <p><b>AIS MUTED</b> is an amber badge in the status bar, shown on every page while harbour mode is on. A mute without a timer can then not be forgotten when you leave harbour.</p>
     <p><b>Alarms are visual only in v1.0</b> because there is no buzzer yet. A high-priority alarm flashes the banner, turns the backlight to full (even in Night theme) and jumps to the relevant page.</p>
     <p><b>Mockup:</b> open Settings → About and tap "Firmware update…", or press the "Firmware update mode" scenario. "Demo: next state" steps through waiting, uploading and done. The laptop's web page is shown below the display.</p>
-    <p><b>Weather</b> (8th tab, idea for wave 6) shows an FMI forecast fetched every few hours over the boat's 5G router, with FMI sea and gale warnings on top. It has wind with gusts and direction, measured wind against forecast, pressure with rain, and waves. Wi-Fi is only on for a few seconds per fetch. The router and fetch interval are set in Settings → Wi-Fi & weather.</p>
+    <p><b>Weather</b> (8th tab, idea for wave 6) shows an FMI forecast fetched every few hours over the boat's 5G router, with FMI sea and gale warnings on top. It has wind with gusts and direction, measured wind against forecast, pressure with rain, and waves. Wi-Fi is only on for a few seconds per fetch. The router and fetch interval are set in Settings → Wi-Fi & weather. Each FMI download is saved to the SD card and parsed from there. That keeps RAM use low, the forecast survives restarts and coverage gaps, and a history of forecasts and warnings is kept for 30 days by default.</p>
     <p><b>Firmware update</b> starts from Settings → About. The display restarts into update mode and opens its own Wi-Fi network with a new password every time. Navigation is off until the update ends or is cancelled. After 10 minutes without an upload it returns to normal.</p>
     <p><b>Touch targets</b> are at least 44 px, and 56 px or more for main actions, because the boat moves. Colour always comes with a text label, so the red-only night theme still works.</p>
   </div>
@@ -212,7 +212,7 @@ svg text{font-family:var(--f-num)}
             <table class="logs">
               <thead><tr><th>Day</th><th>Files</th><th>Size</th><th></th></tr></thead>
               <tbody>
-                <tr><td>2026-11-16</td><td>nav, wind, energy, events</td><td>27.4 MB</td><td><button class="wbtn" id="dl-1">Download .zip</button></td></tr>
+                <tr><td>2026-11-16</td><td>nav, wind, energy, events, forecasts (12), warnings</td><td>27.8 MB</td><td><button class="wbtn" id="dl-1">Download .zip</button></td></tr>
                 <tr><td>2026-11-15</td><td>nav, wind, energy, events, engine</td><td>24.9 MB</td><td><button class="wbtn" id="dl-2">Download .zip</button></td></tr>
                 <tr><td>2026-11-14</td><td>nav, wind, energy, events</td><td>3.2 MB</td><td><button class="wbtn" id="dl-3">Download .zip</button></td></tr>
               </tbody>
@@ -467,7 +467,9 @@ function pSettings(){
       <div class="srow"><div><div style="font-weight:600">Fetch forecast every</div><div class="d">Also fetched once at start-up and when tapping "Update now"</div></div><div class="val">2 h</div><div class="stepper"><button>−</button><button>+</button></div></div>
       <div class="srow"><div><div style="font-weight:600">Weather forecast</div><div class="d">FMI open data (HARMONIE point forecast + sea warnings), for the current position (EP while GNSS is rejected)</div></div><div></div><div class="toggle"></div></div>
       <div class="srow"><div><div style="font-weight:600">Internet time</div><div class="d">Extra time reference to catch spoofed GNSS time; never used to set the clock on its own</div></div><div></div><div class="toggle"></div></div>
-      <div class="srow" style="border:0"><div><div style="font-weight:600">Last fetch</div><div class="d">Signal −61 dBm · 38 KB · 3.4 s connected</div></div><div class="val" style="font-size:20px;color:var(--ok)">10:02 OK</div><button class="btn" style="height:44px">Update now</button></div>`
+      <div class="srow"><div><div style="font-weight:600">Forecast range</div><div class="d">FMI XML is saved to the SD card first, then read from there, so a longer range costs no RAM</div></div><div class="val">3 days</div><div class="stepper"><button>−</button><button>+</button></div></div>
+      <div class="srow"><div><div style="font-weight:600">Keep forecasts on SD card</div><div class="d">Each fetch and every FMI warning is saved per day next to the logs (download from the maintenance page). Now: 214 forecasts, 8.1 MB</div></div><div class="val">30 days</div><div class="stepper"><button>−</button><button>+</button></div></div>
+      <div class="srow" style="border:0"><div><div style="font-weight:600">Last fetch</div><div class="d">Signal −61 dBm · 38 KB saved to SD · 3.4 s connected</div></div><div class="val" style="font-size:20px;color:var(--ok)">10:02 OK</div><button class="btn" style="height:44px">Update now</button></div>`
     :setSec==='about'?`<div class="kv" style="padding:14px 0;max-width:560px">
         <span class="k">Firmware</span><span class="v">v1.0.3</span>
         <span class="k">Built</span><span class="v">2026-11-17 14:02</span>
@@ -601,7 +603,7 @@ function pWeather(){
     <div class="panel" style="padding:10px 14px"><div class="lbl">Waves (FMI wave model, if available)</div>
      <div class="num" style="font-size:34px;font-weight:600">0.8 <span style="font-size:16px;color:var(--dim)">m · 4 s · 215°</span></div>
      <div class="lbl" style="text-transform:none;letter-spacing:0;font-weight:500">max 1.6 m tomorrow 03:00 · sea 8.4 °C</div></div>
-    <div class="panel" style="padding:10px 14px;color:var(--dim);font-size:13px;line-height:1.45">Offline (no router): the last forecast and warnings stay with their age. Forecasts are guidance only.</div>
+    <div class="panel" style="padding:10px 14px;color:var(--dim);font-size:13px;line-height:1.45">Offline (no router): the last forecast and warnings stay with their age; they are read back from the SD card after a restart. Forecasts are guidance only.</div>
     <button class="btn" style="height:56px;margin-top:auto">Update now</button>
    </div></div>`;
 }
