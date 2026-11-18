@@ -6,6 +6,7 @@
 
 #include "app_ota.h"
 #include "app_update.h"
+#include "esp_attr.h"
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "fwu.h"
@@ -24,7 +25,7 @@ static lv_obj_t *s_state, *s_fill, *s_detail, *s_run, *s_other, *s_conn;
 static lv_obj_t *s_cancel, *s_cancel_lbl, *s_track;
 static bool s_cancelled;
 #define CN 128
-static char s_c_state[CN], s_c_detail[CN], s_c_run[CN], s_c_other[CN], s_c_conn[CN];
+static EXT_RAM_BSS_ATTR char s_c_state[CN], s_c_detail[CN], s_c_run[CN], s_c_other[CN], s_c_conn[CN];
 static int s_c_pct = -1;
 static app_update_state_t s_c_st = (app_update_state_t)-1;
 static bool s_c_err;

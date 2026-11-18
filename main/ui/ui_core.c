@@ -67,8 +67,8 @@ static volatile int  s_req_theme = -1;
 static volatile bool s_force_tick;
 static volatile bool s_boost;                 /* High-alarm backlight boost, cached from the tick */
 
-static bd_snapshot_t s_snap;
-static alm_info_t s_alist[ALM_MAX_ACTIVE];
+static EXT_RAM_BSS_ATTR bd_snapshot_t s_snap;
+static EXT_RAM_BSS_ATTR alm_info_t s_alist[ALM_MAX_ACTIVE];
 static ui_tick_t s_tick;
 
 static volatile bool s_tpressed;

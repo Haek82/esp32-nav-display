@@ -10,6 +10,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "esp_attr.h"
 #include "nd_fields.h"
 #include "nm_units.h"
 #include "ui_priv.h"
@@ -71,7 +72,7 @@ typedef struct {
     char       unit_buf[8];
 } tile_t;
 
-static struct {
+static EXT_RAM_BSS_ATTR struct {
     tile_t     tile[DASH_TILES];
     lv_obj_t  *picker;
     lv_obj_t  *pick_title;

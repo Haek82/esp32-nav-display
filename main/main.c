@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "esp_attr.h"
 #include "esp_heap_caps.h"
 #include "esp_mac.h"
 #include "esp_log.h"
@@ -31,7 +32,7 @@
 
 static const char *TAG = "nav";
 
-app_t g_app;
+EXT_RAM_BSS_ATTR app_t g_app;   /* PSRAM: 5.8 KB of internal RAM saved; only tasks touch it, never an ISR */
 
 static SemaphoreHandle_t s_app_mtx;
 static SemaphoreHandle_t s_rings_mtx;
@@ -253,6 +254,8 @@ void app_main(void)
      * runs out during init: seen when the SD logger still used internal buffers.
      * Refuse to start it rather than boot-loop. */
     size_t int_free = heap_caps_get_free_size(MALLOC_CAP_INTERNAL);
+    ESP_LOGI(TAG, "internal free at the BLE guard: %u B (largest %u B)", (unsigned)int_free,
+             (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
     if (int_free < 48 * 1024) {
         ESP_LOGE(TAG, "only %u B internal RAM free: Victron BLE NOT started", (unsigned)int_free);
         g_app.ble_ok = false;

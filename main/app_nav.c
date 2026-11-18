@@ -4,6 +4,7 @@
 #include <time.h>
 #include <sys/time.h>
 
+#include "esp_attr.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_task_wdt.h"
@@ -21,7 +22,7 @@
 static const char *TAG = "app_nav";
 
 /* Snapshots are ~2 KB each; keep them off the task stack. */
-static bd_snapshot_t s_snap;
+static EXT_RAM_BSS_ATTR bd_snapshot_t s_snap;
 
 static log_pos_src_t pos_source(nd_integrity_t s)
 {
