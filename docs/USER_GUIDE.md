@@ -307,11 +307,54 @@ Settings are in ten sections, shown in a list on the left of the page.
 | DR calibration | Current DR leg, the error of past legs, and the median error. |
 | Logging | Raw N2K capture (off by default), write batch interval, flush to the card, and the free space to keep. |
 | Advanced | Every setting that no other section shows, in pages of 30 (for example Depth shown). Also Reset all settings, uptime, and memory. |
-| About | Firmware version, ESP-IDF version and the build date. It also shows the safety statement. |
+| About | Firmware version, build date, the running and the other firmware slot, ESP-IDF version, uptime and free memory, and the **Firmware update...** button (see Firmware update). It also shows the safety statement. |
 
 ### Reset all settings
 
 **Reset all settings** is under **Advanced**. The display asks you to confirm. The reset puts every setting back to its default. It also clears the Victron MAC addresses and keys, and the pinned NMEA 2000 sources. It cannot be undone. You will have to enter the Victron details again.
+
+## Firmware update
+
+The display is updated over its own Wi-Fi network. You need a laptop or a phone and the file `nav_display.bin` for this display. No internet, marina Wi-Fi or SD card is needed. Nothing is signed: anyone who is at the display, can read its password and has a matching `nav_display.bin` can update it. That is the same protection as the screen itself.
+
+> **Do this at the quay.** Update mode switches navigation, AIS, alarms, NMEA 2000, Victron and logging **off**. It is refused while the boat is moving faster than 1 kn.
+
+### Start
+
+1. Open **Settings**, then **About**.
+2. Check **Firmware version**, **Running from** (slot A or B) and **Other slot**.
+3. Tap **Firmware update...**. The display refuses with a message in two cases: the boat is underway (SOG over 1 kn), or the running firmware is still being checked after its own update (about 60 s after start).
+4. Read the warning and tap **Restart for update**. The display saves your settings, the engine hours and the logs, then restarts.
+
+### Upload
+
+1. The screen now says **UPDATE MODE** in the status bar. It shows a Wi-Fi name `NavDisplay-XXXX`, a password like `K7Q3-MX9P` and the address `http://192.168.4.1`. The password is new every time and appears only on the screen.
+2. On the laptop or phone, join that Wi-Fi network with the password (at most 2 devices at once). The device may warn "no internet". Stay connected. A phone may open the page by itself; if not, open `http://192.168.4.1` in a browser.
+3. Under **Firmware**, tap the file field and choose `nav_display.bin`. The page shows the size, the version and the build date. If the file is for another project or another chip, the page says so at once and nothing is sent.
+4. Tap **Install and restart**. The progress bar moves on the page and on the display. **Do not switch off** while it runs. **Cancel** on the display is disabled during the upload.
+5. When it is done, the page says "Update installed" and the display restarts after 3 seconds.
+
+### After the update
+
+The new firmware runs for 60 seconds in a trial. If the display, the navigation loop and the NMEA 2000 task are healthy, it is kept. If the new firmware crashes or is not healthy, the display restarts on its own and the old firmware comes back. **About** then shows the old version. **Settings, Victron keys and engine hours are kept** across updates and rollbacks. Wait about a minute before you start a second update (the display refuses until the trial has ended).
+
+### If something goes wrong
+
+| What you see | What it means |
+|---|---|
+| "This firmware is for another project / another chip", "This is not an ESP32 firmware file" | You chose the wrong file. Nothing was written. Choose `nav_display.bin` from the nav_display build. |
+| "The firmware file is damaged or incomplete" | The upload was cut or the file is broken. The running firmware is untouched. Try again. |
+| "The connection was lost" | The Wi-Fi dropped. Move closer, try again. The running firmware is untouched. |
+| Power cut during the upload | The old firmware starts again. Nothing is lost. Start the update again. |
+| The Wi-Fi name does not appear | Wait 15 seconds after the screen shows UPDATE MODE. Phones may hide networks; refresh the list. |
+
+### Cancel and time-out
+
+Tap **Cancel, back to normal** on the display, or **Finish, back to normal** on the page, to leave update mode without changing anything. If nobody uses the page for **10 minutes**, the display goes back to normal by itself. An upload that is running is never interrupted by the time-out.
+
+### Logs
+
+The same page will list and download the logs on the SD card in a later release; for now the page shows a note in that place.
 
 ## Logs
 

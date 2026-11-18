@@ -27,6 +27,8 @@
 #include "esp_timer.h"
 
 #include "app_cfg.h"
+#include "app_ota.h"
+#include "app_update.h"
 #include "ui_priv.h"
 #include "ui_settings.h"
 
@@ -396,6 +398,8 @@ static lst_t s_lst[SEC_COUNT];
 static lv_obj_t *s_draft_warn;
 
 static lv_obj_t *s_about_fw, *s_about_idf, *s_about_built, *s_about_ram, *s_about_psram, *s_about_up;
+static lv_obj_t *s_about_slot, *s_about_other, *s_about_msg;
+static double s_sog_ms = NAN;   /* BEST_SOG of the last update(), NAN = no fresh value */
 
 /* Overlays (page-level, drawn over the sections). */
 static struct {
@@ -405,7 +409,8 @@ static struct {
 } s_pick;
 
 static struct {
-    lv_obj_t *root;
+    lv_obj_t *root, *msg, *ok_lbl;
+    int mode;        /* 0 = reset all settings, 1 = restart into firmware update mode (O3) */
 } s_conf;
 
 /* Shared styles, theme-following (colours refreshed by styles_refresh()). */
@@ -785,7 +790,11 @@ static void conf_ok_cb(lv_event_t *e)
 {
     (void)e;
     conf_close();
-    do_reset_all();
+    if (s_conf.mode == 1) {
+        app_update_enter();       /* saves, sets the flag, restarts: does not return */
+    } else {
+        do_reset_all();
+    }
 }
 
 static void conf_cancel_cb(lv_event_t *e)
@@ -794,13 +803,53 @@ static void conf_cancel_cb(lv_event_t *e)
     conf_close();
 }
 
+static void conf_open(int mode)
+{
+    if (!s_conf.root) {
+        return;
+    }
+    s_conf.mode = mode;
+    if (mode == 1) {
+        lv_label_set_text(s_conf.msg,
+                          "Restart into firmware update mode? The display restarts and opens its own Wi-Fi "
+                          "network. Navigation, AIS, alarms, NMEA 2000, Victron and logging are OFF until the "
+                          "update is finished or cancelled (it returns to normal by itself after 10 minutes "
+                          "without activity). Settings, Victron keys and engine hours are kept.");
+        lv_label_set_text(s_conf.ok_lbl, "Restart for update");
+        ui_set_tone(s_conf.ok_lbl, UI_TONE_WARN);
+    } else {
+        lv_label_set_text(s_conf.msg,
+                          "Reset all settings to their defaults? This also clears the Victron "
+                          "MAC addresses and keys and the pinned NMEA 2000 sources. It cannot be undone.");
+        lv_label_set_text(s_conf.ok_lbl, "Reset all");
+        ui_set_tone(s_conf.ok_lbl, UI_TONE_AL);
+    }
+    lv_obj_remove_flag(s_conf.root, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_move_foreground(s_conf.root);
+}
+
 static void reset_btn_cb(lv_event_t *e)
 {
     (void)e;
-    if (s_conf.root) {
-        lv_obj_remove_flag(s_conf.root, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_move_foreground(s_conf.root);
+    conf_open(0);
+}
+
+/* "Firmware update..." (F-OTA-1): refused while underway or while the new image is unverified. */
+static void fw_update_cb(lv_event_t *e)
+{
+    (void)e;
+    char why[96];
+    if (app_update_refusal(s_sog_ms, why, sizeof why)) {
+        if (s_about_msg) {
+            lv_label_set_text(s_about_msg, why);
+            lv_obj_remove_flag(s_about_msg, LV_OBJ_FLAG_HIDDEN);
+        }
+        return;
     }
+    if (s_about_msg) {
+        lv_obj_add_flag(s_about_msg, LV_OBJ_FLAG_HIDDEN);
+    }
+    conf_open(1);
 }
 
 static void conf_create(lv_obj_t *parent)
@@ -813,14 +862,13 @@ static void conf_create(lv_obj_t *parent)
     s_conf.root = o;
 
     lv_obj_t *box = ui_obj(o);
-    lv_obj_set_size(box, 560, 250);
+    lv_obj_set_size(box, 600, 300);
     lv_obj_align(box, LV_ALIGN_CENTER, 0, 0);
     lv_obj_add_style(box, ui_st()->panel2, 0);
 
-    lv_obj_t *msg = ui_label(box, &nd_ui_15, UI_TONE_TX,
-                             "Reset all settings to their defaults? This also clears the Victron "
-                             "MAC addresses and keys and the pinned NMEA 2000 sources. It cannot be undone.");
-    lv_obj_set_width(msg, 520);
+    lv_obj_t *msg = ui_label(box, &nd_ui_15, UI_TONE_TX, "");
+    s_conf.msg = msg;
+    lv_obj_set_width(msg, 560);
     lv_label_set_long_mode(msg, LV_LABEL_LONG_WRAP);
     lv_obj_align(msg, LV_ALIGN_TOP_LEFT, 20, 20);
 
@@ -829,7 +877,8 @@ static void conf_create(lv_obj_t *parent)
 
     lv_obj_t *ok = mk_btn(box, 240, 64, "Reset all", &nd_ui_18, conf_ok_cb, NULL);
     lv_obj_align(ok, LV_ALIGN_BOTTOM_RIGHT, -20, -20);
-    ui_set_tone(lv_obj_get_child(ok, 0), UI_TONE_AL);
+    s_conf.ok_lbl = lv_obj_get_child(ok, 0);
+    ui_set_tone(s_conf.ok_lbl, UI_TONE_AL);
 }
 
 /* ---- Row building ---------------------------------------------------------------------- */
@@ -1069,11 +1118,35 @@ static lv_obj_t *about_line(lv_obj_t *parent, const char *name, const char *valu
     lv_obj_set_size(r, LV_PCT(100), LV_SIZE_CONTENT);
     lv_obj_set_flex_flow(r, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(r, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_top(r, 8, 0);
-    lv_obj_set_style_pad_bottom(r, 8, 0);
+    lv_obj_set_style_pad_top(r, 5, 0);
+    lv_obj_set_style_pad_bottom(r, 5, 0);
     lv_obj_add_style(r, &s_sep, 0);
     ui_label(r, &nd_ui_15, UI_TONE_DIM, name);
     return ui_label(r, &nd_ui_15, UI_TONE_TX, value);
+}
+
+static void about_update(void)
+{
+    char buf[80];
+    app_ota_info_t oi;
+    app_ota_get_info(&oi);
+    snprintf(buf, sizeof buf, "slot %s (%s)%s", app_ota_slot_letter(oi.running_slot), oi.running_slot,
+             oi.pending_verify ? " \xC2\xB7 being checked" : "");
+    set_text(s_about_slot, buf);
+    if (oi.other_valid) {
+        snprintf(buf, sizeof buf, "slot %s (%s) \xC2\xB7 v%s", app_ota_slot_letter(oi.other_slot), oi.other_slot,
+                 oi.other_version);
+    } else {
+        snprintf(buf, sizeof buf, "slot %s (%s) \xC2\xB7 empty", app_ota_slot_letter(oi.other_slot), oi.other_slot);
+    }
+    set_text(s_about_other, buf);
+    snprintf(buf, sizeof buf, "internal %u KB \xC2\xB7 PSRAM %u KB",
+             (unsigned)(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024),
+             (unsigned)(heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024));
+    set_text(s_about_ram, buf);
+    unsigned sec = (unsigned)(esp_timer_get_time() / 1000000LL);
+    snprintf(buf, sizeof buf, "%ud %02u:%02u:%02u", sec / 86400, (sec / 3600) % 24, (sec / 60) % 60, sec % 60);
+    set_text(s_about_up, buf);
 }
 
 static void build_about(lv_obj_t *root)
@@ -1082,31 +1155,34 @@ static void build_about(lv_obj_t *root)
     char buf[64];
 
     s_about_fw = about_line(root, "Firmware version", ad->version);
-    s_about_idf = about_line(root, "ESP-IDF version", esp_get_idf_version());
     snprintf(buf, sizeof buf, "%s %s", ad->date, ad->time);
     s_about_built = about_line(root, "Built", buf);
-    s_about_ram = about_line(root, "Free RAM (internal)", "");
-    s_about_psram = about_line(root, "Free PSRAM", "");
+    s_about_slot = about_line(root, "Running from", "");
+    s_about_other = about_line(root, "Other slot", "");
+    s_about_idf = about_line(root, "ESP-IDF version", esp_get_idf_version());
     s_about_up = about_line(root, "Uptime", "");
+    s_about_ram = about_line(root, "Free memory", "");
 
-    lv_obj_t *safety = ui_label(root, &nd_ui_15, UI_TONE_WARN, SAFETY_TEXT);
+    /* Firmware update (O3, F-OTA-1): 64 px button, refusal message under it. */
+    lv_obj_t *b = mk_btn(root, 300, 64, "Firmware update" ELLIPSIS, &nd_ui_18, fw_update_cb, NULL);
+    lv_obj_set_style_margin_top(b, 14, 0);
+    ui_set_tone(lv_obj_get_child(b, 0), UI_TONE_ACC);
+    s_about_msg = ui_label(root, &nd_ui_15, UI_TONE_WARN, "");
+    lv_obj_set_width(s_about_msg, LV_PCT(100));
+    lv_label_set_long_mode(s_about_msg, LV_LABEL_LONG_WRAP);
+    lv_obj_add_flag(s_about_msg, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_t *hint = ui_label(root, &nd_ui_14, UI_TONE_DIM,
+                              "Restarts into update mode: navigation, AIS and alarms are OFF until the update is "
+                              "done or cancelled. Not possible while underway (SOG over 1 kn).");
+    lv_obj_set_width(hint, LV_PCT(100));
+    lv_label_set_long_mode(hint, LV_LABEL_LONG_WRAP);
+    lv_obj_set_style_pad_top(hint, 6, 0);
+
+    lv_obj_t *safety = ui_label(root, &nd_ui_14, UI_TONE_WARN, SAFETY_TEXT);
     lv_obj_set_width(safety, LV_PCT(100));
     lv_label_set_long_mode(safety, LV_LABEL_LONG_WRAP);
-    lv_obj_set_style_pad_top(safety, 18, 0);
-}
-
-static void about_update(void)
-{
-    char buf[48];
-    snprintf(buf, sizeof buf, "%u KB",
-             (unsigned)(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024));
-    set_text(s_about_ram, buf);
-    snprintf(buf, sizeof buf, "%u KB",
-             (unsigned)(heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024));
-    set_text(s_about_psram, buf);
-    unsigned s = (unsigned)(esp_timer_get_time() / 1000000LL);
-    snprintf(buf, sizeof buf, "%uh %02um %02us", s / 3600, (s / 60) % 60, s % 60);
-    set_text(s_about_up, buf);
+    lv_obj_set_style_pad_top(safety, 14, 0);
+    about_update();
 }
 
 /* ---- Sections ------------------------------------------------------------------------- */
@@ -1182,6 +1258,7 @@ static void leave_section(void)
     s_draft_warn = NULL;
     s_about_fw = s_about_idf = s_about_built = NULL;
     s_about_ram = s_about_psram = s_about_up = NULL;
+    s_about_slot = s_about_other = s_about_msg = NULL;
     s_adv_box = s_adv_pg = s_adv_prev = s_adv_next = NULL;
     s_cur = -1;
     list_refresh();
@@ -1271,6 +1348,8 @@ static void settings_create(lv_obj_t *parent)
 
 static void settings_update(const bd_snapshot_t *snap, nd_time_ms_t now)
 {
+    double sog;
+    s_sog_ms = ui_get(snap, ND_F_BEST_SOG, now, &sog) ? sog : NAN;   /* for the update refusal (O3) */
     if (s_cur < 0) {
         return;
     }

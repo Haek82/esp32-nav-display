@@ -43,6 +43,10 @@ void ui_pages_theme_changed(void);
 void ui_core_req_ack(void);
 void ui_core_req_theme_next(void);
 
+/* ui_update.c (wave 5, O3): the update-mode screen. Both with ui_lock held, in the UI task. */
+void ui_update_create(void);
+void ui_update_tick(void);
+
 /* ui_fmt.c */
 void ui_fmt_tick(nd_utc_ms_t utc);
 

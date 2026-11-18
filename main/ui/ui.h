@@ -200,6 +200,10 @@ bool ui_fmt_lon(char *buf, size_t n, const bd_snapshot_t *s, nd_field_t f, nd_ti
 /** UTC time of this tick (0 = unknown), cached by the UI task. */
 nd_utc_ms_t ui_utc(void);
 
+/** Firmware update mode (O3, main/app_update.h): start the UI task with only the update screen
+ *  instead of the normal frame and pages. Use INSTEAD of app_ui_start(). */
+void ui_start_update_mode(void);
+
 /** RGB scan-out: frames since boot whose bounce-buffer refill count was wrong (NF-4, see ui_core.c). */
 uint32_t ui_lcd_glitches(void);
 

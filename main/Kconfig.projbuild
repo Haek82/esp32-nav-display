@@ -6,3 +6,19 @@ menu "nav_display OTA test"
             Builds a deliberately broken image to test the rollback (docs/BUILD.md).
             Never set this in sdkconfig.defaults.
 endmenu
+
+menu "nav_display firmware update (O3)"
+    config ND_UPDATE_IDLE_S
+        int "Update mode: seconds without HTTP activity before returning to normal"
+        default 600
+        help
+            SPEC 16 F-OTA-7: 10 minutes. Lower only in test builds (sdkconfig.updtest).
+
+    config ND_UPDATE_TEST
+        bool "Test only: console command 'update N' and loopback self-test in update mode"
+        default n
+        help
+            Serial console (UART0): typing "update 1".."update 3" restarts into update mode and runs a
+            self-test scenario against the web server over 127.0.0.1 (docs/BUILD.md "Testing update mode").
+            Never set this in sdkconfig.defaults.
+endmenu

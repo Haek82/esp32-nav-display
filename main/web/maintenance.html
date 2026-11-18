@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nav Display maintenance</title>
+<style>
+:root{--bg:#f4f6f8;--card:#fff;--fg:#14202b;--dim:#5a6b7a;--line:#cfd8e0;--acc:#0a6ebd;--ok:#12794a;--warn:#a55b00;--al:#b3261e}
+@media (prefers-color-scheme:dark){:root{--bg:#10171d;--card:#18222b;--fg:#e6edf3;--dim:#93a4b3;--line:#2c3945;--acc:#4da3e8;--ok:#43c383;--warn:#e8a23a;--al:#ff7b72}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wp{max-width:1000px;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:14px}
+header{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}
+header b{font-size:20px}header span{color:var(--dim);font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px 16px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.card h3{margin:0;font-size:16px}
+.muted{color:var(--dim)}.small{font-size:13px;margin:0}
+code{background:var(--bg);padding:1px 5px;border-radius:4px}
+.file{display:block;border:2px dashed var(--line);border-radius:8px;padding:14px;cursor:pointer;word-break:break-all}
+.file span{display:block;font-weight:600}.file small{display:block;color:var(--dim);margin-top:2px}
+.prog{height:12px;border-radius:6px;background:var(--bg);overflow:hidden;border:1px solid var(--line)}
+.prog i{display:block;height:100%;width:0;background:var(--acc);transition:width .3s}
+button{font:600 15px inherit;font-family:inherit;padding:11px 16px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--fg);cursor:pointer}
+button.pri{border-color:var(--acc);color:var(--acc);align-self:flex-start}
+button:disabled{opacity:.45;cursor:default}
+#msg{font-weight:600;min-height:1.4em}
+.ok{color:var(--ok)}.warn{color:var(--warn)}.al{color:var(--al)}
+footer{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+</style>
+</head>
+<body>
+<div class="wp">
+  <header><b>Nav Display</b><span id="hdr">maintenance</span></header>
+  <div class="grid">
+    <div class="card" id="fw-card">
+      <h3>Firmware</h3>
+      <p class="muted small">Upload a <code>nav_display.bin</code> built for this display. It is checked (project name and chip) before anything is written. If the new version fails within a minute after the restart, the old one comes back by itself.</p>
+      <label class="file" for="file"><span id="fname">Choose nav_display.bin</span><small id="finfo">No file selected</small></label>
+      <input id="file" type="file" accept=".bin,application/octet-stream" hidden>
+      <div class="prog"><i id="bar"></i></div>
+      <p class="muted small" id="ptxt">&nbsp;</p>
+      <div id="msg"></div>
+      <button id="go" class="pri" disabled>Install and restart</button>
+    </div>
+    <!-- O4 (log download) fills this card: replace the placeholder text, register the matching
+         URIs in app_update_register_handlers(), and keep the id so the layout stays the same. -->
+    <div class="card" id="logs-card">
+      <h3>Logs on the SD card</h3>
+      <p class="muted small" id="logs-body">The log download is not available in this firmware version yet.</p>
+    </div>
+  </div>
+  <footer><button id="done">Finish, back to normal</button><span class="muted small" id="idle">The display returns to normal after 10 minutes without activity.</span></footer>
+</div>
+<script>
+"use strict";
+var $=function(i){return document.getElementById(i)};
+var MAX_SLOT=0x600000, upload=false, ready=false, file=null, finished=false;
+
+function kb(n){return Math.round(n/1024).toLocaleString('en-US').replace(/,/g,' ')}
+function say(t,c){var m=$('msg');m.textContent=t;m.className=c||''}
+
+/* Read the same fields the display checks, so a wrong file is refused before any upload. */
+function inspect(f){
+  return f.slice(0,288).arrayBuffer().then(function(ab){
+    var b=new Uint8Array(ab), dv=new DataView(ab);
+    if(b.length<288) return {err:'The file is too short to be a firmware image'};
+    if(b[0]!==0xE9) return {err:'This is not an ESP32 firmware file'};
+    if(dv.getUint16(12,true)!==9) return {err:'This firmware is for another chip (needs ESP32-S3)'};
+    if(dv.getUint32(32,true)!==0xABCD5432) return {err:'The firmware has no application description'};
+    function str(o,n){var s='';for(var i=0;i<n&&b[o+i];i++)s+=String.fromCharCode(b[o+i]);return s}
+    var proj=str(32+48,32);
+    if(proj!=='nav_display') return {err:'This firmware is for another project ('+proj+'), needs nav_display'};
+    if(f.size>MAX_SLOT) return {err:'The file is larger than the firmware slot'};
+    return {ver:str(32+16,32),date:str(32+96,16),time:str(32+80,16)};
+  });
+}
+
+$('file').onchange=function(){
+  file=this.files[0]||null; ready=false; $('go').disabled=true; say('');
+  if(!file){$('fname').textContent='Choose nav_display.bin';$('finfo').textContent='No file selected';return}
+  $('fname').textContent=file.name;
+  $('finfo').textContent=kb(file.size)+' KB';
+  inspect(file).then(function(r){
+    if(r.err){say(r.err,'al');return}
+    $('finfo').textContent=kb(file.size)+' KB · v'+r.ver+' · built '+r.date+' '+r.time;
+    ready=true; $('go').disabled=upload||finished;
+  });
+};
+
+$('go').onclick=function(){
+  if(!ready||upload) return;
+  upload=true; finished=false; $('go').disabled=true; say('Sending the file...','warn');
+  var x=new XMLHttpRequest();
+  x.open('POST','/api/firmware');
+  x.setRequestHeader('Content-Type','application/octet-stream');
+  x.upload.onprogress=function(e){ if(e.lengthComputable&&!serverBusy){bar(e.loaded/e.total*100,'Sending '+kb(e.loaded)+' of '+kb(e.total)+' KB')} };
+  x.onload=function(){
+    var r={}; try{r=JSON.parse(x.responseText)}catch(e){}
+    upload=false;
+    if(x.status===200&&r.ok){ finished=true; bar(100,'Done'); say('Update installed. The display restarts now and checks the new firmware for a minute. You can close this page.','ok'); }
+    else { say(r.error||('Upload failed (HTTP '+x.status+')'),'al'); $('go').disabled=!ready; }
+  };
+  x.onerror=function(){
+    /* The display may have rejected the file and closed the connection: ask it why. */
+    upload=false;
+    setTimeout(function(){ fetch('/api/status',{cache:'no-store'}).then(function(r){return r.json()}).then(function(s){
+      say(s.error||'The connection to the display was lost','al'); $('go').disabled=!ready;
+    }).catch(function(){say('The connection to the display was lost','al'); $('go').disabled=!ready}) },500);
+  };
+  x.send(file);
+};
+
+$('done').onclick=function(){
+  fetch('/api/cancel',{method:'POST'}).then(function(r){return r.json()}).then(function(r){
+    if(r.ok){say('The display is going back to normal. You can close this page.','ok');$('done').disabled=true;$('go').disabled=true}
+    else say(r.error||'Not possible now','al');
+  }).catch(function(){say('The display is going back to normal.','ok')});
+};
+
+function bar(p,t){$('bar').style.width=Math.max(0,Math.min(100,p))+'%';$('ptxt').textContent=t}
+
+var serverBusy=false;
+function poll(){
+  fetch('/api/status',{cache:'no-store'}).then(function(r){return r.json()}).then(function(s){
+    $('hdr').textContent='maintenance · v'+s.version+' · slot '+s.slot+' · other slot '+s.other_slot+(s.other_valid?' v'+s.other_version:' empty');
+    serverBusy=(s.state==='uploading');
+    if(s.state==='uploading'){bar(s.progress,'Writing '+s.progress+' % · '+kb(s.bytes)+' of '+kb(s.total)+' KB'+(s.new_version?' · v'+s.new_version:''));}
+    else if(s.state==='done'){bar(100,'Done');if(!finished){finished=true;say('Update installed. The display restarts now.','ok')}}
+    $('idle').textContent=(s.state==='waiting')?'The display returns to normal in '+Math.floor(s.idle_left/60)+':'+('0'+(s.idle_left%60)).slice(-2)+' without activity.':'';
+    setTimeout(poll,serverBusy?700:2000);
+  }).catch(function(){
+    $('idle').textContent=finished?'The display has restarted. Reconnect your device to the normal Wi-Fi.':'Connection to the display lost.';
+    setTimeout(poll,3000);
+  });
+}
+poll();
+</script>
+</body>
+</html>

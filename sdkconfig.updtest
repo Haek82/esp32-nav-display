@@ -1,0 +1,3 @@
+# O3 update-mode test image: console command "update N" + loopback self-test, short idle timeout.
+CONFIG_ND_UPDATE_TEST=y
+CONFIG_ND_UPDATE_IDLE_S=40

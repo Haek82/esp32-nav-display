@@ -97,24 +97,22 @@ To leave the monitor, press **Ctrl+]**.
 | `ota_1` | 0x630000 | 6 MB | App slot 1 |
 | `storage` | 0xC30000 | 0x3D0000 (3.8 MB) | Spare FAT partition, unused |
 
-The app is about 1.6 MB, so each slot has a lot of headroom. The replay build (`tools\serial_replay`) shares this table.
+The app is about 2.0 MB (with Wi-Fi), so each slot has a lot of headroom. The replay build (`tools\serial_replay`) shares this table.
 
 **Rollback.** `CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y`. A newly written slot boots once as "pending verify". `main/app_ota.c` marks it valid after 60 s of healthy running (UI task alive, N2K task alive, nav loop ran at least 55 times). If it is not healthy by 90 s it calls `esp_ota_mark_app_invalid_rollback_and_reboot()`. A crash, panic or watchdog reset before it is marked valid makes the bootloader boot the previous slot. An image flashed over USB (`idf.py flash`) is not pending verify.
 
-**Version.** The app version (About page, `esp_app_desc_t.version`) is `PROJECT_VER`. If `version.txt` exists in the project root its first line is used (set it for a release, e.g. `0.5.0`, and commit it). Without that file ESP-IDF uses `git describe --always --tags --dirty`. A new `version.txt` is picked up automatically once it exists (run `idf.py reconfigure` the first time you create it). A release is: edit `version.txt`, commit, tag `vX.Y.Z`, build, keep `build
-av_display.bin`.
+**Version.** The app version (About page, `esp_app_desc_t.version`) is `PROJECT_VER`. If `version.txt` exists in the project root its first line is used (set it for a release, e.g. `0.5.0`, and commit it). Without that file ESP-IDF uses `git describe --always --tags --dirty`. A new `version.txt` is picked up automatically once it exists (run `idf.py reconfigure` the first time you create it). A release is: edit `version.txt`, commit, tag `vX.Y.Z`, build, keep `build\nav_display.bin`.
 
-**Changing the partition table** needs a USB flash (never over Wi-Fi) and `toolsuild.ps1 -Clean`.
+**Changing the partition table** needs a USB flash (never over Wi-Fi) and `tools\build.ps1 -Clean`.
 
 ### 3b. Testing rollback without Wi-Fi (otatool)
 
 Run in PowerShell with the v5.5.4 profile loaded. `nav_display.bin` is the normal build; the test image is built into its own folder with `sdkconfig.otacrash` (aborts 5 s after boot):
 
 ```powershell
-$o = "python $env:IDF_PATH\componentspp_update\otatool.py --port COM8 --partition-table-file build\partition_table\partition-table.bin --partition-table-offset 0x8000"
+$o = "python $env:IDF_PATH\components\app_update\otatool.py --port COM8 --partition-table-file build\partition_table\partition-table.bin --partition-table-offset 0x8000"
 idf.py -B build-otatest -D SDKCONFIG=build-otatest/sdkconfig -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.otacrash" build
-Invoke-Expression "$o write_ota_partition --name ota_1 --input build-otatest
-av_display.bin"
+Invoke-Expression "$o write_ota_partition --name ota_1 --input build-otatest\nav_display.bin"
 Invoke-Expression "$o switch_ota_partition --name ota_1"
 Invoke-Expression "$o read_otadata"      # shows which slot boots
 ```
@@ -122,12 +120,57 @@ Invoke-Expression "$o read_otadata"      # shows which slot boots
 `switch_ota_partition` writes the otadata state "undefined", which the bootloader treats like a USB-flashed image (no rollback). A real OTA writes "new". So after the switch run `python tools\ota\set_pending.py COM8`; it sets "new" and does not reset the board. Then reset the board once (`esptool --port COM8 --after hard_reset chip_id`, or a serial monitor's reset) and read the console. **Do not reset the board a second time while the image is pending**: that counts as a failed boot and rolls back.
 
 - Crash image: `OTA: new firmware ... pending verify`, 5 s later `TEST BUILD: aborting on purpose`, then the bootloader boots the other slot (`Loaded app from partition at offset 0x30000`).
-- Good image (write `build
-av_display.bin` the same way): about 60 s after boot `OTA: marked valid after 60 s (ui, n2k ok, nav loop 60 ticks)`; later reboots stay on that slot with no pending message.
+- Good image (write `build\nav_display.bin` the same way): about 60 s after boot `OTA: marked valid after 60 s (ui, n2k ok, nav loop 60 ticks)`; later reboots stay on that slot with no pending message.
 
 otatool writes at 115200 baud and takes about 80 s per 1.4 MB image. If COM8 is busy (a serial monitor is open) the call fails with "Access is denied"; close the monitor and run it again.
 
 Dump NVS (to prove settings survive a re-flash): `python $env:IDF_PATH\components\partition_table\parttool.py --port COM8 read_partition --partition-name nvs --output nvs.bin`.
+
+### 3c. The file to upload over Wi-Fi (firmware update)
+
+The file the update page takes is the plain app image of a normal build:
+
+```powershell
+.\tools\build.ps1                 # writes build\nav_display.bin (about 2.0 MB)
+```
+
+Checklist for a release:
+
+1. Set the version: first line of `version.txt` (for example `0.6.0`), commit, tag `vX.Y.Z`. The version is shown on the About page, the update screen and the web page.
+2. `.\tools\build.ps1` (or `-Clean` after changing `sdkconfig.defaults`). The build must be warning-free.
+3. Keep `build\nav_display.bin` under a name that carries the version, for example `nav_display-0.6.0.bin`. The page does not care about the file name. It checks the **content**: the ESP image magic, chip id ESP32-S3, the project name `nav_display` in the app description, and that the file fits a 6 MB slot.
+4. Do **not** upload `bootloader.bin`, `partition-table.bin` or `ota_data_initial.bin`: they are rejected, and the partition table can only change over USB (section 3a).
+5. Do not upload the replay build (`build-replay`) or the test build (`build-updtest`) to the boat. They are valid images; the page cannot tell them apart.
+
+How update mode works, for developers (code in `main/app_update.c`, `main/ui/ui_update.c`, pure parts in `components/fwupdate`):
+
+- Settings, About, **Firmware update...** saves settings, engine counters and logs, writes a flag to RTC memory (`RTC_NOINIT`, valid only after a software reset) and restarts. `app_main()` reads and clears the flag first. In update mode only the board, settings, the SD card, a minimal LVGL screen, the Wi-Fi SoftAP and the web server run.
+- Wi-Fi access point `NavDisplay-XXXX` (last two bytes of the AP MAC), WPA2, channel 6, 2 clients, 192.168.4.1. The 8-character password is drawn from `esp_random()` and shown on the display only (it is never logged).
+- `POST /api/firmware` streams the body in 8 KB chunks into the inactive slot (`esp_ota_begin` with sequential erase, `esp_ota_write`, `esp_ota_end`, `esp_ota_set_boot_partition`). The first 288 bytes are checked before anything is written. A failed upload erases the first sector of the target slot and leaves otadata alone, so the running firmware keeps booting.
+- Memory in update mode: about 157 KB internal RAM free at the start, about 65 KB after Wi-Fi and the server are up, about 44 KB during an upload. Wi-Fi and LwIP buffers prefer PSRAM (`CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP`). Linking the Wi-Fi stack costs the **normal** firmware about 13 KB of internal RAM and 0.5 MB of PSRAM (code and rodata run from PSRAM).
+- `idf.py size` reports the app at about 2.0 MB. Each slot is 6 MB.
+
+**Extension point for the log download (O4):** define `app_update_register_handlers(httpd_handle_t)` in your own source file (the empty weak default in `app_update.c` is then replaced) and register the log URIs there. The server has room for 24 URI handlers and matches wildcards. Call `app_update_activity()` while streaming so the 10-minute idle timer does not fire. The page has an empty `logs-card` in `main/web/maintenance.html` for O4.
+
+### 3d. Testing update mode without Wi-Fi
+
+`sdkconfig.updtest` builds a test image with a serial console command and a self-test that talks to the web server over 127.0.0.1 (so no radio and no change to the PC's Wi-Fi). It also shortens the idle time-out to 40 s. Never flash it to the boat.
+
+```powershell
+idf.py -B build-updtest -D SDKCONFIG=build-updtest/sdkconfig -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.updtest" build
+python -m esptool --chip esp32s3 -p COM8 write_flash <slot offset> build-updtest\nav_display.bin   # 0x30000 = ota_0, 0x630000 = ota_1: the slot that is running
+```
+
+On the console (UART0, 115200 baud) type one of these lines and Enter:
+
+| Command | What it does |
+|---|---|
+| `update 1` | Restarts into update mode. Checks `GET /`, `/api/status`, the redirect, then uploads: wrong project, wrong chip, a text file, a 100-byte file, a half image, a 7 MB file. Every upload must be rejected (HTTP 400) and the boot slot must stay the same. Then `POST /api/cancel` returns to normal mode. |
+| `update 2` | Restarts into update mode and uploads the running image into the other slot. After the restart the board runs from the other slot as "pending verify", and 60 s later `OTA: marked valid`. |
+| `update 3` | 150 s of repeated flash-writing uploads. The monitor prints `display drift counter: 0 shifted frames` every 30 s. |
+| `update 4` | Does nothing: shows the idle time-out going back to normal mode after 40 s. |
+
+The log lines to look for are `PASS ...` / `FAIL ...` from `upd_test`. The access point and the screen are real in these tests; only the client is on the board itself.
 
 ## 4. Host tests
 

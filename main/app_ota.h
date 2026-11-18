@@ -33,8 +33,15 @@ typedef struct {
  *  task only when the running image is pending verify; always logs the slot state. */
 void app_ota_start(void);
 
+/** Serialises every access to the otadata partition (see app_ota.c). app_ota_get_info() takes it itself. */
+void app_ota_lock(void);
+void app_ota_unlock(void);
+
 /** Slot/version info for the About page (O3). Safe from any task. */
 void app_ota_get_info(app_ota_info_t *out);
+
+/** "A" for ota_0, "B" for ota_1, "?" otherwise (user-facing slot name). */
+const char *app_ota_slot_letter(const char *label);
 
 /** Incremented by the 1 Hz nav loop on every iteration (health check input). */
 uint32_t app_nav_ticks(void);

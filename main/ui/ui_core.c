@@ -45,6 +45,7 @@ static const char *TAG = "ui";
 static SemaphoreHandle_t s_mtx;
 static QueueHandle_t s_banner_q, s_jump_q, s_page_q;
 static volatile bool s_ready;
+static bool s_update_mode;   /* O3: firmware update mode, only the update screen (ui_update.c) */
 
 static lv_display_t *s_disp;
 static esp_lcd_panel_handle_t s_panel;
@@ -444,6 +445,10 @@ static void poll_touch(nd_time_ms_t now)
     if (down) {
         s_tx = x;
         s_ty = y;
+        if (s_update_mode) {
+            s_tpressed = true;     /* no alarm module running in update mode */
+            return;
+        }
         app_lock();                      /* SPEC 8: no page jump within 30 s of a touch */
         alm_user_activity(now);
         app_unlock();
@@ -509,13 +514,22 @@ static void ui_task(void *arg)
     set_theme_t theme = (set_theme_t)set_get_i(SET_DISP_THEME);
     ui_lock();
     ui_theme_init(theme);
-    ui_frame_create();
-    ui_fmt_tick(0);
-    ui_pages_init(ui_frame_content());
+    if (s_update_mode) {
+        ui_update_create();
+    } else {
+        ui_frame_create();
+        ui_fmt_tick(0);
+        ui_pages_init(ui_frame_content());
+    }
     ui_unlock();
     s_ready = true;
-    ESP_LOGI(TAG, "UI up: LVGL %d.%d.%d, direct mode, 2 framebuffers, theme %s, page %d",
-             LVGL_VERSION_MAJOR, LVGL_VERSION_MINOR, LVGL_VERSION_PATCH, ui_theme_name(theme), ui_page_current());
+    if (s_update_mode) {
+        ESP_LOGI(TAG, "UI up (update mode): LVGL %d.%d.%d, direct mode, 2 framebuffers, theme %s",
+                 LVGL_VERSION_MAJOR, LVGL_VERSION_MINOR, LVGL_VERSION_PATCH, ui_theme_name(theme));
+    } else {
+        ESP_LOGI(TAG, "UI up: LVGL %d.%d.%d, direct mode, 2 framebuffers, theme %s, page %d",
+                 LVGL_VERSION_MAJOR, LVGL_VERSION_MINOR, LVGL_VERSION_PATCH, ui_theme_name(theme), ui_page_current());
+    }
 
     nd_time_ms_t t_start = sched_ms(), t_touch = 0, t_tick = 0, t_lcd = 0, t_glitch_log = 0;
     uint32_t glitch_logged = 0;
@@ -558,7 +572,14 @@ static void ui_task(void *arg)
         }
 
         bool tick_due = s_force_tick || (st - t_tick >= UI_TICK_MS);
-        if (tick_due) {
+        if (tick_due && s_update_mode) {
+            s_force_tick = false;
+            t_tick = st;
+            ui_lock();
+            ui_update_tick();
+            ui_unlock();
+            tick_due = false;
+        } else if (tick_due) {
             s_force_tick = false;
             t_tick = st;
             gather(&s_tick, now);
@@ -639,7 +660,7 @@ static void ui_task(void *arg)
             }
         }
 
-        if (!measured && st - t_start >= 4000) {
+        if (!measured && !s_update_mode && st - t_start >= 4000) {
             measured = true;
             log_measurements();
         }
@@ -654,6 +675,12 @@ static void ui_task(void *arg)
 }
 
 /* ---- Start (strong override of the weak hook in main.c) ------------------------------------------ */
+void ui_start_update_mode(void)
+{
+    s_update_mode = true;
+    app_ui_start();
+}
+
 void app_ui_start(void)
 {
     if (s_mtx) {

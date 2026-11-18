@@ -14,7 +14,9 @@
 
 #include "app.h"
 #include "app_ota.h"
+#include "app_update.h"
 #include "app_perf.h"
+#include "ui.h"
 #include "bd.h"
 #include "brd.h"
 #include "n2k_twai.h"
@@ -186,6 +188,7 @@ static void init_n2k(void)
 
 void app_main(void)
 {
+    bool update_mode = app_update_boot_take_flag();   /* O3: first thing, clears the RTC flag */
     s_app_mtx = xSemaphoreCreateRecursiveMutex();
     s_rings_mtx = xSemaphoreCreateMutex();
     nd_time_ms_t now = nd_now_ms();
@@ -204,6 +207,15 @@ void app_main(void)
     /* 2. Settings (NVS), then optional config.json from SD. */
     init_settings();
     g_app.sd_ok = (brd_sd_mount() == ESP_OK);
+    if (update_mode) {
+        /* O3: firmware update mode. Only board, settings, SD (for the log download, O4) and the
+         * update screen + Wi-Fi + web server run. No bd/navcore/AIS/alarms, no N2K, BLE or logger. */
+        brd_backlight_set(app_cfg_backlight_pct());
+        ui_start_update_mode();
+        app_update_run();
+        ESP_LOGI(TAG, "update mode up in %u ms", (unsigned)(nd_now_ms() - now));
+        return;
+    }
     if (g_app.sd_ok) {
         set_json_result_t jr;
         if (set_config_json_import("/sdcard/config.json", &jr) == ND_OK) {
@@ -248,6 +260,9 @@ void app_main(void)
         g_app.ble_ok = (vic_ble_start() == ESP_OK);
     }
 
+#if CONFIG_ND_UPDATE_TEST
+    app_update_test_console_start();
+#endif
     app_ota_start();    /* O2: rollback self-test (acts only on a pending-verify image) */
     app_perf_start();   /* T41: replay build only (CONFIG_ND_PERF) */
 

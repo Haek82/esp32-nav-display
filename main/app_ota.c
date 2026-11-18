@@ -7,6 +7,7 @@
 #include "esp_app_desc.h"
 #include "esp_system.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
 #include "freertos/task.h"
 
 #include "app.h"
@@ -18,14 +19,43 @@
 
 static const char *TAG = "OTA";
 
+const char *app_ota_slot_letter(const char *label)
+{
+    if (label && strcmp(label, "ota_0") == 0) return "A";
+    if (label && strcmp(label, "ota_1") == 0) return "B";
+    return "?";
+}
+
 static bool task_alive(const char *name)
 {
     TaskHandle_t h = xTaskGetHandle(name);
     return h != NULL && eTaskGetState(h) != eDeleted;
 }
 
+/* esp_ota_get_state_partition() and the mark-valid calls map the otadata partition into the small
+ * flash-data MMU window. Two tasks doing that at the same time make one of them fail with
+ * "mmap otadata failed" (seen with the UI tick and the HTTP server in update mode). One lock for all. */
+static SemaphoreHandle_t ota_mtx(void)
+{
+    static StaticSemaphore_t sb;
+    static SemaphoreHandle_t h;
+    static portMUX_TYPE l = portMUX_INITIALIZER_UNLOCKED;
+    if (!h) {
+        portENTER_CRITICAL(&l);
+        if (!h) {
+            h = xSemaphoreCreateMutexStatic(&sb);
+        }
+        portEXIT_CRITICAL(&l);
+    }
+    return h;
+}
+
+void app_ota_lock(void)   { xSemaphoreTake(ota_mtx(), portMAX_DELAY); }
+void app_ota_unlock(void) { xSemaphoreGive(ota_mtx()); }
+
 void app_ota_get_info(app_ota_info_t *o)
 {
+    app_ota_lock();
     memset(o, 0, sizeof *o);
     const esp_partition_t *run = esp_ota_get_running_partition();
     if (run) {
@@ -49,6 +79,7 @@ void app_ota_get_info(app_ota_info_t *o)
                                (st == ESP_OTA_IMG_INVALID || st == ESP_OTA_IMG_ABORTED));
         }
     }
+    app_ota_unlock();
 }
 
 static void check_task(void *arg)
@@ -63,7 +94,10 @@ static void check_task(void *arg)
         bool ui = task_alive("ui"), n2k = g_app.n2k_ok && task_alive("n2k_rx");
         bool nav = ticks >= OTA_MIN_TICKS;
         if (ui && n2k && nav) {
-            if (esp_ota_mark_app_valid_cancel_rollback() == ESP_OK) {
+            app_ota_lock();
+            esp_err_t mv = esp_ota_mark_app_valid_cancel_rollback();
+            app_ota_unlock();
+            if (mv == ESP_OK) {
                 ESP_LOGI(TAG, "marked valid after %u s (ui, n2k ok, nav loop %u ticks)",
                          s, (unsigned)ticks);
             } else {
