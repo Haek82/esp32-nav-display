@@ -79,7 +79,7 @@ header p{margin:0;color:var(--pg-dim);font-size:14px;max-width:70ch;line-height:
 .banner .bm{font-size:18px;flex:1}
 .banner button{height:44px;padding:0 18px;border-radius:6px;border:2px solid #000;background:transparent;font:700 14px var(--f-ui);color:#000;cursor:pointer}
 /* tab bar */
-.tabs{display:grid;grid-template-columns:repeat(7,1fr);border-top:1px solid var(--line);background:var(--panel)}
+.tabs{display:grid;grid-template-columns:repeat(8,1fr);border-top:1px solid var(--line);background:var(--panel)}
 .tabs button{background:none;border:0;color:var(--dim);font:600 15px var(--f-ui);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border-top:3px solid transparent}
 .tabs button svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8}
 .tabs button[aria-selected="true"]{color:var(--acc);border-top-color:var(--acc);background:var(--panel2)}
@@ -150,7 +150,7 @@ svg text{font-family:var(--f-num)}
 
 <div class="wrap">
   <header>
-    <h1>Chart Table Display — UI mockup v0.5</h1>
+    <h1>Chart Table Display — UI mockup v0.6</h1>
     <p>Mockup of the 7-inch 1024×600 screen (Waveshare ESP32-S3-Touch-LCD-7B) for review against SPEC.md before any firmware is written. All values are example data. Tap the tabs on the screen; use the controls below to switch the screen's light theme and play the alarm scenarios.</p>
   </header>
   <div class="controls">
@@ -186,6 +186,7 @@ svg text{font-family:var(--f-num)}
     <p><b>AIS MUTED</b> is an amber badge in the status bar, shown on every page while harbour mode is on. A mute without a timer can then not be forgotten when you leave harbour.</p>
     <p><b>Alarms are visual only in v1.0</b> because there is no buzzer yet. A high-priority alarm flashes the banner, turns the backlight to full (even in Night theme) and jumps to the relevant page.</p>
     <p><b>Mockup:</b> open Settings → About and tap "Firmware update…", or press the "Firmware update mode" scenario. "Demo: next state" steps through waiting, uploading and done. The laptop's web page is shown below the display.</p>
+    <p><b>Weather</b> (8th tab, idea for wave 6) shows a forecast fetched every few hours over the boat's 5G router. It has wind with gusts and direction, measured wind against forecast, pressure with rain, and waves. Wi-Fi is only on for a few seconds per fetch. The router and fetch interval are set in Settings → Wi-Fi & weather.</p>
     <p><b>Firmware update</b> starts from Settings → About. The display restarts into update mode and opens its own Wi-Fi network with a new password every time. Navigation is off until the update ends or is cancelled. After 10 minutes without an upload it returns to normal.</p>
     <p><b>Touch targets</b> are at least 44 px, and 56 px or more for main actions, because the boat moves. Colour always comes with a text label, so the red-only night theme still works.</p>
   </div>
@@ -272,8 +273,8 @@ function renderSB(){
 const icons={dash:'<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/>',
  nav:'<circle cx="12" cy="12" r="9"/><path d="M12 5l3 9-3-2-3 2z"/>',wind:'<path d="M3 8h11a3 3 0 1 0-3-3M3 12h16a3 3 0 1 1-3 3M3 16h8"/>',
  ais:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12l6-6"/>',energy:'<rect x="3" y="7" width="16" height="10" rx="1.5"/><path d="M21 10v4M8 12h6M11 9v6"/>',
- graphs:'<path d="M3 20h18M5 16l4-5 4 3 6-8"/>',settings:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>'};
-const names={dash:'Dash',nav:'Nav',wind:'Wind',ais:'AIS',energy:'Energy',graphs:'Graphs',settings:'Settings'};
+ graphs:'<path d="M3 20h18M5 16l4-5 4 3 6-8"/>',weather:'<path d="M7 17a4 4 0 1 1 1.2-7.8A5 5 0 0 1 18 10a3.5 3.5 0 0 1 0 7z"/><path d="M9 20l-1 2M13 20l-1 2M17 20l-1 2"/>',settings:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>'};
+const names={dash:'Dash',nav:'Nav',wind:'Wind',ais:'AIS',energy:'Energy',graphs:'Graphs',weather:'Weather',settings:'Settings'};
 function renderTabs(){
   $('#tabs').innerHTML=Object.keys(names).map(k=>{const dot=(k==='ais'&&scen==='ais'&&!ack)||(k==='nav'&&scen==='gnss'&&!ack);
     return `<button role="tab" id="tab-${k}" aria-selected="${k===tab}"><span class="${dot?'dot':''}"><svg viewBox="0 0 24 24">${icons[k]}</svg></span>${names[k]}</button>`}).join('');
@@ -451,7 +452,7 @@ function pGraphs(){
    </div></div>`}
 
 function pSettings(){
-  const secs={boat:'Boat',alarms:'Alarms',sources:'Data sources',n2k:'NMEA 2000 bus',victron:'Victron devices',display:'Display & units',dr:'DR calibration',log:'Logging',about:'About'};
+  const secs={boat:'Boat',alarms:'Alarms',sources:'Data sources',n2k:'NMEA 2000 bus',victron:'Victron devices',wifi:'Wi-Fi & weather',display:'Display & units',dr:'DR calibration',log:'Logging',about:'About'};
   if(setSec==='n2k') return pN2K(secs);
   const rows=[['AIS danger CPA','Alarm below this CPA when TCPA is in range','0.50 NM'],['AIS danger TCPA','','12 min'],['AIS warning CPA','Amber warning','1.00 NM'],['Proximity range','Any moving target closer than this','0.25 NM'],['Shallow water','Below keel, 0.3 m hysteresis','2.5 m'],['House SOC low','LiFePO4','20 %'],['House voltage low','LiFePO4','12.8 V']];
   return `<div class="page" style="display:grid;grid-template-columns:240px 1fr;gap:12px">
@@ -460,6 +461,13 @@ function pSettings(){
     ${setSec==='alarms'?rows.map(r=>`<div class="srow"><div><div style="font-weight:600">${r[0]}</div>${r[1]?`<div class="d">${r[1]}</div>`:''}</div><div class="val">${r[2]}</div><div class="stepper"><button>−</button><button>+</button></div></div>`).join('')+
      `<div class="srow"><div><div style="font-weight:600">GNSS integrity alarm</div><div class="d">Sounds when GNSS is rejected or lost</div></div><div></div><div class="toggle"></div></div>
       <div class="srow" style="border:0"><div><div style="font-weight:600">Night mute</div><div class="d">Mutes medium and low alarms 22–07</div></div><div></div><div class="toggle off"></div></div>`
+    :setSec==='wifi'?`
+      <div class="srow"><div><div style="font-weight:600">Router network</div><div class="d">The display joins this network only for a few seconds to fetch the forecast</div></div><div class="val" style="font-size:20px">Ilmatar-5G</div><button class="btn" style="height:44px">Change…</button></div>
+      <div class="srow"><div><div style="font-weight:600">Password</div><div class="d">Stored on the display, never shown again</div></div><div class="val" style="font-size:20px">set</div><button class="btn" style="height:44px">Change…</button></div>
+      <div class="srow"><div><div style="font-weight:600">Fetch forecast every</div><div class="d">Also fetched once at start-up and when tapping "Update now"</div></div><div class="val">2 h</div><div class="stepper"><button>−</button><button>+</button></div></div>
+      <div class="srow"><div><div style="font-weight:600">Weather forecast</div><div class="d">Open-Meteo, for the current position (EP while GNSS is rejected)</div></div><div></div><div class="toggle"></div></div>
+      <div class="srow"><div><div style="font-weight:600">Internet time</div><div class="d">Extra time reference to catch spoofed GNSS time; never used to set the clock on its own</div></div><div></div><div class="toggle"></div></div>
+      <div class="srow" style="border:0"><div><div style="font-weight:600">Last fetch</div><div class="d">Signal −61 dBm · 4.1 KB · 2.3 s connected</div></div><div class="val" style="font-size:20px;color:var(--ok)">10:02 OK</div><button class="btn" style="height:44px">Update now</button></div>`
     :setSec==='about'?`<div class="kv" style="padding:14px 0;max-width:560px">
         <span class="k">Firmware</span><span class="v">v1.0.3</span>
         <span class="k">Built</span><span class="v">2026-11-17 14:02</span>
@@ -522,7 +530,77 @@ function banner(){
   return '';
 }
 
-const pages={dash:pDash,nav:pNav,wind:pWind,ais:pAIS,energy:pEnergy,graphs:pGraphs,settings:pSettings};
+/* ---- Weather (forecast over the router's Wi-Fi, wave 6 idea) ---- */
+let wxSpan=48;
+function pWeather(){
+  const H=48, nowI=8;                                  /* 8 h of history (measured), 40 h forecast */
+  const r=rng(77);
+  const fc=[],gust=[],dir=[],pres=[],rain=[],wave=[],meas=[];
+  for(let i=0;i<H;i++){
+    const base=9+7*Math.sin((i-6)/9)+ (i>26?5*Math.sin((i-26)/5):0);
+    fc.push(Math.max(3,base)); gust.push(Math.max(3,base)*1.35+r()*1.5);
+    dir.push(210+i*2.2+(i>30?(i-30)*4:0));
+    pres.push(1014-i*0.18-(i>28?(i-28)*0.55:0)+r()*0.2);
+    rain.push(i>30&&i<40?Math.max(0,1.8*Math.sin((i-30)/3)+r()*0.4):0);
+    wave.push(0.4+fc[i]/22+r()*0.05);
+    meas.push(i<=nowI?fc[i]+2.4+(r()-.5)*1.4:NaN);
+  }
+  const sh=Math.min(H,wxSpan);
+  const cut=a=>a.slice(0,sh);
+  /* wind graph: forecast line + gust band + measured (past) */
+  const w=600,h=230,L=44,R=12,T=10,B=24,iw=w-L-R,ih=h-T-B,ymax=30;
+  const X=i=>L+i/(sh-1)*iw,Y=v=>T+ih-v/ymax*ih;
+  let g='';
+  [0,10,20,30].forEach(t=>{g+=`<line x1="${L}" x2="${w-R}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--grid)"/><text x="${L-8}" y="${Y(t)+5}" text-anchor="end" font-size="14" fill="var(--dim)">${t}</text>`});
+  for(let i=0;i<sh;i+=6){const hh=(10+i-nowI+24)%24;g+=`<text x="${X(i)}" y="${h-5}" text-anchor="middle" font-size="13" fill="var(--dim)">${String(hh).padStart(2,'0')}</text>`}
+  const up=cut(gust).map((v,i)=>`${X(i)},${Y(v)}`),dn=cut(fc).map((v,i)=>`${X(i)},${Y(v)}`).reverse();
+  g+=`<polygon points="${up.concat(dn).join(' ')}" fill="var(--warn)" opacity=".16"/>`;
+  g+=`<polyline points="${cut(fc).map((v,i)=>`${X(i)},${Y(v)}`).join(' ')}" fill="none" stroke="var(--acc)" stroke-width="2.5"/>`;
+  g+=`<polyline points="${cut(gust).map((v,i)=>`${X(i)},${Y(v)}`).join(' ')}" fill="none" stroke="var(--warn)" stroke-width="1.5" stroke-dasharray="5 4"/>`;
+  g+=`<polyline points="${meas.slice(0,nowI+1).map((v,i)=>`${X(i)},${Y(v)}`).join(' ')}" fill="none" stroke="var(--tx)" stroke-width="2.5"/>`;
+  g+=`<line x1="${X(nowI)}" x2="${X(nowI)}" y1="${T}" y2="${T+ih}" stroke="var(--tx)" stroke-dasharray="3 3" opacity=".6"/><text x="${X(nowI)+5}" y="${T+14}" font-size="13" fill="var(--tx)">now</text>`;
+  for(let i=1;i<sh;i+=3){const[x,y]=[X(i),T+ih-14];g+=`<path d="M${x},${y-8} l5,14 -5,-4 -5,4z" fill="var(--dim)" transform="rotate(${dir[i]+180} ${x} ${y})"/>`}
+  const windSvg=`<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" style="display:block">${g}</svg>`;
+  /* pressure + rain mini chart */
+  const pw=300,ph=150,pl=40,pr=8,pt=8,pb=20,piw=pw-pl-pr,pih=ph-pt-pb,pmin=1000,pmax=1016;
+  const PX=i=>pl+i/(sh-1)*piw,PY=v=>pt+pih-(v-pmin)/(pmax-pmin)*pih;
+  let pg='';
+  [1000,1008,1016].forEach(t=>{pg+=`<line x1="${pl}" x2="${pw-pr}" y1="${PY(t)}" y2="${PY(t)}" stroke="var(--grid)"/><text x="${pl-6}" y="${PY(t)+4}" text-anchor="end" font-size="12" fill="var(--dim)">${t}</text>`});
+  cut(rain).forEach((v,i)=>{if(v>0.05){const bh=v/3*pih;pg+=`<rect x="${PX(i)-2}" y="${pt+pih-bh}" width="4" height="${bh}" fill="var(--acc)" opacity=".45"/>`}});
+  pg+=`<polyline points="${cut(pres).map((v,i)=>`${PX(i)},${PY(v)}`).join(' ')}" fill="none" stroke="var(--tx)" stroke-width="2"/>`;
+  const presSvg=`<svg viewBox="0 0 ${pw} ${ph}" width="${pw}" height="${ph}" style="display:block">${pg}</svg>`;
+  const at=i=>({ws:fc[i],g:gust[i],d:Math.round(dir[i]%360),p:pres[i],wv:wave[i]});
+  const tile=(lbl,i)=>{const a=at(i);return `<div class="panel" style="padding:8px 12px"><div class="lbl">${lbl}</div>
+     <div class="num" style="font-size:30px;font-weight:600;line-height:1.1">${a.ws.toFixed(0)}<span style="font-size:15px;color:var(--dim)"> kn</span> <span style="font-size:20px;color:var(--warn)">G${a.g.toFixed(0)}</span></div>
+     <div class="num" style="font-size:18px;color:var(--dim)">${String(a.d).padStart(3,'0')}° · ${a.wv.toFixed(1)} m</div></div>`};
+  return `<div class="page" style="display:grid;grid-template-columns:1fr 316px;gap:12px">
+   <div style="display:flex;flex-direction:column;gap:10px;min-width:0">
+    <div style="display:flex;gap:12px;align-items:center">
+     <span class="badge b-ok">FORECAST</span>
+     <span class="lbl" style="text-transform:none;letter-spacing:0;font-weight:500">Open-Meteo · updated 10:02 (45 min ago) · for 60.07 N 22.20 E${scen==='gnss'?' <span class="c-al">(EP position)</span>':''}</span>
+     <span style="flex:1"></span>
+     <div class="seg"><button id="wx-24" aria-pressed="${wxSpan===24}">24 h</button><button id="wx-48" aria-pressed="${wxSpan===48}">48 h</button></div>
+    </div>
+    <div class="panel" style="padding:8px 10px">
+     <div style="display:flex;gap:16px;align-items:center;margin-bottom:2px">
+      <span class="lbl">Wind (kn)</span>
+      <span style="font-size:13px;color:var(--acc)">━ forecast</span><span style="font-size:13px;color:var(--warn)">┅ gusts</span><span style="font-size:13px;color:var(--tx)">━ measured TWS</span>
+      <span style="flex:1"></span><span class="c-warn" style="font-size:14px;font-weight:600">Measured 2.4 kn above forecast</span></div>
+     ${windSvg}
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px">${tile('Now',nowI)}${tile('+3 h',nowI+3)}${tile('+6 h',nowI+6)}${tile('+12 h',nowI+12)}</div>
+   </div>
+   <div style="display:flex;flex-direction:column;gap:10px">
+    <div class="panel" style="padding:8px 8px 4px"><div class="lbl" style="padding:0 4px">Pressure hPa · rain</div>${presSvg}
+     <div class="c-warn" style="font-size:14px;font-weight:600;padding:2px 4px">Falling 4.2 hPa / 3 h from 20:00</div></div>
+    <div class="panel" style="padding:10px 14px"><div class="lbl">Waves (marine)</div>
+     <div class="num" style="font-size:34px;font-weight:600">0.8 <span style="font-size:16px;color:var(--dim)">m · 4 s · 215°</span></div>
+     <div class="lbl" style="text-transform:none;letter-spacing:0;font-weight:500">max 1.6 m tomorrow 03:00 · sea 8.4 °C</div></div>
+    <div class="panel" style="padding:10px 14px;color:var(--dim);font-size:13px;line-height:1.45">Offline (no router): the last forecast stays with its age. Forecasts are guidance only — check official FMI warnings.</div>
+    <button class="btn" style="height:56px;margin-top:auto">Update now</button>
+   </div></div>`;
+}
+const pages={dash:pDash,nav:pNav,wind:pWind,ais:pAIS,energy:pEnergy,graphs:pGraphs,weather:pWeather,settings:pSettings};
 let updState='wait';   /* wait | upload | done */
 function pUpdate(){
   const st={wait:{t:'Waiting for upload',c:'var(--acc)',p:0,s:'9:42 left before the display returns to normal'},
@@ -570,6 +648,7 @@ function render(){
   renderSB();renderTabs();
   $('#content').innerHTML=pages[tab]()+banner();
   const fu=$('#fw-update');if(fu)fu.onclick=()=>{scen='update';updState='wait';render()};
+  const w24=$('#wx-24'),w48=$('#wx-48');if(w24){w24.onclick=()=>{wxSpan=24;render()};w48.onclick=()=>{wxSpan=48;render()}}
   const a=$('#ackBtn');if(a)a.onclick=()=>{ack=true;render()};
   const l=$('#av-list'),p=$('#av-plot');if(l){l.onclick=()=>{aisView='list';render()};p.onclick=()=>{aisView='plot';render()}}
   document.querySelectorAll('[id^="ss-"]').forEach(b=>b.onclick=()=>{setSec=b.id.slice(3);render()});
