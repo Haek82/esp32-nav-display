@@ -128,7 +128,6 @@ void test_defaults_match_spec(void)
     char tz[40];
     TEST_ASSERT_EQUAL_INT(ND_OK, set_get_str(SET_TZ_NAME, tz, sizeof tz));
     TEST_ASSERT_EQUAL_STRING("Europe/Helsinki", tz);
-    TEST_ASSERT_FALSE(set_get_b(SET_LOG_RAW));
     TEST_ASSERT_EQUAL_INT(SET_N2K_LISTEN_ONLY, set_get_i(SET_N2K_MODE));
     TEST_ASSERT_EQUAL_INT(ND_F_BEST_SOG, set_get_i(SET_DASH_0));
     TEST_ASSERT_FALSE(set_dirty());
@@ -167,8 +166,8 @@ void test_range_and_type_rejection(void)
     TEST_ASSERT_EQUAL_DOUBLE(3.0, set_get_f(SET_DEPTH_SHALLOW));
     TEST_ASSERT_EQUAL_INT(ND_OK, set_put_i(SET_DISP_THEME, SET_THEME_NIGHT));
     TEST_ASSERT_EQUAL_INT(SET_THEME_NIGHT, set_get_i(SET_DISP_THEME));
-    TEST_ASSERT_EQUAL_INT(ND_OK, set_put_b(SET_LOG_RAW, true));
-    TEST_ASSERT_TRUE(set_get_b(SET_LOG_RAW));
+    TEST_ASSERT_EQUAL_INT(ND_OK, set_put_b(SET_ALM_DEEP_EN, true));
+    TEST_ASSERT_TRUE(set_get_b(SET_ALM_DEEP_EN));
 }
 
 /* ---- Dirty + flush rate limit (NF-4) ------------------------------------------------- */

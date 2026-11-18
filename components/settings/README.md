@@ -181,8 +181,6 @@ Ids are `SET_<Id>`. Defaults are the SPEC values converted to SI. Where the SPEC
 | `DASH_6` | `dash_6` | int | 45 | 0 .. 79 | field | Dash tile 7 |
 | `DASH_7` | `dash_7` | int | 18 | 0 .. 79 | field | Dash tile 8 |
 | `DASH_8` | `dash_8` | int | 60 | 0 .. 79 | field | Dash tile 9 |
-| `LOG_RAW` | `log_raw` | bool | false | - |  | Raw N2K capture to SD (default off, 10.2) |
-| `LOG_RAW_MAX_MB` | `log_raw_mb` | int | 500 | 1 .. 100000 | MB | Raw capture stops automatically at 500 MB (F-N2K-6) |
 | `LOG_FREE_MIN` | `log_free_min` | float | 0.1 | 0.02 .. 0.5 | frac | Oldest days deleted when SD free space < 10 % |
 | `LOG_BATCH_S` | `log_batch_s` | float | 10 | 1 .. 60 | s | SD write batch interval |
 | `LOG_FSYNC_S` | `log_fsync_s` | float | 60 | 10 .. 600 | s | SD fsync interval |

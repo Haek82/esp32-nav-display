@@ -173,9 +173,7 @@ static const item_t IT_DISPLAY[] = {
 };
 
 static const item_t IT_LOGGING[] = {
-    { SET_LOG_RAW,        "Raw N2K capture" },
-    { IT_NOTE, "Uses the SD card: raw frames are written there while this is on. Off by default." },
-    { SET_LOG_RAW_MAX_MB, "Stop at size" },
+    { IT_NOTE, "Raw N2K recording is started from Settings > NMEA 2000 bus > Record to SD (stops at 500 MB)." },
     { SET_LOG_FREE_MIN,   "Keep free space above" },
     { SET_LOG_BATCH_S,    "Write batch" },
     { SET_LOG_FSYNC_S,    "Flush to card (fsync)" },
@@ -271,7 +269,7 @@ static bool is_dist(int id)
 static const struct { int id; double step; } STEP_OVR[] = {
     { SET_BRIGHT_DAY, 5.0 },  { SET_BRIGHT_DUSK, 5.0 },
     { SET_AIS_HARBOUR_S, 5.0 }, { SET_DRLEG_S, 5.0 },
-    { SET_LOG_RAW_MAX_MB, 100.0 }, { SET_LOG_FSYNC_S, 10.0 },
+    { SET_LOG_FSYNC_S, 10.0 },
     { SET_ENG_SVC_HOURS, 10.0 },
 };
 

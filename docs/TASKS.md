@@ -117,4 +117,4 @@ Open points for W2: whether FMI publishes wave forecasts as open data; how a pos
 
 Leftovers from wave 5:
 - docs/BUILD.md §3d lists update-test scenarios 1–4; scenario 5 (log download self-test) is missing.
-- The `LOG_RAW` setting (Settings → Advanced) has no effect: raw N2K capture is only started from Settings → NMEA 2000 bus → "Record to SD". Either wire the setting at boot or remove it.
+- ~~The `LOG_RAW` setting had no effect~~: removed 2026-11-19 (owner decision), together with the unused `LOG_RAW_MAX_MB`. Raw capture is started only from Settings → NMEA 2000 bus → "Record to SD" (stops at 500 MB).

@@ -213,8 +213,6 @@ typedef enum { SET_VIC_BMV = 0, SET_VIC_ORION = 1, SET_VIC_IP22 = 2, SET_VIC_SLO
     I(DASH_7,          "dash_7",       ND_F_ROLL, 0, ND_F_COUNT - 1, "field", "Dash tile 8") \
     I(DASH_8,          "dash_8",       ND_F_HOUSE_SOC, 0, ND_F_COUNT - 1, "field", "Dash tile 9") \
     /* ---- Logging (10) ---- */ \
-    B(LOG_RAW,         "log_raw",      false, "Raw N2K capture to SD (default off, 10.2)") \
-    I(LOG_RAW_MAX_MB,  "log_raw_mb",   500, 1, 100000, "MB", "Raw capture stops automatically at 500 MB (F-N2K-6)") \
     F(LOG_FREE_MIN,    "log_free_min", 0.10, 0.02, 0.5, "frac", "Oldest days deleted when SD free space < 10 %") \
     F(LOG_BATCH_S,     "log_batch_s",  10.0, 1.0, 60.0, "s", "SD write batch interval") \
     F(LOG_FSYNC_S,     "log_fsync_s",  60.0, 10.0, 600.0, "s", "SD fsync interval") \
