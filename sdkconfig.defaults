@@ -95,6 +95,14 @@ CONFIG_PARTITION_TABLE_CUSTOM=y
 CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
 CONFIG_PARTITION_TABLE_FILENAME="partitions.csv"
 
+# --- Firmware update / rollback (wave 5, O2; SPEC 16) ---
+# Two app slots (partitions.csv). With rollback enabled the bootloader marks a freshly
+# written slot "pending verify" and boots it once; if it resets before main/app_ota.c
+# calls esp_ota_mark_app_valid_cancel_rollback() (after 60 s of healthy running) the
+# bootloader switches back to the previous slot. No signing (owner decision).
+CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
+# CONFIG_BOOTLOADER_APP_ANTI_ROLLBACK is not set
+
 # --- Core dump to flash ---
 CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH=y
 CONFIG_ESP_COREDUMP_DATA_FORMAT_ELF=y

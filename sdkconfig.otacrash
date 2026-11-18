@@ -1,0 +1,2 @@
+# O2 rollback test image: aborts 5 s after boot. Used only by the test commands in docs/BUILD.md.
+CONFIG_ND_OTA_TEST_CRASH_S=5

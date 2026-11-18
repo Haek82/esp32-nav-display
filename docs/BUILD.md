@@ -81,6 +81,54 @@ The script runs `idf.py -B build -p COM5 build flash monitor`. `-Flash` needs `-
 
 To leave the monitor, press **Ctrl+]**.
 
+### 3a. Partition layout, versioning and rollback (wave 5)
+
+`partitions.csv` (16 MB flash, no factory app):
+
+| Name | Offset | Size | Use |
+|---|---|---|---|
+| bootloader | 0x0 | | |
+| partition table | 0x8000 | | |
+| `nvs` | 0x9000 | 0x6000 (24 KB) | Settings, Victron keys, engine hours. **Unchanged from the single-app layout**, so a USB flash keeps them. |
+| `otadata` | 0xF000 | 0x2000 | Selects the boot slot and holds the image state for rollback |
+| `phy_init` | 0x11000 | 0x1000 | |
+| `coredump` | 0x20000 | 64 KB | |
+| `ota_0` | 0x30000 | 6 MB | App slot 0 |
+| `ota_1` | 0x630000 | 6 MB | App slot 1 |
+| `storage` | 0xC30000 | 0x3D0000 (3.8 MB) | Spare FAT partition, unused |
+
+The app is about 1.6 MB, so each slot has a lot of headroom. The replay build (`tools\serial_replay`) shares this table.
+
+**Rollback.** `CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y`. A newly written slot boots once as "pending verify". `main/app_ota.c` marks it valid after 60 s of healthy running (UI task alive, N2K task alive, nav loop ran at least 55 times). If it is not healthy by 90 s it calls `esp_ota_mark_app_invalid_rollback_and_reboot()`. A crash, panic or watchdog reset before it is marked valid makes the bootloader boot the previous slot. An image flashed over USB (`idf.py flash`) is not pending verify.
+
+**Version.** The app version (About page, `esp_app_desc_t.version`) is `PROJECT_VER`. If `version.txt` exists in the project root its first line is used (set it for a release, e.g. `0.5.0`, and commit it). Without that file ESP-IDF uses `git describe --always --tags --dirty`. A new `version.txt` is picked up automatically once it exists (run `idf.py reconfigure` the first time you create it). A release is: edit `version.txt`, commit, tag `vX.Y.Z`, build, keep `build
+av_display.bin`.
+
+**Changing the partition table** needs a USB flash (never over Wi-Fi) and `toolsuild.ps1 -Clean`.
+
+### 3b. Testing rollback without Wi-Fi (otatool)
+
+Run in PowerShell with the v5.5.4 profile loaded. `nav_display.bin` is the normal build; the test image is built into its own folder with `sdkconfig.otacrash` (aborts 5 s after boot):
+
+```powershell
+$o = "python $env:IDF_PATH\componentspp_update\otatool.py --port COM8 --partition-table-file build\partition_table\partition-table.bin --partition-table-offset 0x8000"
+idf.py -B build-otatest -D SDKCONFIG=build-otatest/sdkconfig -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.otacrash" build
+Invoke-Expression "$o write_ota_partition --name ota_1 --input build-otatest
+av_display.bin"
+Invoke-Expression "$o switch_ota_partition --name ota_1"
+Invoke-Expression "$o read_otadata"      # shows which slot boots
+```
+
+`switch_ota_partition` writes the otadata state "undefined", which the bootloader treats like a USB-flashed image (no rollback). A real OTA writes "new". So after the switch run `python tools\ota\set_pending.py COM8`; it sets "new" and does not reset the board. Then reset the board once (`esptool --port COM8 --after hard_reset chip_id`, or a serial monitor's reset) and read the console. **Do not reset the board a second time while the image is pending**: that counts as a failed boot and rolls back.
+
+- Crash image: `OTA: new firmware ... pending verify`, 5 s later `TEST BUILD: aborting on purpose`, then the bootloader boots the other slot (`Loaded app from partition at offset 0x30000`).
+- Good image (write `build
+av_display.bin` the same way): about 60 s after boot `OTA: marked valid after 60 s (ui, n2k ok, nav loop 60 ticks)`; later reboots stay on that slot with no pending message.
+
+otatool writes at 115200 baud and takes about 80 s per 1.4 MB image. If COM8 is busy (a serial monitor is open) the call fails with "Access is denied"; close the monitor and run it again.
+
+Dump NVS (to prove settings survive a re-flash): `python $env:IDF_PATH\components\partition_table\parttool.py --port COM8 read_partition --partition-name nvs --output nvs.bin`.
+
 ## 4. Host tests
 
 The host tests run the pure C logic on the PC. They do not need the board.

@@ -70,6 +70,9 @@ static void boot_refill_task(void *arg)
     vTaskDelete(NULL);
 }
 
+static volatile uint32_t s_nav_ticks;
+uint32_t app_nav_ticks(void) { return s_nav_ticks; }
+
 static void nav_task(void *arg)
 {
     (void)arg;
@@ -95,6 +98,7 @@ static void nav_task(void *arg)
 #endif
         nd_time_ms_t now = nd_now_ms();
         tick++;
+        s_nav_ticks = tick;   /* O2 health check */
 
         app_lock();
         bd_snapshot(&s_snap);

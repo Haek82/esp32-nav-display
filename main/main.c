@@ -13,6 +13,7 @@
 #include "sdkconfig.h"
 
 #include "app.h"
+#include "app_ota.h"
 #include "app_perf.h"
 #include "bd.h"
 #include "brd.h"
@@ -247,6 +248,7 @@ void app_main(void)
         g_app.ble_ok = (vic_ble_start() == ESP_OK);
     }
 
+    app_ota_start();    /* O2: rollback self-test (acts only on a pending-verify image) */
     app_perf_start();   /* T41: replay build only (CONFIG_ND_PERF) */
 
     ESP_LOGI(TAG, "boot done in %u ms; PSRAM free %u B, internal free %u B",

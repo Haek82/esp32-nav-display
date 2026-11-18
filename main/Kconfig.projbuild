@@ -1,0 +1,8 @@
+menu "nav_display OTA test"
+    config ND_OTA_TEST_CRASH_S
+        int "Test only: abort() this many seconds after boot (0 = off)"
+        default 0
+        help
+            Builds a deliberately broken image to test the rollback (docs/BUILD.md).
+            Never set this in sdkconfig.defaults.
+endmenu

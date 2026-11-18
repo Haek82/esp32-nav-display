@@ -22,6 +22,17 @@ Some steps are checks that you do on the boat. They are marked **HW-n**. Their r
 
 The board has no IP rating. The front frame and gasket provide the splash protection.
 
+## 1a. One-time USB flash before the display goes into its case
+
+The firmware has two app slots (`ota_0`, `ota_1`, about 6 MB each) so that later updates can go over Wi-Fi and a bad update rolls back by itself. The partition table that creates these slots can only be written over USB, so do it once **before the display is mounted in its case**. After that, all updates go over Wi-Fi (update mode, see the user guide).
+
+1. Connect the CH343 USB-C port to the PC and close any serial monitor.
+2. Run `.	oolsuild.ps1 -Flash -Port COMx` (see [BUILD.md](BUILD.md) section 3). This writes the bootloader, the new partition table, otadata and the app into `ota_0`.
+3. The flash does **not** erase the `nvs` partition: it keeps the same offset and size (`0x9000`, 24 KB) in the new table, so settings, Victron keys and engine hours survive. Do not use `erase-flash` or `-e`.
+4. Check the log: `OTA: running ota_0 v...`. A USB flash is not "pending verify", so there is no 60 s wait.
+
+The flash map is documented in `partitions.csv` and in [BUILD.md](BUILD.md) section 3a.
+
 ## 2. Power
 
 The display gets its own fused feed from the electrical panel. It does not draw power from the N2K bus. The estimated load on this circuit is about 0.25 A at 12.8 V. This value still has to be measured on the boat.
