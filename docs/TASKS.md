@@ -80,7 +80,7 @@ W4  T40 integration ★ ── T41 perf/drift ★ (HW) ── T42 replay suite �
 - Review per wave, not per file. Small fixes go back to the same agent through SendMessage, with its context intact.
 - Agents get the SPEC sections they need by reference, not the whole conversation.
 
-## Wave 5 — Firmware update over Wi-Fi + log download (planned 2026-11-17, not started)
+## Wave 5 — Firmware update over Wi-Fi + log download (**done 2026-11-19**)
 
 Requirements: [SPEC.md §16](SPEC.md). UI approved in mockup v0.5 (Settings → About, update mode screen, maintenance web page).
 Decided by the owner: **no signed firmware**, **no SD-card update** (card not reachable in the case), **the display creates its own Wi-Fi network**, **log download included**.
@@ -112,3 +112,9 @@ Starts after wave 5 (O2/O3 bring the Wi-Fi stack and the maintenance web page th
 | W7 | Board test + docs: real 5G router, a fetch every 2 h over a day, fetch during 20x replay load (drift counter stays at 0 shifted frames, no N2K drops), offline/coverage-gap behaviour, restart persistence; forecasts and warnings appear in the log download (wave 5 O4); update USER_GUIDE and INSTALL | W3–W6 | Sonnet + owner | Needs the router and the board | All cases pass; docs updated |
 
 Open points for W2: whether FMI publishes wave forecasts as open data; how a position maps to an FMI sea-warning area; FMI's required attribution text (to be shown on the Weather page).
+
+**Wave 5 result (2026-11-19):** O2–O4 committed; O5 passed by the owner on the board: update over the display's own Wi-Fi (ota_0 → ota_1, marked valid), log download (CSV and per-day .zip), wrong file rejected, Cancel, 10-min idle timeout, and power cut during an upload (old firmware boots). The display can now go into its case; all further updates go over Wi-Fi.
+
+Leftovers from wave 5:
+- docs/BUILD.md §3d lists update-test scenarios 1–4; scenario 5 (log download self-test) is missing.
+- The `LOG_RAW` setting (Settings → Advanced) has no effect: raw N2K capture is only started from Settings → NMEA 2000 bus → "Record to SD". Either wire the setting at boot or remove it.
