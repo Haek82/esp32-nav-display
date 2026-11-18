@@ -646,6 +646,6 @@ Decided 2026-11-18. The boat has a 5G router; the display fetches forecasts over
 - F-WX-3 Each download is **streamed to the SD card** (`/sdcard/weather/YYYY-MM-DD/`) and parsed from the file in small chunks; the XML is never held whole in RAM. An incomplete download never replaces the last good one.
 - F-WX-4 The last forecast and warnings survive restarts and coverage gaps and are shown with their age. Forecasts and warnings are kept for N days (default 30) and are included in the log download (§16, F-OTA-8).
 - F-WX-5 Weather tab (8th tab): FMI warning line; wind forecast with gust band and the measured TWS of the past hours, plus "measured vs forecast" difference; direction arrows; tiles for now, +3, +6 and +12 h; pressure with trend and rain; waves; 24/48 h view; "Update now"; source and attribution as FMI requires.
-- F-WX-6 Settings → Wi-Fi & weather: router network and password (never shown again), fetch interval, forecast range (default 3 days), history days, forecast on/off, internet time on/off, last-fetch status.
-- F-WX-7 Internet time (SNTP) is an additional time reference for check G7 only; it never sets the clock on its own.
+- F-WX-6 Settings → Wi-Fi & weather: router network and password (never shown again), fetch interval, forecast range (default 3 days), history days, forecast on/off, last-fetch status.
+- F-WX-7 No internet time (NTP) is used (owner decision 2026-11-18); the clock stays GNSS / AIS base-station based (§6.8).
 - F-WX-8 Forecasts are guidance only; the page says so. Without an SD card the Weather page shows "SD card needed".
