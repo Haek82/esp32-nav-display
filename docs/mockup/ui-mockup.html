@@ -186,7 +186,7 @@ svg text{font-family:var(--f-num)}
     <p><b>AIS MUTED</b> is an amber badge in the status bar, shown on every page while harbour mode is on. A mute without a timer can then not be forgotten when you leave harbour.</p>
     <p><b>Alarms are visual only in v1.0</b> because there is no buzzer yet. A high-priority alarm flashes the banner, turns the backlight to full (even in Night theme) and jumps to the relevant page.</p>
     <p><b>Mockup:</b> open Settings → About and tap "Firmware update…", or press the "Firmware update mode" scenario. "Demo: next state" steps through waiting, uploading and done. The laptop's web page is shown below the display.</p>
-    <p><b>Weather</b> (8th tab, idea for wave 6) shows a forecast fetched every few hours over the boat's 5G router. It has wind with gusts and direction, measured wind against forecast, pressure with rain, and waves. Wi-Fi is only on for a few seconds per fetch. The router and fetch interval are set in Settings → Wi-Fi & weather.</p>
+    <p><b>Weather</b> (8th tab, idea for wave 6) shows an FMI forecast fetched every few hours over the boat's 5G router, with FMI sea and gale warnings on top. It has wind with gusts and direction, measured wind against forecast, pressure with rain, and waves. Wi-Fi is only on for a few seconds per fetch. The router and fetch interval are set in Settings → Wi-Fi & weather.</p>
     <p><b>Firmware update</b> starts from Settings → About. The display restarts into update mode and opens its own Wi-Fi network with a new password every time. Navigation is off until the update ends or is cancelled. After 10 minutes without an upload it returns to normal.</p>
     <p><b>Touch targets</b> are at least 44 px, and 56 px or more for main actions, because the boat moves. Colour always comes with a text label, so the red-only night theme still works.</p>
   </div>
@@ -465,9 +465,9 @@ function pSettings(){
       <div class="srow"><div><div style="font-weight:600">Router network</div><div class="d">The display joins this network only for a few seconds to fetch the forecast</div></div><div class="val" style="font-size:20px">Ilmatar-5G</div><button class="btn" style="height:44px">Change…</button></div>
       <div class="srow"><div><div style="font-weight:600">Password</div><div class="d">Stored on the display, never shown again</div></div><div class="val" style="font-size:20px">set</div><button class="btn" style="height:44px">Change…</button></div>
       <div class="srow"><div><div style="font-weight:600">Fetch forecast every</div><div class="d">Also fetched once at start-up and when tapping "Update now"</div></div><div class="val">2 h</div><div class="stepper"><button>−</button><button>+</button></div></div>
-      <div class="srow"><div><div style="font-weight:600">Weather forecast</div><div class="d">Open-Meteo, for the current position (EP while GNSS is rejected)</div></div><div></div><div class="toggle"></div></div>
+      <div class="srow"><div><div style="font-weight:600">Weather forecast</div><div class="d">FMI open data (HARMONIE point forecast + sea warnings), for the current position (EP while GNSS is rejected)</div></div><div></div><div class="toggle"></div></div>
       <div class="srow"><div><div style="font-weight:600">Internet time</div><div class="d">Extra time reference to catch spoofed GNSS time; never used to set the clock on its own</div></div><div></div><div class="toggle"></div></div>
-      <div class="srow" style="border:0"><div><div style="font-weight:600">Last fetch</div><div class="d">Signal −61 dBm · 4.1 KB · 2.3 s connected</div></div><div class="val" style="font-size:20px;color:var(--ok)">10:02 OK</div><button class="btn" style="height:44px">Update now</button></div>`
+      <div class="srow" style="border:0"><div><div style="font-weight:600">Last fetch</div><div class="d">Signal −61 dBm · 38 KB · 3.4 s connected</div></div><div class="val" style="font-size:20px;color:var(--ok)">10:02 OK</div><button class="btn" style="height:44px">Update now</button></div>`
     :setSec==='about'?`<div class="kv" style="padding:14px 0;max-width:560px">
         <span class="k">Firmware</span><span class="v">v1.0.3</span>
         <span class="k">Built</span><span class="v">2026-11-17 14:02</span>
@@ -577,9 +577,14 @@ function pWeather(){
    <div style="display:flex;flex-direction:column;gap:10px;min-width:0">
     <div style="display:flex;gap:12px;align-items:center">
      <span class="badge b-ok">FORECAST</span>
-     <span class="lbl" style="text-transform:none;letter-spacing:0;font-weight:500">Open-Meteo · updated 10:02 (45 min ago) · for 60.07 N 22.20 E${scen==='gnss'?' <span class="c-al">(EP position)</span>':''}</span>
+     <span class="lbl" style="text-transform:none;letter-spacing:0;font-weight:500">FMI (Ilmatieteen laitos) · HARMONIE · updated 10:02 (45 min ago) · for 60.07 N 22.20 E${scen==='gnss'?' <span class="c-al">(EP position)</span>':''}</span>
      <span style="flex:1"></span>
      <div class="seg"><button id="wx-24" aria-pressed="${wxSpan===24}">24 h</button><button id="wx-48" aria-pressed="${wxSpan===48}">48 h</button></div>
+    </div>
+    <div class="panel" style="padding:8px 14px;display:flex;gap:12px;align-items:center;border-color:var(--warn)">
+     <span class="badge b-warn">FMI WARNING</span>
+     <span style="font-weight:600">Gale warning · Archipelago Sea · SW 15–20 m/s tonight from 21:00</span>
+     <span style="flex:1"></span><span class="lbl" style="text-transform:none;letter-spacing:0;font-weight:500">issued 09:40</span>
     </div>
     <div class="panel" style="padding:8px 10px">
      <div style="display:flex;gap:16px;align-items:center;margin-bottom:2px">
@@ -593,10 +598,10 @@ function pWeather(){
    <div style="display:flex;flex-direction:column;gap:10px">
     <div class="panel" style="padding:8px 8px 4px"><div class="lbl" style="padding:0 4px">Pressure hPa · rain</div>${presSvg}
      <div class="c-warn" style="font-size:14px;font-weight:600;padding:2px 4px">Falling 4.2 hPa / 3 h from 20:00</div></div>
-    <div class="panel" style="padding:10px 14px"><div class="lbl">Waves (marine)</div>
+    <div class="panel" style="padding:10px 14px"><div class="lbl">Waves (FMI wave model, if available)</div>
      <div class="num" style="font-size:34px;font-weight:600">0.8 <span style="font-size:16px;color:var(--dim)">m · 4 s · 215°</span></div>
      <div class="lbl" style="text-transform:none;letter-spacing:0;font-weight:500">max 1.6 m tomorrow 03:00 · sea 8.4 °C</div></div>
-    <div class="panel" style="padding:10px 14px;color:var(--dim);font-size:13px;line-height:1.45">Offline (no router): the last forecast stays with its age. Forecasts are guidance only — check official FMI warnings.</div>
+    <div class="panel" style="padding:10px 14px;color:var(--dim);font-size:13px;line-height:1.45">Offline (no router): the last forecast and warnings stay with their age. Forecasts are guidance only.</div>
     <button class="btn" style="height:56px;margin-top:auto">Update now</button>
    </div></div>`;
 }
