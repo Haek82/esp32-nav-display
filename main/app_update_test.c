@@ -6,7 +6,8 @@
  *   1  rejects: wrong project, wrong chip, not an image, truncated image; then POST /api/cancel
  *   2  full upload of the running image (read back from its own partition) into the other slot
  *   3  display stress: for 150 s, flash-writing truncated uploads + status polls (watch the drift counter)
- *   4  nothing: waits for the idle timeout (CONFIG_ND_UPDATE_IDLE_S) */
+ *   4  nothing: waits for the idle timeout (CONFIG_ND_UPDATE_IDLE_S)
+ *   5  log download (O4) self-test in app_update_logs.c: listing, files, zip, rejects */
 #include "sdkconfig.h"
 #if CONFIG_ND_UPDATE_TEST
 
@@ -41,7 +42,7 @@ static void console_task(void *arg)
     (void)arg;
     char line[32];
     size_t n = 0;
-    ESP_LOGW(TAG, "TEST BUILD: type \"update 1\" .. \"update 4\" + Enter to enter update mode");
+    ESP_LOGW(TAG, "TEST BUILD: type \"update 1\" .. \"update 5\" + Enter to enter update mode");
     for (;;) {
         int c = getchar();
         if (c == EOF) {
@@ -52,7 +53,7 @@ static void console_task(void *arg)
             line[n] = 0;
             n = 0;
             int k = 0;
-            if (sscanf(line, "update %d", &k) == 1 && k >= 1 && k <= 4) {
+            if (sscanf(line, "update %d", &k) == 1 && k >= 1 && k <= 5) {
                 s_scn[0] = SCN_MAGIC;
                 s_scn[1] = (uint32_t)k;
                 ESP_LOGW(TAG, "console: entering update mode, scenario %d", k);
@@ -157,6 +158,8 @@ static size_t image_len(const esp_partition_t *p)
     return len;
 }
 
+extern void app_update_logs_selftest(void);     /* app_update_logs.c (O4), scenario 5 */
+
 static void test_task(void *arg)
 {
     (void)arg;
@@ -215,6 +218,8 @@ static void test_task(void *arg)
             vTaskDelay(pdMS_TO_TICKS(1500));
         }
         ESP_LOGI(TAG, "stress done: %d of %d truncated uploads rejected cleanly; drift counter is logged by the monitor", ok, n);
+    } else if (scn == 5) {
+        app_update_logs_selftest();
     } else {
         ESP_LOGI(TAG, "scenario %u: idle, waiting for the timeout (%d s)", (unsigned)scn, CONFIG_ND_UPDATE_IDLE_S);
     }

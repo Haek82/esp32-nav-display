@@ -27,6 +27,12 @@ button:disabled{opacity:.45;cursor:default}
 #msg{font-weight:600;min-height:1.4em}
 .ok{color:var(--ok)}.warn{color:var(--warn)}.al{color:var(--al)}
 footer{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.logs-wrap{overflow-x:auto}
+.logs{width:100%;border-collapse:collapse;font-size:13px}
+.logs th{text-align:left;color:var(--dim);font-weight:600;font-size:12px;padding:4px 6px;border-bottom:1px solid var(--line)}
+.logs td{padding:6px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums;vertical-align:top}
+.logs td.files a{color:var(--acc);margin-right:8px;white-space:nowrap}
+a.lbtn{display:inline-block;font:600 14px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:8px 12px;border-radius:6px;border:1px solid var(--acc);color:var(--acc);text-decoration:none;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -43,11 +49,15 @@ footer{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
       <div id="msg"></div>
       <button id="go" class="pri" disabled>Install and restart</button>
     </div>
-    <!-- O4 (log download) fills this card: replace the placeholder text, register the matching
-         URIs in app_update_register_handlers(), and keep the id so the layout stays the same. -->
     <div class="card" id="logs-card">
       <h3>Logs on the SD card</h3>
-      <p class="muted small" id="logs-body">The log download is not available in this firmware version yet.</p>
+      <div class="logs-wrap">
+        <table class="logs">
+          <thead><tr><th>Day</th><th>Files</th><th>Size</th><th></th></tr></thead>
+          <tbody id="logs-rows"><tr><td colspan="4" class="muted">Loading...</td></tr></tbody>
+        </table>
+      </div>
+      <p class="muted small" id="logs-body">Single files open per day; the .zip holds all files of the day.</p>
     </div>
   </div>
   <footer><button id="done">Finish, back to normal</button><span class="muted small" id="idle">The display returns to normal after 10 minutes without activity.</span></footer>
@@ -134,6 +144,61 @@ function poll(){
     setTimeout(poll,3000);
   });
 }
+/* ---- Logs (O4): GET /api/logs, rows built with DOM calls (names come from the display) ---- */
+function mbytes(n){
+  if(n<1024) return n+' B';
+  if(n<1048576) return Math.round(n/1024)+' KB';
+  return (n/1048576).toFixed(1)+' MB';
+}
+function el(t,txt,cls){var e=document.createElement(t);if(txt!==undefined)e.textContent=txt;if(cls)e.className=cls;return e}
+function loadLogs(){
+  var body=$('logs-body'), rows=$('logs-rows');
+  fetch('/api/logs',{cache:'no-store'}).then(function(r){
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    return r.json();
+  }).then(function(j){
+    rows.textContent='';
+    if(!j.sd||!j.sd.mounted){
+      var t0=el('tr'), c0=el('td','No SD card in the display.','muted');
+      c0.colSpan=4;t0.appendChild(c0);rows.appendChild(t0);
+      body.textContent='Logs are not available without an SD card.';
+      return;
+    }
+    if(!j.days.length){
+      var tr=el('tr');var td=el('td','No log files on the card yet.','muted');td.colSpan=4;tr.appendChild(td);rows.appendChild(tr);
+    }
+    j.days.forEach(function(d){
+      var tr=el('tr');
+      tr.appendChild(el('td',d.day));
+      var fc=el('td',undefined,'files');
+      d.files.forEach(function(f){
+        var a=el('a',f.name);
+        a.href='/api/logs/'+encodeURIComponent(d.day)+'/'+encodeURIComponent(f.name);
+        a.setAttribute('download','');
+        fc.appendChild(a);
+      });
+      if(!d.files.length) fc.appendChild(el('span','none','muted'));
+      tr.appendChild(fc);
+      tr.appendChild(el('td',mbytes(d.total)));
+      var bc=el('td');
+      if(d.files.length){
+        var z=el('a','Download .zip','lbtn');
+        z.href='/api/logs/'+encodeURIComponent(d.day)+'.zip';
+        z.setAttribute('download','');
+        bc.appendChild(z);
+      }
+      tr.appendChild(bc);
+      rows.appendChild(tr);
+    });
+    var gb=1073741824;
+    body.textContent='Free on card: '+(j.sd.free/gb).toFixed(1)+' of '+(j.sd.total/gb).toFixed(1)+' GB. Single files open per day; the .zip holds all files of the day.';
+  }).catch(function(e){
+    rows.textContent='';
+    var tr=el('tr');var td=el('td','The log list could not be loaded ('+e.message+').','al');td.colSpan=4;tr.appendChild(td);rows.appendChild(tr);
+  });
+}
+loadLogs();
+
 poll();
 </script>
 </body>
