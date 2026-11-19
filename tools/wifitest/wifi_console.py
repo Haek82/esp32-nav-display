@@ -79,6 +79,10 @@ def wait_for(pattern, timeout):
 
 
 try:
+    # Opening the port can put a stray byte on the line; it would be glued to the front of the first
+    # command and make it unrecognised. An empty line first discards it.
+    send("")
+    time.sleep(0.5)
     env = read_env(ENV_FILE)
     ssid, pw = env.get("WIFI_SSID", ""), env.get("WIFI_PASSWORD", "")
     if ssid and pw:
