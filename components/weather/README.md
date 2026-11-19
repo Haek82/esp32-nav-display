@@ -217,3 +217,45 @@ An optional shipped table (code, name, vertices; about 1,100 vertices, 9 KB as i
 
 Not saved because too large: the full Atom feed (2.7 MB; reproduce with the URL in 1c) and the 439 KB `describeStoredQueries`.
 The 72 h `simple` fixture (272 KB) is under the 500 KB limit; no reduced copy was needed (the 24 h file serves as the small one).
+
+## 9. Parser API (task W5: `wx_parse.h`, `src/wx_parse.c`)
+
+Pure C11, no malloc, no recursion, no ESP-IDF. Streaming: the caller reads the saved file in chunks of any size
+(1 byte to the whole file; the tests use 1, 7, 64, 512 and whole) and feeds them; the XML is never held in RAM.
+Handles tokens and text nodes split at any byte, CRLF, whitespace, comments, processing instructions, CDATA,
+entities (`&amp; &lt; &gt; &quot; &apos; &#N; &#xH;`, decoded to UTF-8) and namespace prefixes (matched on the local name).
+Only the `multipointcoverage` format is supported; the `simple` and `timevaluepair` fixtures fail cleanly (not OK).
+
+```c
+wx_parser_t p;                                   /* 2104 bytes, put it in a static or a task stack */
+wx_parser_init(&p, WX_KIND_FORECAST, 0, 0);      /* WX_KIND_FORECAST | WAVES | CAP | RSS; lat/lon only for CAP */
+while ((n = read(f, buf, 512)) > 0) if (wx_parser_feed(&p, buf, n) != WX_OK) break;   /* first error is sticky */
+wx_status_t st = wx_parser_finish(&p);           /* WX_OK only for a complete, consistent file */
+const wx_series_t *s = wx_parser_series(&p);     /* or wx_parser_cap(&p) / wx_parser_rss(&p); NULL unless st == WX_OK */
+```
+
+Results live inside the parser (a union, valid until the next `wx_parser_init`); copy what you need to keep
+(`wx_series_t` is plain data, 1484 bytes).
+
+| Kind | Result | Content |
+|---|---|---|
+| `WX_KIND_FORECAST` | `wx_series_t` | `analysis_utc`, `n` rows (<= 73), per row `t` (UTC s), `v[6]` as int16 x `scale[col]` (wind, gust, pressure, rain, temp x10; direction x1), `missing` bitmap (NaN or int16 overflow). Index constants `WX_FC_*`; `wx_series_value(s,row,col)` gives a float or NAN. |
+| `WX_KIND_WAVES` | `wx_series_t` | 3 columns `WX_WV_*`: height x100 (m), direction x1, period x10 (s). |
+| `WX_KIND_CAP` | `wx_cap_t` | en-GB info only: `relevant` (sea warning and the position lies in >= 1 area polygon), `sea`, `event_code`, `severity`, `color`, `wind_ms` / `wave_dm` (-1 if absent), `onset_utc`, `expires_utc` (offsets converted), `headline` (128 bytes, cut on a UTF-8 boundary), `n_areas`, hit areas `hit[]` (METAREA + English name, up to 4, `n_hit_total` counts all). Non-sea event codes and areas without METAREA never make a warning relevant. |
+| `WX_KIND_RSS` | `wx_rss_t` | `link[]` (<= 6, 168 bytes each) of items whose title contains the word "sea" (case-insensitive; this includes "sea area") or "wave height"; `n_total` counts all matches, links longer than the buffer are skipped (`n_skipped_long`), never truncated. |
+
+Errors (`wx_status_t`): `WX_ERR_TRUNCATED` (file ended before the root element closed: keep the last good file, F-WX-3),
+`WX_ERR_EXCEPTION` (HTTP 400 ExceptionReport, any kind; first `ExceptionText` in `wx_parser_error_text()`, 96 bytes),
+`WX_ERR_XML`, `WX_ERR_FORMAT` (missing analysis time or positions, `swe:field` names not the expected columns),
+`WX_ERR_ROWS` (positions and tuple row counts differ, or ragged rows), `WX_ERR_TOO_MANY` (> 73 rows), `WX_ERR_VALUE`
+(bad number or time), `WX_ERR_NO_EN` (CAP without en-GB info). `wx_status_str()` gives a log text. Nothing is
+reported as OK while any check fails, so a partial file never produces a result.
+
+Notes for callers:
+- Pass the BEST position in decimal degrees, latitude first. The ray cast runs over the `lat,lon lat,lon ...` text while it streams past; no polygon is stored.
+- Row `t` is taken from `gmlcov:positions` (3rd number), values by index from the tuple list; the column order is the request order (parameters list in 1a/1b). The column names after the data must match exactly.
+- The 11 trailing all-NaN rows of the 72 h forecast arrive as rows with `missing == 0x3F` (waves: `0x07`); the UI decides how to show "beyond model range".
+- Memory: `sizeof(wx_parser_t)` = 2104 bytes (limit 8192), of which the result union is 1484 bytes. Heap use: none.
+- The CAP `<info>` language is read first in every FMI file; fields before `<language>` in an info would be missed (not the case in FMI files).
+- DOCTYPE internal subsets are not parsed (skipped to the first `>`); FMI files have none.
+- Host tests: `test/host/test_wx_parse.c` (all fixtures at 5 chunk sizes with identical results, truncations at many cut points, synthetic edge cases).
