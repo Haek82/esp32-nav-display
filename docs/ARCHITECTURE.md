@@ -140,3 +140,13 @@ void  bd_invalidate(nd_field_t f);
 | §11 UI | main/ui |
 | §12 NF-1…10 | main (integration), board, all |
 | §13 tests | test/host, tools/scenarios, logger (replay) |
+
+## 7. Wi-Fi station client for weather (wave 6, W3) — `components/netsta`, `main/app_wifi.c`
+
+- **Module:** `netsta` (target only, no host test). `wifi_sta_init(utc_cb)` at boot creates only a lock (no Wi-Fi, no network stack). `wifi_sta_fetch(url, sink, ctx, timeout_ms, &result)` is one duty cycle: Wi-Fi STA up, connect, HTTPS GET (IDF certificate bundle), body streamed in 2 KB chunks to `sink`, Wi-Fi fully stopped and deinitialised. It blocks the caller, so call it only from the weather task (W4), never from UI, N2K, alarm or nav tasks.
+- **Task:** `netsta` worker, created per fetch (core 0, priority 3, 12 KB stack in PSRAM, so it must never write flash; Wi-Fi NVS is off and the PHY calibration data is stored by the BLE start), deleted afterwards. Only one fetch at a time (`WSTA_ERR_BUSY`).
+- **Normal mode only.** Update mode (SoftAP, `app_update.c`) is a separate boot mode entered by restart; both call `esp_netif_init` / `esp_event_loop_create_default`, but never in the same boot. netsta tolerates an existing default event loop. Wi-Fi buffers are set per call in code (4 static RX, dynamic TX, no AMPDU), so update mode keeps the sdkconfig values.
+- **RAM rule (F-WX-2):** refuses with `WSTA_ERR_LOW_RAM` when internal free < 72 KB at start, samples internal free every 50 ms and aborts below 50 KB; every fetch logs start / lowest / min-ever / end internal free and the worker stack headroom. `esp_netif` + the default event loop stay allocated after the first fetch (~9 KB internal, cannot be freed).
+- **Credentials:** `set_put_wifi` / `set_get_wifi` (settings, secret blobs). Never logged; the Wi-Fi library's own `wifi` log tag is set to WARN because it prints the SSID at INFO.
+- **Time:** no NTP (F-WX-7). `last_success_utc_ms` comes from `app_utc_now()` (GNSS based).
+- **Lock order** (unchanged, `main/app.h`): `n2k_bus_lock` -> `app_lock` -> `app_rings_lock`. Never take `n2k_bus_lock` while holding `app_lock`. netsta itself takes no application lock; a sink callback that needs one follows this order. The netsta lock is a leaf: do not call `wifi_sta_fetch` while holding any of the three.

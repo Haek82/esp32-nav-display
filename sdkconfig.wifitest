@@ -1,0 +1,2 @@
+# W3 Wi-Fi client test image: UART0 console "wifi set/clear/status/test". Never flash it to the boat.
+CONFIG_ND_WIFI_TEST=y

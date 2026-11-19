@@ -38,7 +38,7 @@ void test_table_keys_and_ranges(void)
     TEST_ASSERT_TRUE(SET_COUNT > 150);
 }
 
-void test_secrets_are_only_victron_keys(void)
+void test_secrets_are_keys_and_router_credentials(void)
 {
     int n = 0;
     for (int i = 0; i < (int)SET_COUNT; i++) {
@@ -47,7 +47,7 @@ void test_secrets_are_only_victron_keys(void)
             TEST_ASSERT_EQUAL_INT(SET_BLOB_MAX, set_def((set_id_t)i)->len);
         }
     }
-    TEST_ASSERT_EQUAL_INT(3, n);
+    TEST_ASSERT_EQUAL_INT(3 + 6, n);      /* 3 Victron keys + router SSID (2) and password (4) blobs */
     for (int s = 0; s < SET_VIC_SLOTS; s++) {
         TEST_ASSERT_TRUE(set_def(set_vic_key_id((set_vic_slot_t)s))->secret);
         TEST_ASSERT_FALSE(set_def(set_vic_mac_id((set_vic_slot_t)s))->secret);
@@ -361,11 +361,87 @@ void test_parse_hex_and_victron(void)
     TEST_ASSERT_TRUE(set_dirty());
 }
 
+/* ---- Router credentials and weather settings (W3) ----------------------------------------- */
+void test_weather_defaults(void)
+{
+    TEST_ASSERT_FALSE(set_get_b(SET_WX_ENABLE));              /* F-WX-6: off by default */
+    TEST_ASSERT_EQUAL_INT(120, set_get_i(SET_WX_INTERVAL_MIN));   /* F-WX-2: 2 h */
+    TEST_ASSERT_EQUAL_INT(3, set_get_i(SET_WX_RANGE_DAYS));
+    TEST_ASSERT_EQUAL_INT(30, set_get_i(SET_WX_HIST_DAYS));
+    TEST_ASSERT_EQUAL_INT(ND_ERR_RANGE, set_put_i(SET_WX_INTERVAL_MIN, 5));
+    TEST_ASSERT_EQUAL_INT(ND_ERR_RANGE, set_put_i(SET_WX_RANGE_DAYS, 0));
+    TEST_ASSERT_EQUAL_INT(ND_OK, set_put_i(SET_WX_HIST_DAYS, 365));
+    TEST_ASSERT_FALSE(set_wifi_is_set());
+}
+
+void test_wifi_credentials(void)
+{
+    char ssid[SET_WIFI_SSID_MAX + 1], pw[SET_WIFI_PW_MAX + 1];
+    TEST_ASSERT_EQUAL_INT(ND_ERR_NOT_FOUND, set_get_wifi(ssid, sizeof ssid, pw, sizeof pw));
+    TEST_ASSERT_EQUAL_INT(ND_ERR_ARG, set_get_wifi(ssid, 10, pw, sizeof pw));      /* buffers too small */
+
+    const char *s32 = "0123456789abcdef0123456789ABCDEF";                       /* 32 bytes, no NUL padding */
+    const char *p63 = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcde";
+    TEST_ASSERT_EQUAL_UINT(32, strlen(s32));
+    TEST_ASSERT_EQUAL_UINT(63, strlen(p63));
+    TEST_ASSERT_EQUAL_INT(ND_OK, set_put_wifi(s32, p63));
+    TEST_ASSERT_TRUE(set_wifi_is_set());
+    TEST_ASSERT_EQUAL_INT(ND_OK, set_get_wifi(ssid, sizeof ssid, pw, sizeof pw));
+    TEST_ASSERT_EQUAL_STRING(s32, ssid);
+    TEST_ASSERT_EQUAL_STRING(p63, pw);
+
+    TEST_ASSERT_EQUAL_INT(ND_OK, set_put_wifi("Boat 5G", "short-ish pw"));        /* shorter value clears the tail */
+    TEST_ASSERT_EQUAL_INT(ND_OK, set_get_wifi(ssid, sizeof ssid, pw, sizeof pw));
+    TEST_ASSERT_EQUAL_STRING("Boat 5G", ssid);
+    TEST_ASSERT_EQUAL_STRING("short-ish pw", pw);
+
+    TEST_ASSERT_EQUAL_INT(ND_OK, set_put_wifi("OpenNet", ""));                       /* open network */
+    set_get_wifi(ssid, sizeof ssid, pw, sizeof pw);
+    TEST_ASSERT_EQUAL_STRING("", pw);
+
+    /* bad input changes nothing */
+    TEST_ASSERT_EQUAL_INT(ND_ERR_ARG, set_put_wifi("", "12345678"));
+    TEST_ASSERT_EQUAL_INT(ND_ERR_ARG, set_put_wifi("x", "1234567"));                 /* WPA2 minimum is 8 */
+    TEST_ASSERT_EQUAL_INT(ND_ERR_ARG, set_put_wifi("0123456789abcdef0123456789ABCDEFG", "12345678"));
+    TEST_ASSERT_EQUAL_INT(ND_ERR_ARG, set_put_wifi("x", "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"));
+    TEST_ASSERT_EQUAL_INT(ND_ERR_ARG, set_put_wifi(NULL, ""));
+    set_get_wifi(ssid, sizeof ssid, pw, sizeof pw);
+    TEST_ASSERT_EQUAL_STRING("OpenNet", ssid);
+
+    /* survives a restart through the backend, and is gone after clear */
+    TEST_ASSERT_EQUAL_INT(ND_OK, set_put_wifi("Boat 5G", "hunter2hunter2"));
+    set_flush(1, true);
+    set_init();
+    TEST_ASSERT_FALSE(set_wifi_is_set());
+    TEST_ASSERT_EQUAL_INT(ND_OK, set_load());
+    TEST_ASSERT_TRUE(set_wifi_is_set());
+    set_get_wifi(ssid, sizeof ssid, pw, sizeof pw);
+    TEST_ASSERT_EQUAL_STRING("hunter2hunter2", pw);
+    TEST_ASSERT_EQUAL_INT(ND_OK, set_clear_wifi());
+    TEST_ASSERT_FALSE(set_wifi_is_set());
+    TEST_ASSERT_EQUAL_INT(ND_ERR_NOT_FOUND, set_get_wifi(ssid, sizeof ssid, pw, sizeof pw));
+}
+
+void test_wifi_never_in_dump(void)
+{
+    set_put_wifi("SecretNet-77", "pa55w0rd-Zq9x");
+    static char out[16384];
+    size_t need = set_dump(out, sizeof out);
+    TEST_ASSERT_TRUE(need < sizeof out);
+    TEST_ASSERT_NULL(strstr(out, "SecretNet"));
+    TEST_ASSERT_NULL(strstr(out, "pa55w0rd"));
+    TEST_ASSERT_NULL(strstr(out, "5365637265744E")); /* hex of "SecretN" */
+    TEST_ASSERT_NOT_NULL(strstr(out, "wifi_ssid0=<set>\n"));
+    TEST_ASSERT_NOT_NULL(strstr(out, "wifi_pw0=<set>\n"));
+    TEST_ASSERT_NOT_NULL(strstr(out, "wifi_pw3=<unset>\n"));
+    TEST_ASSERT_NOT_NULL(strstr(out, "wx_en=false\n"));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
     RUN_TEST(test_table_keys_and_ranges);
-    RUN_TEST(test_secrets_are_only_victron_keys);
+    RUN_TEST(test_secrets_are_keys_and_router_credentials);
     RUN_TEST(test_defaults_match_spec);
     RUN_TEST(test_range_and_type_rejection);
     RUN_TEST(test_dirty_and_flush_rate_limit);
@@ -377,5 +453,8 @@ int main(void)
     RUN_TEST(test_reset);
     RUN_TEST(test_dump_masks_keys);
     RUN_TEST(test_parse_hex_and_victron);
+    RUN_TEST(test_weather_defaults);
+    RUN_TEST(test_wifi_credentials);
+    RUN_TEST(test_wifi_never_in_dump);
     return UNITY_END();
 }

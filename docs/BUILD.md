@@ -172,6 +172,22 @@ On the console (UART0, 115200 baud) type one of these lines and Enter:
 
 The log lines to look for are `PASS ...` / `FAIL ...` from `upd_test`. The access point and the screen are real in these tests; only the client is on the board itself.
 
+### 3e. Testing the Wi-Fi client (weather, wave 6 W3)
+
+`sdkconfig.wifitest` builds an image with a UART0 console for the router Wi-Fi client. Never flash it to the boat. It cannot be combined with `sdkconfig.updtest` (both read UART0).
+
+```powershell
+idf.py -B build-wifitest -D SDKCONFIG=build-wifitest/sdkconfig -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.wifitest" build
+idf.py -B build-wifitest -D SDKCONFIG=build-wifitest/sdkconfig -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.wifitest" -p COM8 flash
+```
+
+Enter the router network without touching the code (pick one; the credentials are never printed, logged or committed):
+
+1. **config.json on the SD card** (normal image too): add `"wifi": { "ssid": "<router>", "password": "<password>" }` next to the `victron` entry (see `components/settings/README.md`), boot once, then delete the `wifi` entry. `config.json` is in `.gitignore`.
+2. **Console** (test image, UART0 115200): `wifi set "<ssid>" "<password>"` (quote names with spaces; use `""` for an open network). Use a terminal with local echo off. `wifi clear` forgets it.
+
+Console commands: `wifi status` (router "set" / "not set", counters), `wifi test` (fetches the FMI WFS capabilities page, `https://opendata.fmi.fi/wfs?service=WFS&version=2.0.0&request=getCapabilities`), `wifi test <https-url>`. Each fetch logs one `netsta: fetch ...` line: status, bytes, time, RSSI and the internal RAM (start, lowest during, minimum ever, end). The minimum ever must stay at or above 49152 B (48 KB). Watch the Victron values on the display while it runs; they must keep updating.
+
 ## 4. Host tests
 
 The host tests run the pure C logic on the PC. They do not need the board.

@@ -229,7 +229,7 @@ typedef enum { SET_VIC_BMV = 0, SET_VIC_ORION = 1, SET_VIC_IP22 = 2, SET_VIC_SLO
     X(VIC1_MAC,        "vic1_mac",     6, false, "Slot 1 Orion XS BLE MAC") \
     X(VIC1_KEY,        "vic1_key",     16, true,  "Slot 1 Orion XS encryption key (secret)") \
     X(VIC2_MAC,        "vic2_mac",     6, false, "Slot 2 IP22 BLE MAC") \
-    X(VIC2_KEY,        "vic2_key",     16, true,  "Slot 2 IP22 encryption key (secret)")
+    X(VIC2_KEY,        "vic2_key",     16, true,  "Slot 2 IP22 encryption key (secret)")     /* ---- Weather over the boat's router (SPEC 17, F-WX-2, F-WX-6) ---- */     B(WX_ENABLE,       "wx_en",        false, "Weather fetching on (off by default)")     I(WX_INTERVAL_MIN, "wx_int_min",   120, 15, 1440, "min", "Fetch interval, 2 h")     I(WX_RANGE_DAYS,   "wx_range_d",   3, 1, 10, "d", "Forecast range, 3 days")     I(WX_HIST_DAYS,    "wx_hist_d",    30, 1, 365, "d", "Days of forecasts kept on the SD card, 30")     X(WIFI_SSID0,      "wifi_ssid0",   16, true,  "Router network name, bytes 0-15 (zero padded; secret: never shown)")     X(WIFI_SSID1,      "wifi_ssid1",   16, true,  "Router network name, bytes 16-31 (secret)")     X(WIFI_PW0,        "wifi_pw0",     16, true,  "Router password, bytes 0-15 (zero padded; secret)")     X(WIFI_PW1,        "wifi_pw1",     16, true,  "Router password, bytes 16-31 (secret)")     X(WIFI_PW2,        "wifi_pw2",     16, true,  "Router password, bytes 32-47 (secret)")     X(WIFI_PW3,        "wifi_pw3",     16, true,  "Router password, bytes 48-63 (secret)")
 
 /* ---- Ids -------------------------------------------------------------------- */
 #define SET__ID(id, ...) SET_##id,
@@ -332,6 +332,24 @@ nd_err_t set_put_victron(set_vic_slot_t slot, const char *mac_hex, const char *k
 /** MAC / key setting ids of a slot (SET_COUNT if slot is invalid). */
 set_id_t set_vic_mac_id(set_vic_slot_t slot);
 set_id_t set_vic_key_id(set_vic_slot_t slot);
+
+/* ---- Router credentials (stored as secret blobs, like the Victron keys) ---- */
+#define SET_WIFI_SSID_MAX 32   /**< bytes of an SSID */
+#define SET_WIFI_PW_MAX   63   /**< characters of a WPA2 passphrase */
+/**
+ * Store the router network. ssid: 1..32 bytes; pass: "" (open network) or 8..63 characters.
+ * Never logged. All or nothing (ND_ERR_ARG on a bad length).
+ */
+nd_err_t set_put_wifi(const char *ssid, const char *pass);
+/** Forget the router network (both blobs zero). */
+nd_err_t set_clear_wifi(void);
+/** true if an SSID is stored. This is all the UI may show ("set" / "not set"). */
+bool set_wifi_is_set(void);
+/**
+ * Copy the stored credentials as NUL terminated strings. ssid_cap >= 33, pass_cap >= 64.
+ * ND_ERR_NOT_FOUND if no SSID is stored. For the Wi-Fi client only: never log or display.
+ */
+nd_err_t set_get_wifi(char *ssid, size_t ssid_cap, char *pass, size_t pass_cap);
 
 /* ---- RAM backend (host tests; also usable as a scratch store) -------------------- */
 typedef struct {

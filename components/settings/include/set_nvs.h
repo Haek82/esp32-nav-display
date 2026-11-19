@@ -27,6 +27,7 @@ nd_err_t set_nvs_erase_all(void);
 /** Result of a config.json import. */
 typedef struct {
     int victron_slots_set;   /**< slots whose MAC and key were accepted */
+    int wifi_set;            /**< 1 if a "wifi" entry (router SSID/password) was accepted */
     int errors;              /**< entries that were present but invalid */
 } set_json_result_t;
 
@@ -38,7 +39,11 @@ typedef struct {
  *   { "victron": {
  *       "bmv":   { "mac": "AA:BB:CC:DD:EE:FF", "key": "<32 hex digits>" },
  *       "orion": { "mac": "...", "key": "..." },
- *       "ip22":  { "mac": "...", "key": "..." } } }
+ *       "ip22":  { "mac": "...", "key": "..." } },
+ *     "wifi": { "ssid": "<router network>", "password": "<8..63 chars, or empty for an open network>" } }
+ *
+ * The "wifi" entry is the test hook for the weather client until the Settings page exists (W6).
+ * The SSID and password are never logged. Remove them from the file after the first boot.
  */
 nd_err_t set_config_json_import(const char *path, set_json_result_t *res);
 

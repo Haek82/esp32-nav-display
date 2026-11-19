@@ -29,6 +29,7 @@ nd_err_t set_config_json_apply(const char *json, size_t len, set_json_result_t *
     }
     res->victron_slots_set = 0;
     res->errors = 0;
+    res->wifi_set = 0;
     if (!json) {
         return ND_ERR_ARG;
     }
@@ -51,6 +52,18 @@ nd_err_t set_config_json_apply(const char *json, size_t len, set_json_result_t *
             ESP_LOGW(TAG, "victron.%s: invalid mac/key", k_slots[i].name);   /* never print the key */
         } else {
             res->victron_slots_set++;
+        }
+    }
+    const cJSON *wf = cJSON_GetObjectItemCaseSensitive(root, "wifi");
+    if (wf) {
+        const cJSON *ss = cJSON_GetObjectItemCaseSensitive(wf, "ssid");
+        const cJSON *pw = cJSON_GetObjectItemCaseSensitive(wf, "password");
+        if (!cJSON_IsString(ss) || (pw && !cJSON_IsString(pw)) ||
+            set_put_wifi(ss->valuestring, pw ? pw->valuestring : "") != ND_OK) {
+            res->errors++;
+            ESP_LOGW(TAG, "wifi: invalid ssid/password");   /* never print them */
+        } else {
+            res->wifi_set = 1;
         }
     }
     cJSON_Delete(root);

@@ -603,3 +603,95 @@ nd_err_t set_put_victron(set_vic_slot_t slot, const char *mac_hex, const char *k
     memset(key, 0, sizeof key);
     return e;
 }
+
+/* ---- Router credentials ----------------------------------------------------------------- */
+static const set_id_t s_wifi_ssid_ids[2] = {SET_WIFI_SSID0, SET_WIFI_SSID1};
+static const set_id_t s_wifi_pw_ids[4] = {SET_WIFI_PW0, SET_WIFI_PW1, SET_WIFI_PW2, SET_WIFI_PW3};
+
+/* Write a zero padded byte string over n consecutive 16-byte blobs. */
+static nd_err_t put_padded(const set_id_t *ids, int n, const char *s, size_t len)
+{
+    for (int i = 0; i < n; i++) {
+        uint8_t b[SET_BLOB_MAX] = {0};
+        size_t off = (size_t)i * SET_BLOB_MAX;
+        if (len > off) {
+            memcpy(b, s + off, len - off < SET_BLOB_MAX ? len - off : SET_BLOB_MAX);
+        }
+        nd_err_t e = set_put_blob(ids[i], b, sizeof b);
+        memset(b, 0, sizeof b);
+        if (e != ND_OK) {
+            return e;
+        }
+    }
+    return ND_OK;
+}
+
+/* Read n blobs into out (n*16 bytes), NUL terminate; returns the string length. */
+static size_t get_padded(const set_id_t *ids, int n, char *out)
+{
+    for (int i = 0; i < n; i++) {
+        set_get_blob(ids[i], (uint8_t *)out + (size_t)i * SET_BLOB_MAX, SET_BLOB_MAX);
+    }
+    out[(size_t)n * SET_BLOB_MAX] = '\0';
+    return strlen(out);
+}
+
+nd_err_t set_put_wifi(const char *ssid, const char *pass)
+{
+    if (!ssid || !pass) {
+        return ND_ERR_ARG;
+    }
+    size_t sl = strlen(ssid), pl = strlen(pass);
+    if (sl < 1 || sl > SET_WIFI_SSID_MAX || pl > SET_WIFI_PW_MAX || (pl > 0 && pl < 8)) {
+        return ND_ERR_ARG;
+    }
+    nd_err_t e = put_padded(s_wifi_ssid_ids, 2, ssid, sl);
+    if (e == ND_OK) {
+        e = put_padded(s_wifi_pw_ids, 4, pass, pl);
+    }
+    return e;
+}
+
+nd_err_t set_clear_wifi(void)
+{
+    nd_err_t e = put_padded(s_wifi_ssid_ids, 2, "", 0);
+    if (e == ND_OK) {
+        e = put_padded(s_wifi_pw_ids, 4, "", 0);
+    }
+    return e;
+}
+
+bool set_wifi_is_set(void)
+{
+    uint8_t b[SET_BLOB_MAX];
+    for (int i = 0; i < 2; i++) {
+        if (set_get_blob(s_wifi_ssid_ids[i], b, sizeof b) == ND_OK) {
+            for (size_t k = 0; k < sizeof b; k++) {
+                if (b[k]) {
+                    return true;
+                }
+            }
+        }
+    }
+    return false;
+}
+
+nd_err_t set_get_wifi(char *ssid, size_t ssid_cap, char *pass, size_t pass_cap)
+{
+    if (!ssid || !pass || ssid_cap < SET_WIFI_SSID_MAX + 1 || pass_cap < SET_WIFI_PW_MAX + 1) {
+        return ND_ERR_ARG;
+    }
+    char sb[2 * SET_BLOB_MAX + 1], pb[4 * SET_BLOB_MAX + 1];
+    size_t sl = get_padded(s_wifi_ssid_ids, 2, sb);
+    size_t pl = get_padded(s_wifi_pw_ids, 4, pb);
+    nd_err_t e = ND_OK;
+    if (sl == 0) {
+        ssid[0] = pass[0] = '\0';
+        e = ND_ERR_NOT_FOUND;
+    } else {
+        memcpy(ssid, sb, sl + 1);
+        memcpy(pass, pb, pl + 1);
+    }
+    memset(pb, 0, sizeof pb);
+    return e;
+}

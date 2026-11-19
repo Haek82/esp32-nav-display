@@ -115,6 +115,25 @@ CONFIG_LWIP_TCPIP_TASK_AFFINITY_CPU0=y
 CONFIG_LV_FONT_MONTSERRAT_28=y
 CONFIG_LV_FONT_MONTSERRAT_36=y
 
+# --- Wi-Fi station client for the weather fetch (wave 6, W3; SPEC 17 F-WX-2) ---
+# Internal RAM must stay >= 48 KB during a fetch while BLE runs. Measured on the board: NimBLE as
+# generated left 62 KB after boot and Wi-Fi alone needs ~37 KB, so the observer-only BLE stack is
+# slimmed down (no connections are made: Victron data is read from advertisements) and its host
+# memory goes to PSRAM. Gains ~24 KB internal RAM after boot.
+CONFIG_BT_NIMBLE_MEM_ALLOC_MODE_EXTERNAL=y
+CONFIG_BT_NIMBLE_MAX_CONNECTIONS=1
+CONFIG_BT_NIMBLE_MSYS_1_BLOCK_COUNT=8
+CONFIG_BT_NIMBLE_MSYS_2_BLOCK_COUNT=8
+CONFIG_BT_NIMBLE_TRANSPORT_ACL_FROM_LL_COUNT=8
+CONFIG_BT_NIMBLE_TRANSPORT_EVT_COUNT=16
+CONFIG_BT_CTRL_BLE_MAX_ACT=3
+# TLS: all mbedTLS memory in PSRAM, 16 KB receive record (servers may send full records) but a
+# 4 KB send record (only a short GET goes out); buffers freed after the handshake config.
+CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC=y
+CONFIG_MBEDTLS_ASYMMETRIC_CONTENT_LEN=y
+CONFIG_MBEDTLS_SSL_IN_CONTENT_LEN=16384
+CONFIG_MBEDTLS_SSL_OUT_CONTENT_LEN=4096
+
 # --- Core dump to flash ---
 CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH=y
 CONFIG_ESP_COREDUMP_DATA_FORMAT_ELF=y

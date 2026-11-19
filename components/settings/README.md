@@ -10,6 +10,7 @@ Settings model for the nav display: a table-driven list of every configurable va
 - `set_dirty()`, `set_generation()`, `set_flush(now, force)`: writes only the changed keys, then commits, at most once per 60 s unless forced (NF-4). Returns `ND_OK`, `ND_ERR_STATE` (deferred by the rate limit), `ND_ERR_IO` (backend failed, stays dirty) or `ND_ERR_ARG` (no backend).
 - `set_dump(buf, cap)`: `key=value` text. Victron keys print as `<set>` / `<unset>` only (NF-9).
 - `set_put_victron(slot, mac_hex, key_hex)`, `set_parse_hex()`. Slots: 0 BMV-712, 1 Orion XS, 2 IP22.
+- Router credentials for the weather client (W3): `set_put_wifi(ssid, pass)`, `set_clear_wifi()`, `set_wifi_is_set()` (all the UI may show: "set" / "not set"), `set_get_wifi(ssid, cap, pass, cap)` (for the Wi-Fi client only). The SSID (32 bytes) and password (63 characters, the WPA2 maximum) do not fit a settings string (31), so they are stored as zero padded secret blobs like the Victron keys (`wifi_ssid0/1`, `wifi_pw0..3`). `set_dump()` prints them as `<set>` / `<unset>`. Never log them.
 - Target only (`set_nvs.h`): `set_nvs_backend_init()`, `set_nvs_erase_all()`, `set_config_json_import("/sdcard/config.json", &res)`, `set_config_json_apply(text, len, &res)`.
 
 Boot sequence: `nvs_flash_init()`; `set_init()`; `set_nvs_backend_init(&be)`; `set_set_backend(&be)`; `set_load()`; `set_config_json_import(...)` (ignore `ND_ERR_NOT_FOUND`). Then call `set_flush(now, false)` from a 1 Hz platform task, and `set_flush(now, true)` before a planned reboot.
@@ -22,8 +23,11 @@ Storage: every setting is one NVS blob under its key in namespace `nd_set` (bool
 { "victron": {
     "bmv":   { "mac": "AA:BB:CC:DD:EE:FF", "key": "32 hex digits" },
     "orion": { "mac": "...", "key": "..." },
-    "ip22":  { "mac": "...", "key": "..." } } }
+    "ip22":  { "mac": "...", "key": "..." } },
+  "wifi": { "ssid": "router network", "password": "8..63 characters, or empty for an open network" } }
 ```
+
+The `wifi` entry is the test hook for the weather client until the Settings page exists (W6): put the file on the SD card, boot once, then delete the `wifi` entry (the values are now in NVS). `config.json` is in `.gitignore`.
 
 MAC separators `:`, `-` or space are ignored. A slot with a bad MAC or key is skipped as a whole and counted in `errors`. Keys are never logged.
 
@@ -196,6 +200,16 @@ Ids are `SET_<Id>`. Defaults are the SPEC values converted to SI. Where the SPEC
 | `VIC1_KEY` | `vic1_key` | blob | zero (unset) | 16 bytes, **secret** |  | Slot 1 Orion XS encryption key (secret) |
 | `VIC2_MAC` | `vic2_mac` | blob | zero (unset) | 6 bytes |  | Slot 2 IP22 BLE MAC |
 | `VIC2_KEY` | `vic2_key` | blob | zero (unset) | 16 bytes, **secret** |  | Slot 2 IP22 encryption key (secret) |
+| `WX_ENABLE` | `wx_en` | bool | false | - |  | Weather fetching on (off by default) |
+| `WX_INTERVAL_MIN` | `wx_int_min` | int | 120 | 15 .. 1440 | min | Fetch interval, 2 h |
+| `WX_RANGE_DAYS` | `wx_range_d` | int | 3 | 1 .. 10 | d | Forecast range, 3 days |
+| `WX_HIST_DAYS` | `wx_hist_d` | int | 30 | 1 .. 365 | d | Days of forecasts kept on the SD card, 30 |
+| `WIFI_SSID0` | `wifi_ssid0` | blob | zero (unset) | 16 bytes, **secret** |  | Router network name, bytes 0-15 (zero padded; secret: never shown) |
+| `WIFI_SSID1` | `wifi_ssid1` | blob | zero (unset) | 16 bytes, **secret** |  | Router network name, bytes 16-31 (secret) |
+| `WIFI_PW0` | `wifi_pw0` | blob | zero (unset) | 16 bytes, **secret** |  | Router password, bytes 0-15 (zero padded; secret) |
+| `WIFI_PW1` | `wifi_pw1` | blob | zero (unset) | 16 bytes, **secret** |  | Router password, bytes 16-31 (secret) |
+| `WIFI_PW2` | `wifi_pw2` | blob | zero (unset) | 16 bytes, **secret** |  | Router password, bytes 32-47 (secret) |
+| `WIFI_PW3` | `wifi_pw3` | blob | zero (unset) | 16 bytes, **secret** |  | Router password, bytes 48-63 (secret) |
 
-Total: 161 settings.
+Total: 171 settings.
 

@@ -22,3 +22,13 @@ menu "nav_display firmware update (O3)"
             self-test scenario against the web server over 127.0.0.1 (docs/BUILD.md "Testing update mode").
             Never set this in sdkconfig.defaults.
 endmenu
+
+menu "nav_display Wi-Fi client (W3)"
+    config ND_WIFI_TEST
+        bool "Test only: UART0 console 'wifi set/clear/status/test' for the weather Wi-Fi client"
+        default n
+        help
+            Lets the owner enter the router SSID and password and run a test HTTPS fetch before the
+            Settings page exists (docs/BUILD.md "Testing the Wi-Fi client"). Not combined with
+            CONFIG_ND_UPDATE_TEST (both read UART0). Never set this in sdkconfig.defaults.
+endmenu
