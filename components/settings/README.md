@@ -201,8 +201,9 @@ Ids are `SET_<Id>`. Defaults are the SPEC values converted to SI. Where the SPEC
 | `VIC2_MAC` | `vic2_mac` | blob | zero (unset) | 6 bytes |  | Slot 2 IP22 BLE MAC |
 | `VIC2_KEY` | `vic2_key` | blob | zero (unset) | 16 bytes, **secret** |  | Slot 2 IP22 encryption key (secret) |
 | `WX_ENABLE` | `wx_en` | bool | false | - |  | Weather fetching on (off by default) |
-| `WX_INTERVAL_MIN` | `wx_int_min` | int | 120 | 15 .. 1440 | min | Fetch interval, 2 h |
-| `WX_RANGE_DAYS` | `wx_range_d` | int | 3 | 1 .. 10 | d | Forecast range, 3 days |
+| `WX_INTERVAL_MIN` | `wx_int_min` | int | 30 | 10 .. 360 | min | Fetch interval, 30 min |
+| `WX_RANGE_DAYS` | `wx_range_d` | int | 3 | 1 .. 3 | d | Forecast range, 3 = ~2.5 days (66 h model limit) |
+| `WX_RADIUS_NM` | `wx_radius_nm` | int | 25 | 5 .. 50 | NM | Observation station radius, 25 NM |
 | `WX_HIST_DAYS` | `wx_hist_d` | int | 30 | 1 .. 365 | d | Days of forecasts kept on the SD card, 30 |
 | `WIFI_SSID0` | `wifi_ssid0` | blob | zero (unset) | 16 bytes, **secret** |  | Router network name, bytes 0-15 (zero padded; secret: never shown) |
 | `WIFI_SSID1` | `wifi_ssid1` | blob | zero (unset) | 16 bytes, **secret** |  | Router network name, bytes 16-31 (secret) |
@@ -211,5 +212,5 @@ Ids are `SET_<Id>`. Defaults are the SPEC values converted to SI. Where the SPEC
 | `WIFI_PW2` | `wifi_pw2` | blob | zero (unset) | 16 bytes, **secret** |  | Router password, bytes 32-47 (secret) |
 | `WIFI_PW3` | `wifi_pw3` | blob | zero (unset) | 16 bytes, **secret** |  | Router password, bytes 48-63 (secret) |
 
-Total: 171 settings.
+Total: 172 settings.
 

@@ -6,7 +6,10 @@
  * calls on_open / on_close / text_char. The element stack holds one small id per level, so there
  * is no recursion and no dynamic memory. Text is routed to one of five sinks chosen when the
  * element opens: nothing, a bounded text buffer, the positions table, the tuple table, or the
- * streaming polygon ray-cast.
+ * streaming polygon ray-cast (which also tracks the distance to the nearest polygon edge).
+ * Station observations (WX_KIND_OBS): the stations (gml:Point: name, gml:id, gml:pos) come before the
+ * data; the nearest WX_OBS_MAX inside the radius are kept sorted, the rows of gmlcov:positions are
+ * grouped by position and the tuples are joined to the groups by row number.
  */
 #include "wx_parse.h"
 
@@ -17,7 +20,7 @@ enum {
     E_OTHER = 0, E_POSITIONS, E_TUPLES, E_TIMEPOS, E_PARAMETER, E_FIELD,
     E_LANGUAGE, E_EVENTCODE, E_VALUE, E_VALUENAME, E_SEVERITY, E_ONSET, E_EXPIRES,
     E_HEADLINE, E_AREA, E_AREADESC, E_POLYGON, E_GEOCODE, E_INFO,
-    E_ITEM, E_TITLE, E_LINK, E_EXCREPORT, E_EXCTEXT
+    E_ITEM, E_TITLE, E_LINK, E_EXCREPORT, E_EXCTEXT, E_POINT, E_NAME, E_POS
 };
 
 static const struct { const char *n; uint8_t id; } k_names[] = {
@@ -29,6 +32,7 @@ static const struct { const char *n; uint8_t id; } k_names[] = {
     { "areaDesc", E_AREADESC }, { "polygon", E_POLYGON }, { "geocode", E_GEOCODE },
     { "info", E_INFO }, { "item", E_ITEM }, { "title", E_TITLE }, { "link", E_LINK },
     { "ExceptionReport", E_EXCREPORT }, { "ExceptionText", E_EXCTEXT },
+    { "Point", E_POINT }, { "name", E_NAME }, { "pos", E_POS },
 };
 
 /* ---- tokenizer states and text sinks ------------------------------------------------------ */
@@ -39,6 +43,11 @@ enum { SK_NONE = 0, SK_TXT, SK_POS, SK_TUP, SK_POLY };
 static const char *const k_fc_cols[] = { "WindSpeedMS", "WindGust", "WindDirection",
                                          "Pressure", "Precipitation1h", "Temperature" };
 static const char *const k_wv_cols[] = { "SigWaveHeight", "WaveDirection", "WavePeriod" };
+static const char *const k_ob_cols[] = { "ws_10min", "wg_10min", "wd_10min", "t2m", "p_sea" };
+/* scale of the OBS columns: value x scale = stored integer */
+static const uint16_t k_ob_scale[WX_OBS_COLS] = { 10, 10, 1, 10, 10 };
+#define OBS_MAX_ROWS 12000u   /* rows of gmlcov:positions the parser accepts (positions and tuple counters are 16 bit) */
+#define PI_D 3.14159265358979323846
 
 /* ---- small helpers ------------------------------------------------------------------------ */
 static inline bool is_ws(char c) { return c == ' ' || c == '\t' || c == '\r' || c == '\n'; }
@@ -216,9 +225,44 @@ static bool find_ci(const char *h, size_t hn, const char *needle, bool word)
     return false;
 }
 
-/* ---- CAP geometry ------------------------------------------------------------------------- */
+/* ---- Geometry ----------------------------------------------------------------------------- */
+void wx_geo_dist_bearing(double lat1, double lon1, double lat2, double lon2, float *dist_nm, uint16_t *bearing)
+{
+    const double r = PI_D / 180.0;
+    double p1 = lat1 * r, p2 = lat2 * r, dl = (lon2 - lon1) * r;
+    double sa = sin((p2 - p1) / 2.0), sb = sin(dl / 2.0);
+    double a = sa * sa + cos(p1) * cos(p2) * sb * sb;
+    if (a > 1.0) a = 1.0;
+    if (dist_nm) *dist_nm = (float)(2.0 * asin(sqrt(a)) * 3440.065);   /* mean earth radius 6371.009 km / 1.852 */
+    if (bearing) {
+        double y = sin(dl) * cos(p2);
+        double x = cos(p1) * sin(p2) - sin(p1) * cos(p2) * cos(dl);
+        double b = atan2(y, x) / r;
+        if (b < 0) b += 360.0;
+        int bi = (int)(b + 0.5);
+        *bearing = (uint16_t)(bi % 360);
+    }
+}
+
+/** Squared distance (km^2) from the position to the segment A-B, local flat projection. */
+static void poly_dist(wx_parser_t *p, double alat, double alon, double blat, double blon)
+{
+    const double ky = 111.195;
+    double ax = (alon - p->plon) * p->kx, ay = (alat - p->plat) * ky;
+    double bx = (blon - p->plon) * p->kx, by = (blat - p->plat) * ky;
+    double dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy, t = 0.0;
+    if (l2 > 0.0) {
+        t = -(ax * dx + ay * dy) / l2;
+        if (t < 0.0) t = 0.0;
+        else if (t > 1.0) t = 1.0;
+    }
+    double cx = ax + t * dx, cy = ay + t * dy, d2 = cx * cx + cy * cy;
+    if (d2 < p->poly_d2) p->poly_d2 = d2;
+}
+
 static void poly_edge(wx_parser_t *p, double alat, double alon, double blat, double blon)
 {
+    poly_dist(p, alat, alon, blat, blon);
     if ((alat > p->plat) != (blat > p->plat)) {
         double x = alon + (p->plat - alat) * (blon - alon) / (blat - alat);
         if (p->plon < x) p->poly_in ^= 1u;
@@ -247,10 +291,155 @@ static void poly_flush(wx_parser_t *p, bool comma)
 }
 
 /* ---- table sinks -------------------------------------------------------------------------- */
+static int obs_kept_index(const wx_parser_t *p, unsigned pt)
+{
+    for (unsigned j = 0; j < p->r.o.obs.n; j++) if (p->r.o.k_pt[j] == pt) return (int)j;
+    return -1;
+}
+
+static int32_t e5(double deg) { return (int32_t)(deg * 1e5 + (deg >= 0 ? 0.5 : -0.5)); }
+
+/** One row of gmlcov:positions: lat/lon in p->v_lat/p->v_lon, time t. */
+static void obs_row(wx_parser_t *p, unsigned row, uint32_t t)
+{
+    int32_t la = e5(p->v_lat), lo = e5(p->v_lon);
+    if (!p->obs_prev_valid || la != p->prev_lat5 || lo != p->prev_lon5) {
+        p->prev_lat5 = la;
+        p->prev_lon5 = lo;
+        p->obs_prev_valid = 1;
+        p->obs_cur_g = 0xFF;
+        for (unsigned i = 0; i < p->obs_npt; i++) {
+            if (p->r.o.pt_lat[i] != la || p->r.o.pt_lon[i] != lo) continue;
+            for (unsigned g = 0; g < p->obs_ngrp; g++) {
+                if (p->r.o.g_pt[g] == i) { set_err(p, WX_ERR_FORMAT); return; }   /* a station's rows must be contiguous */
+            }
+            p->r.o.g_pt[p->obs_ngrp] = (uint8_t)i;
+            p->r.o.g_row0[p->obs_ngrp] = (uint16_t)row;
+            p->r.o.g_n[p->obs_ngrp] = 0;
+            p->obs_cur_g = p->obs_ngrp++;
+            break;
+        }
+    }
+    if (p->obs_cur_g == 0xFF) return;
+    unsigned g = p->obs_cur_g;
+    int j = obs_kept_index(p, p->r.o.g_pt[g]);
+    if (j >= 0) {
+        if (p->r.o.g_n[g] >= WX_OBS_ROWS) { set_err(p, WX_ERR_TOO_MANY); return; }
+        p->r.o.k_t[j][p->r.o.g_n[g]] = t;
+    }
+    if (p->r.o.g_n[g] < 65535u) p->r.o.g_n[g]++;
+}
+
+/** One valid value (physical units) of row/col from the tuple list. */
+static void obs_value(wx_parser_t *p, unsigned row, unsigned col, double v)
+{
+    unsigned g = p->obs_cur_g;
+    while (g < p->obs_ngrp && row >= (unsigned)p->r.o.g_row0[g] + p->r.o.g_n[g]) g++;
+    p->obs_cur_g = (uint8_t)g;
+    if (g >= p->obs_ngrp || row < p->r.o.g_row0[g]) return;
+    unsigned pt = p->r.o.g_pt[g];
+    double d = v * k_ob_scale[col];
+    d += (d >= 0) ? 0.5 : -0.5;
+    if (d > 32767.0 || d < -32768.0) return;
+    if (col <= WX_OB_WD) p->r.o.pt_flag[pt] |= 1u;
+    int j = obs_kept_index(p, pt);
+    if (j < 0) return;
+    wx_obs_station_t *s = &p->r.o.obs.st[j];
+    uint32_t t = p->r.o.k_t[j][row - p->r.o.g_row0[g]];
+    if (!wx_obs_has(s, col) || t >= s->t[col]) {
+        s->v[col] = (int16_t)(int32_t)d;
+        s->t[col] = t;
+        s->missing &= (uint8_t)~(1u << col);
+    }
+}
+
+/** A gml:Point is complete: keep it when inside the radius and among the nearest. */
+static void obs_point_done(wx_parser_t *p)
+{
+    if (!p->have_lat) return;
+    p->obs_have_data = 1;
+    float d;
+    uint16_t brg;
+    wx_geo_dist_bearing(p->plat, p->plon, p->f_lat, p->f_lon, &d, &brg);
+    if (d > p->obs_radius) return;
+    if (p->obs_n_in < 65535u) p->obs_n_in++;
+    if (p->obs_npt >= WX_OBS_TRACK) return;
+    unsigned idx = p->obs_npt++;
+    p->r.o.pt_lat[idx] = e5(p->f_lat);
+    p->r.o.pt_lon[idx] = e5(p->f_lon);
+    p->r.o.pt_flag[idx] = 0;
+    wx_obs_t *ob = &p->r.o.obs;
+    unsigned pos = 0;
+    while (pos < ob->n && ob->st[pos].dist_nm <= d) pos++;
+    if (pos >= WX_OBS_MAX) return;
+    unsigned nn = ob->n < WX_OBS_MAX ? (unsigned)ob->n + 1u : WX_OBS_MAX;
+    for (unsigned i = nn - 1; i > pos; i--) {
+        ob->st[i] = ob->st[i - 1];
+        p->r.o.k_pt[i] = p->r.o.k_pt[i - 1];
+        memcpy(p->r.o.k_t[i], p->r.o.k_t[i - 1], sizeof(p->r.o.k_t[i]));
+    }
+    ob->n = (uint8_t)nn;
+    wx_obs_station_t *s = &ob->st[pos];
+    memset(s, 0, sizeof(*s));
+    copy_utf8(s->name, WX_OBS_NAME_MAX, p->area_name, strlen(p->area_name));
+    s->fmisid = p->obs_id;
+    s->lat = (float)p->f_lat;
+    s->lon = (float)p->f_lon;
+    s->dist_nm = d;
+    s->bearing = brg;
+    s->missing = (1u << WX_OBS_COLS) - 1u;
+    p->r.o.k_pt[pos] = (uint8_t)idx;
+    memset(p->r.o.k_t[pos], 0, sizeof(p->r.o.k_t[pos]));
+}
+
+/** "lat lon" of a gml:pos. */
+static void obs_pos_text(wx_parser_t *p)
+{
+    double v[2];
+    size_t i = 0;
+    for (int k = 0; k < 2; k++) {
+        while (i < p->txt_n && is_ws(p->txt[i])) i++;
+        size_t b = i;
+        while (i < p->txt_n && !is_ws(p->txt[i])) i++;
+        if (i == b || parse_dec(p->txt + b, i - b, &v[k]) != 0) { set_err(p, WX_ERR_VALUE); return; }
+    }
+    if (p->txt_over || v[0] < -90.0 || v[0] > 90.0 || v[1] < -180.0 || v[1] > 180.0) { set_err(p, WX_ERR_VALUE); return; }
+    p->f_lat = v[0];
+    p->f_lon = v[1];
+    p->have_lat = 1;
+}
+
 static void table_flush(wx_parser_t *p)
 {
     if (p->tok_n == 0) return;
     wx_series_t *s = &p->r.series;
+    if (p->kind == WX_KIND_OBS) {
+        if (p->sink == SK_POS) {
+            unsigned k = p->pos_tok % 3u, row = p->pos_tok / 3u;
+            if (row >= OBS_MAX_ROWS) { set_err(p, WX_ERR_TOO_MANY); p->tok_n = 0; return; }
+            if (k == 0) {
+                if (parse_dec(p->tok, p->tok_n, &p->v_lat) != 0) set_err(p, WX_ERR_VALUE);
+            } else if (k == 1) {
+                if (parse_dec(p->tok, p->tok_n, &p->v_lon) != 0) set_err(p, WX_ERR_VALUE);
+            } else {
+                uint32_t t = 0;
+                if (!parse_u32(p->tok, p->tok_n, &t)) set_err(p, WX_ERR_VALUE);
+                else obs_row(p, row, t);
+            }
+            p->pos_tok++;
+        } else {
+            unsigned row = p->tup_tok / WX_OBS_COLS, col = p->tup_tok % WX_OBS_COLS;
+            if (p->pos_rows == 0) { set_err(p, WX_ERR_FORMAT); p->tok_n = 0; return; }
+            if (row >= p->pos_rows) { set_err(p, WX_ERR_ROWS); p->tok_n = 0; return; }
+            double d;
+            int rc = parse_dec(p->tok, p->tok_n, &d);
+            if (rc < 0) set_err(p, WX_ERR_VALUE);
+            else if (rc == 0) obs_value(p, row, col, d);
+            p->tup_tok++;
+        }
+        p->tok_n = 0;
+        return;
+    }
     if (p->sink == SK_POS) {
         unsigned k = p->pos_tok % 3u, row = p->pos_tok / 3u;
         if (row >= WX_MAX_ROWS) { set_err(p, WX_ERR_TOO_MANY); p->tok_n = 0; return; }
@@ -342,6 +531,7 @@ static void on_open(wx_parser_t *p, uint8_t id)
                  id == E_VALUE || id == E_VALUENAME || id == E_AREADESC) p->sink = SK_TXT;
         else if (id == E_AREA) {
             p->area_hit = 0;
+            p->area_d2 = 1e300;
             p->area_name[0] = '\0';
             p->area_code[0] = '\0';
             if (p->r.cap.n_areas < 255) p->r.cap.n_areas++;
@@ -350,11 +540,18 @@ static void on_open(wx_parser_t *p, uint8_t id)
             p->poly_n = 0;
             p->poly_in = 0;
             p->have_lat = 0;
+            p->poly_d2 = 1e300;
         }
         break;
     case WX_KIND_RSS:
         if (id == E_ITEM) { p->in_item = 1; p->title_match = 0; p->have_link = 0; p->link_long = 0; }
         else if ((id == E_TITLE || id == E_LINK) && par == E_ITEM) p->sink = SK_TXT;
+        break;
+    case WX_KIND_OBS:
+        if (id == E_POINT) { p->area_name[0] = '\0'; p->have_lat = 0; p->obs_id = 0; }
+        else if ((id == E_NAME || id == E_POS) && par == E_POINT) p->sink = SK_TXT;
+        else if (id == E_POSITIONS) { p->sink = SK_POS; p->pos_tok = 0; p->obs_have_data = 1; }
+        else if (id == E_TUPLES) { p->sink = SK_TUP; p->tup_tok = 0; p->obs_cur_g = 0; p->obs_have_data = 1; }
         break;
     }
 }
@@ -368,6 +565,24 @@ static void on_close(wx_parser_t *p, uint8_t id)
     if (p->exception) {
         if (id == E_EXCTEXT && txt && p->errtext[0] == '\0') {
             copy_utf8(p->errtext, sizeof(p->errtext), p->txt, p->txt_n);
+        }
+    } else if (p->kind == WX_KIND_OBS) {
+        if (id == E_NAME && txt && par == E_POINT) {
+            copy_utf8(p->area_name, WX_OBS_NAME_MAX, p->txt, p->txt_n);
+        } else if (id == E_POS && txt && par == E_POINT) {
+            obs_pos_text(p);
+        } else if (id == E_POINT) {
+            obs_point_done(p);
+        } else if (id == E_POSITIONS && p->sink == SK_POS) {
+            table_flush(p);
+            if (p->pos_tok % 3u) set_err(p, WX_ERR_ROWS);
+            p->pos_rows = (uint16_t)(p->pos_tok / 3u);
+            if (p->pos_rows == 0) set_err(p, WX_ERR_FORMAT);
+        } else if (id == E_TUPLES && p->sink == SK_TUP) {
+            table_flush(p);
+            if (p->tup_tok % WX_OBS_COLS) set_err(p, WX_ERR_ROWS);
+            p->tup_rows = (uint16_t)(p->tup_tok / WX_OBS_COLS);
+            if (p->tup_rows != p->pos_rows) set_err(p, WX_ERR_ROWS);
         }
     } else if (is_series(p)) {
         wx_series_t *s = &p->r.series;
@@ -437,6 +652,7 @@ static void on_close(wx_parser_t *p, uint8_t id)
                     poly_flush(p, false);
                     if (p->poly_n >= 3) poly_edge(p, p->p_lat, p->p_lon, p->f_lat, p->f_lon);
                     if (p->poly_in) p->area_hit = 1;
+                    if (p->poly_d2 < p->area_d2) p->area_d2 = p->poly_d2;
                 }
                 break;
             case E_AREA:
@@ -447,6 +663,14 @@ static void on_close(wx_parser_t *p, uint8_t id)
                         wx_hit_area_t *h = &c->hit[c->n_hit++];
                         memcpy(h->metarea, p->area_code, sizeof(h->metarea));
                         memcpy(h->name, p->area_name, sizeof(h->name));
+                    }
+                }
+                if (c->sea && p->area_code[0] && (p->area_hit || p->area_d2 < 1e299)) {
+                    float km = p->area_hit ? 0.0f : (float)sqrt(p->area_d2);
+                    if (c->near_km < 0.0f || km < c->near_km) {
+                        c->near_km = km;
+                        memcpy(c->near_metarea, p->area_code, sizeof(c->near_metarea));
+                        memcpy(c->near_name, p->area_name, sizeof(c->near_name));
                     }
                 }
                 p->area_hit = 0;
@@ -504,6 +728,7 @@ static void finish_name(wx_parser_t *p)
     p->elem = id;
     p->attr_n = 0;
     p->attr_is_name = 0;
+    p->attr_is_id = 0;
     on_open(p, id);
 }
 
@@ -517,9 +742,15 @@ static void do_close(wx_parser_t *p)
 
 static void end_attr(wx_parser_t *p)
 {
-    if (p->elem == E_FIELD && p->attr_is_name && is_series(p) && !p->exception) {
-        const char *const *cols = (p->kind == WX_KIND_FORECAST) ? k_fc_cols : k_wv_cols;
-        unsigned nc = p->r.series.ncols;
+    if (p->kind == WX_KIND_OBS && p->elem == E_POINT && p->attr_is_id && !p->aval_over && p->aval_n > 6 &&
+        memcmp(p->aval, "point-", 6) == 0 && !p->exception) {
+        uint32_t id = 0;
+        if (parse_u32(p->aval + 6, (size_t)p->aval_n - 6u, &id)) p->obs_id = id;
+    }
+    if (p->elem == E_FIELD && p->attr_is_name && (is_series(p) || p->kind == WX_KIND_OBS) && !p->exception) {
+        const char *const *cols = (p->kind == WX_KIND_FORECAST) ? k_fc_cols
+                                  : (p->kind == WX_KIND_OBS) ? k_ob_cols : k_wv_cols;
+        unsigned nc = (p->kind == WX_KIND_OBS) ? WX_OBS_COLS : p->r.series.ncols;
         if (p->fields_seen < nc && !p->aval_over && strlen(cols[p->fields_seen]) == p->aval_n &&
             memcmp(cols[p->fields_seen], p->aval, p->aval_n) == 0) p->fields_ok++;
         if (p->fields_seen < 255) p->fields_seen++;
@@ -529,11 +760,12 @@ static void end_attr(wx_parser_t *p)
 static void attr_name_done(wx_parser_t *p)
 {
     p->attr_is_name = (p->attr_n == 4 && memcmp(p->attr, "name", 4) == 0);
+    p->attr_is_id = (p->attr_n == 6 && memcmp(p->attr, "gml:id", 6) == 0);
 }
 
 static void aval_add(wx_parser_t *p, char c)
 {
-    if (!p->attr_is_name) return;
+    if (!p->attr_is_name && !p->attr_is_id) return;
     if (p->aval_n < sizeof(p->aval)) p->aval[p->aval_n++] = c;
     else p->aval_over = 1;
 }
@@ -677,6 +909,8 @@ void wx_parser_init(wx_parser_t *p, wx_kind_t kind, double lat, double lon)
     p->kind = (uint8_t)kind;
     p->plat = lat;
     p->plon = lon;
+    p->kx = 111.195 * cos(lat * (PI_D / 180.0));
+    p->poly_d2 = p->area_d2 = 1e300;
     if (kind == WX_KIND_FORECAST || kind == WX_KIND_WAVES) {
         wx_series_t *s = &p->r.series;
         s->kind = kind;
@@ -692,7 +926,19 @@ void wx_parser_init(wx_parser_t *p, wx_kind_t kind, double lat, double lon)
     } else if (kind == WX_KIND_CAP) {
         p->r.cap.wind_ms = -1;
         p->r.cap.wave_dm = -1;
+        p->r.cap.near_km = -1.0f;
+    } else if (kind == WX_KIND_OBS) {
+        p->obs_radius = WX_OBS_RADIUS_DEFAULT_NM;
+        p->r.o.obs.radius_nm = WX_OBS_RADIUS_DEFAULT_NM;
+        p->obs_cur_g = 0xFF;
     }
+}
+
+void wx_parser_set_radius_nm(wx_parser_t *p, float nm)
+{
+    if (p->kind != WX_KIND_OBS || !(nm > 0.0f)) return;
+    p->obs_radius = nm;
+    p->r.o.obs.radius_nm = nm;
 }
 
 wx_status_t wx_parser_feed(wx_parser_t *p, const void *data, size_t len)
@@ -722,6 +968,27 @@ wx_status_t wx_parser_finish(wx_parser_t *p)
         else if (p->fields_seen != s->ncols || p->fields_ok != s->ncols) set_err(p, WX_ERR_FORMAT);
     } else if (p->kind == WX_KIND_CAP) {
         if (!p->done_en) set_err(p, WX_ERR_NO_EN);
+    } else if (p->kind == WX_KIND_OBS && p->obs_have_data) {
+        /* no stations at all (empty FeatureCollection) is a valid, empty result */
+        if (p->pos_rows == 0 || p->tup_rows != p->pos_rows) set_err(p, WX_ERR_ROWS);
+        else if (p->fields_seen != WX_OBS_COLS || p->fields_ok != WX_OBS_COLS) set_err(p, WX_ERR_FORMAT);
+    }
+    if (p->status == WX_OK && p->kind == WX_KIND_OBS) {
+        wx_obs_t *ob = &p->r.o.obs;
+        unsigned n = 0, total = 0;
+        uint32_t newest = 0;
+        for (unsigned i = 0; i < p->obs_npt; i++) if (p->r.o.pt_flag[i] & 1u) total++;
+        for (unsigned i = 0; i < ob->n; i++) {
+            wx_obs_station_t *s = &ob->st[i];
+            if ((s->missing & 7u) == 7u) continue;           /* no wind value at all: not listed */
+            for (unsigned c = 0; c < WX_OBS_COLS; c++) if (wx_obs_has(s, c) && s->t[c] > newest) newest = s->t[c];
+            if (n != i) ob->st[n] = *s;
+            n++;
+        }
+        for (unsigned i = n; i < ob->n; i++) memset(&ob->st[i], 0, sizeof(ob->st[i]));
+        ob->n = (uint8_t)n;
+        ob->n_total = (uint8_t)(total > 255 ? 255 : total);
+        ob->obs_utc = newest;
     }
     if (p->status == WX_OK) p->finished = 1;
     return (wx_status_t)p->status;
@@ -740,6 +1007,11 @@ const wx_cap_t *wx_parser_cap(const wx_parser_t *p)
 const wx_rss_t *wx_parser_rss(const wx_parser_t *p)
 {
     return (p->finished && p->status == WX_OK && p->kind == WX_KIND_RSS) ? &p->r.rss : NULL;
+}
+
+const wx_obs_t *wx_parser_obs(const wx_parser_t *p)
+{
+    return (p->finished && p->status == WX_OK && p->kind == WX_KIND_OBS) ? &p->r.o.obs : NULL;
 }
 
 const char *wx_parser_error_text(const wx_parser_t *p) { return p->errtext; }

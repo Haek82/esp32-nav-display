@@ -365,11 +365,18 @@ void test_parse_hex_and_victron(void)
 void test_weather_defaults(void)
 {
     TEST_ASSERT_FALSE(set_get_b(SET_WX_ENABLE));              /* F-WX-6: off by default */
-    TEST_ASSERT_EQUAL_INT(120, set_get_i(SET_WX_INTERVAL_MIN));   /* F-WX-2: 2 h */
-    TEST_ASSERT_EQUAL_INT(3, set_get_i(SET_WX_RANGE_DAYS));
+    TEST_ASSERT_EQUAL_INT(30, set_get_i(SET_WX_INTERVAL_MIN));    /* F-WX-2: 30 min */
+    TEST_ASSERT_EQUAL_INT(3, set_get_i(SET_WX_RANGE_DAYS));      /* "~2.5 days", capped at 66 h by wx_window */
+    TEST_ASSERT_EQUAL_INT(25, set_get_i(SET_WX_RADIUS_NM));      /* F-WX-6: 25 NM */
     TEST_ASSERT_EQUAL_INT(30, set_get_i(SET_WX_HIST_DAYS));
-    TEST_ASSERT_EQUAL_INT(ND_ERR_RANGE, set_put_i(SET_WX_INTERVAL_MIN, 5));
+    TEST_ASSERT_EQUAL_INT(ND_ERR_RANGE, set_put_i(SET_WX_INTERVAL_MIN, 9));
+    TEST_ASSERT_EQUAL_INT(ND_OK, set_put_i(SET_WX_INTERVAL_MIN, 10));
+    TEST_ASSERT_EQUAL_INT(ND_ERR_RANGE, set_put_i(SET_WX_INTERVAL_MIN, 361));
     TEST_ASSERT_EQUAL_INT(ND_ERR_RANGE, set_put_i(SET_WX_RANGE_DAYS, 0));
+    TEST_ASSERT_EQUAL_INT(ND_ERR_RANGE, set_put_i(SET_WX_RANGE_DAYS, 4));
+    TEST_ASSERT_EQUAL_INT(ND_ERR_RANGE, set_put_i(SET_WX_RADIUS_NM, 4));
+    TEST_ASSERT_EQUAL_INT(ND_ERR_RANGE, set_put_i(SET_WX_RADIUS_NM, 51));
+    TEST_ASSERT_EQUAL_INT(ND_OK, set_put_i(SET_WX_RADIUS_NM, 50));
     TEST_ASSERT_EQUAL_INT(ND_OK, set_put_i(SET_WX_HIST_DAYS, 365));
     TEST_ASSERT_FALSE(set_wifi_is_set());
 }

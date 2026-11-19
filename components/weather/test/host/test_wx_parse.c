@@ -1,4 +1,5 @@
 /* Host tests of the FMI streaming parser: every fixture at several chunk sizes. */
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -46,10 +47,13 @@ static char *load_file(const char *name, size_t *len)
     return buf;
 }
 
+static float g_radius;   /* > 0: station radius for WX_KIND_OBS runs */
+
 static wx_status_t run(wx_parser_t *p, wx_kind_t kind, double lat, double lon, const char *data,
                        size_t len, size_t chunk)
 {
     wx_parser_init(p, kind, lat, lon);
+    if (kind == WX_KIND_OBS && g_radius > 0.0f) wx_parser_set_radius_nm(p, g_radius);
     if (chunk == 0) chunk = len ? len : 1;
     wx_status_t st = WX_OK;
     for (size_t off = 0; off < len && st == WX_OK; off += chunk) {
@@ -522,11 +526,348 @@ static void test_xml_errors_and_memory(void)
     TEST_ASSERT_EQUAL(WX_ERR_XML, wx_parser_feed(&g_p, "< x", 3));
     TEST_ASSERT_EQUAL(WX_ERR_XML, wx_parser_feed(&g_p, "<a/>", 4));
     /* parser RAM budget: <= 8 KB */
-    printf("sizeof(wx_parser_t)=%u wx_series_t=%u wx_cap_t=%u wx_rss_t=%u wx_row_t=%u\n",
+    printf("sizeof(wx_parser_t)=%u wx_series_t=%u wx_cap_t=%u wx_rss_t=%u wx_row_t=%u wx_obs_t=%u wx_obs_station_t=%u\n",
            (unsigned)sizeof(wx_parser_t), (unsigned)sizeof(wx_series_t), (unsigned)sizeof(wx_cap_t),
-           (unsigned)sizeof(wx_rss_t), (unsigned)sizeof(wx_row_t));
+           (unsigned)sizeof(wx_rss_t), (unsigned)sizeof(wx_row_t), (unsigned)sizeof(wx_obs_t),
+           (unsigned)sizeof(wx_obs_station_t));
     TEST_ASSERT_TRUE(sizeof(wx_parser_t) <= 8192);
     TEST_ASSERT_EQUAL(20, sizeof(wx_row_t));
+}
+
+/* ---- CAP: nearest area (F-WX-1a) ---------------------------------------------------------- */
+static void test_cap_nearest(void)
+{
+    const char *f = "warnings_cap_sea_wind_b5w_b7e.xml";
+    /* Tammisaari harbour 59.973 N 23.437 E is about 5.7 km outside B5W: not a hit, B5W is the nearest area */
+    const wx_cap_t *c = cap_for(f, 59.973, 23.437);
+    TEST_ASSERT_TRUE(c->sea);
+    TEST_ASSERT_FALSE(c->relevant);
+    TEST_ASSERT_EQUAL(2, c->n_areas);
+    TEST_ASSERT_EQUAL(0, c->n_hit);
+    TEST_ASSERT_FLOAT_WITHIN(0.3f, 5.7f, c->near_km);
+    TEST_ASSERT_EQUAL_STRING("B5W", c->near_metarea);
+    TEST_ASSERT_EQUAL_STRING("Western Gulf of Finland", c->near_name);
+    TEST_ASSERT_FALSE(c->nearest);                       /* only the service sets this */
+    /* inside B5W: distance 0 */
+    c = cap_for(f, 59.95, 24.6);
+    TEST_ASSERT_TRUE(c->relevant);
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, c->near_km);
+    TEST_ASSERT_EQUAL_STRING("B5W", c->near_metarea);
+    TEST_ASSERT_EQUAL_STRING("B5W", c->hit[0].metarea);
+    /* inside B7E */
+    c = cap_for(f, 59.8, 22.5);
+    TEST_ASSERT_TRUE(c->relevant);
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, c->near_km);
+    TEST_ASSERT_EQUAL_STRING("B7E", c->near_metarea);
+    /* far inland: the nearest area is known but far away (the service ignores it beyond WX_NEAR_KM) */
+    c = cap_for(f, 63.0, 27.0);
+    TEST_ASSERT_FALSE(c->relevant);
+    TEST_ASSERT_TRUE(c->near_km > 100.0f);
+    TEST_ASSERT_TRUE(c->near_metarea[0] != '\0');
+    /* an older fixture: Tammisaari is outside every area of the yellow wind warning */
+    c = cap_for("warnings_cap_sea_wind_yellow.xml", 59.973, 23.437);
+    TEST_ASSERT_FALSE(c->relevant);
+    TEST_ASSERT_TRUE(c->near_km > 0.0f);
+    /* land warning: no sea polygons are measured */
+    c = cap_for("warnings_cap_land_traffic.xml", 59.973, 23.437);
+    TEST_ASSERT_TRUE(c->near_km < 0.0f);
+    TEST_ASSERT_EQUAL_STRING("", c->near_metarea);
+}
+
+static void test_cap_nearest_geometry(void)
+{
+    /* one sea area, square lat 60..61, lon 24..25 (flat scale: 1 deg lat = 111.195 km) */
+    static const char doc[] =
+        "<alert><info><language>en-GB</language><eventCode><valueName>v</valueName><value>seaWind</value></eventCode>"
+        "<area><areaDesc>Square</areaDesc><polygon>60,24 61,24 61,25 60,25 60,24</polygon>"
+        "<geocode><valueName>METAREA</valueName><value>Q1</value></geocode></area>"
+        "<area><areaDesc>Far</areaDesc><polygon>70,24 71,24 71,25</polygon>"
+        "<geocode><valueName>METAREA</valueName><value>Q2</value></geocode></area></info></alert>";
+    size_t len = sizeof(doc) - 1;
+    /* south of the square, mid: perpendicular distance to the south edge */
+    TEST_ASSERT_EQUAL(WX_OK, run_all(WX_KIND_CAP, 59.9, 24.5, doc, len));
+    const wx_cap_t *c = wx_parser_cap(&g_ref);
+    TEST_ASSERT_FALSE(c->relevant);
+    TEST_ASSERT_FLOAT_WITHIN(0.1f, 0.1f * 111.195f, c->near_km);
+    TEST_ASSERT_EQUAL_STRING("Q1", c->near_metarea);
+    TEST_ASSERT_EQUAL_STRING("Square", c->near_name);
+    /* east of the square: 0.1 deg of longitude at 60.5 N */
+    TEST_ASSERT_EQUAL(WX_OK, run_all(WX_KIND_CAP, 60.5, 25.1, doc, len));
+    c = wx_parser_cap(&g_ref);
+    TEST_ASSERT_FLOAT_WITHIN(0.1f, 0.1f * 111.195f * (float)cos(60.5 * 3.14159265358979 / 180.0), c->near_km);
+    /* south-west corner: distance to the vertex */
+    TEST_ASSERT_EQUAL(WX_OK, run_all(WX_KIND_CAP, 59.9, 23.9, doc, len));
+    c = wx_parser_cap(&g_ref);
+    float dy = 0.1f * 111.195f, dx = 0.1f * 111.195f * (float)cos(59.9 * 3.14159265358979 / 180.0);
+    TEST_ASSERT_FLOAT_WITHIN(0.1f, sqrtf(dx * dx + dy * dy), c->near_km);
+    /* inside */
+    TEST_ASSERT_EQUAL(WX_OK, run_all(WX_KIND_CAP, 60.5, 24.5, doc, len));
+    c = wx_parser_cap(&g_ref);
+    TEST_ASSERT_TRUE(c->relevant);
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, c->near_km);
+    /* a polygon with fewer than 3 vertices does not make a distance */
+    static const char deg[] =
+        "<alert><info><language>en-GB</language><eventCode><valueName>v</valueName><value>seaWind</value></eventCode>"
+        "<area><areaDesc>Dot</areaDesc><polygon>60,24</polygon>"
+        "<geocode><valueName>METAREA</valueName><value>Q3</value></geocode></area></info></alert>";
+    TEST_ASSERT_EQUAL(WX_OK, run_all(WX_KIND_CAP, 59.9, 24.5, deg, sizeof(deg) - 1));
+    TEST_ASSERT_TRUE(wx_parser_cap(&g_ref)->near_km < 0.0f);
+}
+
+/* ---- Station observations ------------------------------------------------------------------ */
+static const wx_obs_t *obs_for(const char *file, double lat, double lon, float radius)
+{
+    g_radius = radius;
+    wx_status_t st = run_fixture(file, WX_KIND_OBS, lat, lon);
+    g_radius = 0;
+    TEST_ASSERT_EQUAL_MESSAGE(WX_OK, st, file);
+    const wx_obs_t *o = wx_parser_obs(&g_ref);
+    TEST_ASSERT_NOT_NULL(o);
+    return o;
+}
+
+/* value < 0 means "must be missing" */
+static void check_station(const wx_obs_station_t *s, const char *name, uint32_t id, float dist, uint16_t brg,
+                          int ws, int wg, int wd, int t, int p)
+{
+    TEST_ASSERT_EQUAL_STRING(name, s->name);
+    TEST_ASSERT_EQUAL_UINT32(id, s->fmisid);
+    TEST_ASSERT_FLOAT_WITHIN(0.05f, dist, s->dist_nm);
+    TEST_ASSERT_EQUAL_UINT16(brg, s->bearing);
+    int vals[5] = { ws, wg, wd, t, p };
+    for (int c = 0; c < WX_OBS_COLS; c++) {
+        if (vals[c] < 0) {
+            TEST_ASSERT_FALSE(wx_obs_has(s, (unsigned)c));
+            TEST_ASSERT_TRUE(isnan(wx_obs_value(s, (unsigned)c)));
+        } else {
+            TEST_ASSERT_TRUE(wx_obs_has(s, (unsigned)c));
+            TEST_ASSERT_EQUAL_INT16((int16_t)vals[c], s->v[c]);
+        }
+    }
+}
+
+static void test_obs_tammisaari(void)
+{
+    const wx_obs_t *o = obs_for("obs_tammisaari_25nm.xml", 59.973, 23.437, 25.0f);
+    /* 7 stations in the file, 6 inside 25 NM (Salo Karkka is 25.95 NM away), 2 of those without any wind */
+    TEST_ASSERT_EQUAL(4, o->n);
+    TEST_ASSERT_EQUAL(4, o->n_total);
+    TEST_ASSERT_EQUAL_FLOAT(25.0f, o->radius_nm);
+    TEST_ASSERT_EQUAL_UINT32(1795128600u, o->obs_utc);       /* 2026-11-19T22:50:00Z */
+    /* nearest first */
+    check_station(&o->st[0], "Inkoo Jakobramsj\xC3\xB6", 108020, 16.83f, 85, 26, 52, 265, 45, -1);
+    check_station(&o->st[1], "Inkoo B\xC3\xA5gask\xC3\xA4r", 100969, 17.53f, 98, 45, 67, 288, 50, 9864);
+    check_station(&o->st[2], "Hanko Tulliniemi", 100946, 18.63f, 238, 48, 60, 258, 64, 9860);
+    check_station(&o->st[3], "Hanko Russar\xC3\xB6", 100932, 18.97f, 231, 47, 73, 266, 60, 9862);
+    TEST_ASSERT_FLOAT_WITHIN(0.00001f, 59.99464f, o->st[0].lat);
+    TEST_ASSERT_FLOAT_WITHIN(0.00001f, 23.99560f, o->st[0].lon);
+    TEST_ASSERT_EQUAL_UINT32(1795128600u, o->st[0].t[WX_OB_WS]);
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, 2.6f, wx_obs_value(&o->st[0], WX_OB_WS));
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, 986.4f, wx_obs_value(&o->st[1], WX_OB_PRES));
+    for (unsigned i = 1; i < o->n; i++) TEST_ASSERT_TRUE(o->st[i - 1].dist_nm <= o->st[i].dist_nm);
+    /* radius filter: 18 NM keeps the 2 stations inside it that have wind */
+    o = obs_for("obs_tammisaari_25nm.xml", 59.973, 23.437, 18.0f);
+    TEST_ASSERT_EQUAL(2, o->n);
+    TEST_ASSERT_EQUAL(2, o->n_total);
+    TEST_ASSERT_EQUAL_STRING("Inkoo Jakobramsj\xC3\xB6", o->st[0].name);
+    /* 26 NM adds Salo (no wind): still 4 listed */
+    o = obs_for("obs_tammisaari_25nm.xml", 59.973, 23.437, 26.0f);
+    TEST_ASSERT_EQUAL(4, o->n);
+    /* tiny radius: valid and empty */
+    o = obs_for("obs_tammisaari_25nm.xml", 59.973, 23.437, 5.0f);
+    TEST_ASSERT_EQUAL(0, o->n);
+    TEST_ASSERT_EQUAL(0, o->n_total);
+    TEST_ASSERT_EQUAL_UINT32(0, o->obs_utc);
+    /* default radius (no set call) is 25 NM */
+    TEST_ASSERT_EQUAL(WX_OK, run_fixture("obs_tammisaari_25nm.xml", WX_KIND_OBS, 59.973, 23.437));
+    TEST_ASSERT_EQUAL(4, wx_parser_obs(&g_ref)->n);
+    /* wrong accessors return NULL */
+    TEST_ASSERT_NULL(wx_parser_series(&g_ref));
+    TEST_ASSERT_NULL(wx_parser_cap(&g_ref));
+}
+
+static void test_obs_gulf_and_empty(void)
+{
+    const wx_obs_t *o = obs_for("obs_gulf_of_finland_25nm.xml", 59.6, 24.5, 25.0f);
+    TEST_ASSERT_EQUAL(2, o->n);                           /* Makiluoto 19.7 NM, Bagaskar 24.7 NM; the others are farther */
+    check_station(&o->st[0], "Kirkkonummi M\xC3\xA4kiluoto", 100997, 19.73f, 347, 85, 123, 254, 62, -1);
+    check_station(&o->st[1], "Inkoo B\xC3\xA5gask\xC3\xA4r", 100969, 24.72f, 324, 45, 67, 288, 50, 9864);
+    o = obs_for("obs_gulf_of_finland_25nm.xml", 59.6, 24.5, 45.0f);
+    TEST_ASSERT_EQUAL(4, o->n);                           /* Tvarminne has no wind */
+    TEST_ASSERT_EQUAL_STRING("Inkoo Jakobramsj\xC3\xB6", o->st[2].name);      /* 28.2 NM */
+    TEST_ASSERT_EQUAL_STRING("Porvoo Kalb\xC3\xA5" "dagrund", o->st[3].name);  /* 40.5 NM */
+    TEST_ASSERT_EQUAL_UINT8(0, o->st[3].missing);
+    /* a request without any station: an empty FeatureCollection is a valid empty result */
+    o = obs_for("obs_open_sea_empty.xml", 59.0, 21.0, 25.0f);
+    TEST_ASSERT_EQUAL(0, o->n);
+    TEST_ASSERT_EQUAL(0, o->n_total);
+}
+
+static void test_obs_nan_last_row(void)
+{
+    /* Russaro's last time step is NaN for wind speed, direction and pressure: the latest valid value of each field is used */
+    const wx_obs_t *o = obs_for("derived_obs_last_row_nan.xml", 59.973, 23.437, 25.0f);
+    TEST_ASSERT_EQUAL(4, o->n);
+    const wx_obs_station_t *s = &o->st[3];
+    TEST_ASSERT_EQUAL_STRING("Hanko Russar\xC3\xB6", s->name);
+    TEST_ASSERT_EQUAL_INT16(65, s->v[WX_OB_WS]);          /* 6.5 of step 4 */
+    TEST_ASSERT_EQUAL_UINT32(1795128000u, s->t[WX_OB_WS]);
+    TEST_ASSERT_EQUAL_INT16(73, s->v[WX_OB_WG]);          /* step 5 */
+    TEST_ASSERT_EQUAL_UINT32(1795128600u, s->t[WX_OB_WG]);
+    TEST_ASSERT_EQUAL_INT16(267, s->v[WX_OB_WD]);
+    TEST_ASSERT_EQUAL_UINT32(1795128000u, s->t[WX_OB_WD]);
+    TEST_ASSERT_EQUAL_INT16(60, s->v[WX_OB_TEMP]);
+    TEST_ASSERT_EQUAL_INT16(9862, s->v[WX_OB_PRES]);      /* 986.2 at step 4 */
+    TEST_ASSERT_EQUAL_UINT32(1795128000u, s->t[WX_OB_PRES]);
+    TEST_ASSERT_EQUAL_UINT8(0, s->missing);
+}
+
+static void test_obs_truncated(void)
+{
+    size_t len;
+    char *d = load_file("derived_obs_truncated.xml", &len);
+    TEST_ASSERT_EQUAL(WX_ERR_TRUNCATED, run_all(WX_KIND_OBS, 59.973, 23.437, d, len));
+    free(d);
+    d = load_file("obs_tammisaari_25nm.xml", &len);
+    for (size_t cut = 1; cut < len; cut += 97) {
+        TEST_ASSERT_NOT_EQUAL(WX_OK, run(&g_p, WX_KIND_OBS, 59.973, 23.437, d, cut, 0));
+        TEST_ASSERT_NULL(wx_parser_obs(&g_p));
+    }
+    /* byte by byte around the start of the tuple list */
+    const char *tl = strstr(d, "<gml:doubleOrNilReasonTupleList>");
+    TEST_ASSERT_NOT_NULL(tl);
+    for (size_t cut = (size_t)(tl - d) - 5; cut < (size_t)(tl - d) + 60; cut++) {
+        TEST_ASSERT_NOT_EQUAL(WX_OK, run(&g_p, WX_KIND_OBS, 59.973, 23.437, d, cut, 0));
+    }
+    free(d);
+    /* an ExceptionReport (bad request) is recognised */
+    TEST_ASSERT_EQUAL(WX_ERR_EXCEPTION, run_fixture("error_bad_parameter.xml", WX_KIND_OBS, 59.9, 24.0));
+    /* other file kinds are not observations */
+    TEST_ASSERT_NOT_EQUAL(WX_OK, run_fixture("forecast_mpc_aland_48h.xml", WX_KIND_OBS, 60.2, 19.3));
+}
+
+/* synthetic documents: n stations on a line north of (60, 24), the FARTHEST first in the file */
+static int build_obs(char *o, size_t cap, int n, int rows, double step, int variant, const char *name)
+{
+    int w = snprintf(o, cap, "<?xml version=\"1.0\"?><wfs:FeatureCollection xmlns:gml=\"g\"><wfs:member><om:r>"
+                     "<gml:MultiPoint gml:id=\"mp\">");
+    for (int k = 0; k < n; k++) {
+        char nm[160];
+        if (name) snprintf(nm, sizeof nm, "%s", name); else snprintf(nm, sizeof nm, "S%d", k);
+        w += snprintf(o + w, cap - (size_t)w,
+                      "<gml:pointMember><gml:Point gml:id=\"point-%d\" srsName=\"x\"><gml:name>%s</gml:name>"
+                      "<gml:pos>%.5f 24.00000 </gml:pos></gml:Point></gml:pointMember>\n",
+                      1000 + k, nm, 60.0 + step * (n - k));
+    }
+    w += snprintf(o + w, cap - (size_t)w, "</gml:MultiPoint><gmlcov:positions>\n");
+    int nr = n * rows;
+    for (int i = 0; i < nr; i++) {
+        int k = (variant == 1) ? i % n : i / rows;      /* variant 1: interleaved (not contiguous) */
+        int r = (variant == 1) ? i / n : i % rows;
+        w += snprintf(o + w, cap - (size_t)w, "%.5f 24.00000  %d\n", 60.0 + step * (n - k), 1000000 + 600 * r);
+    }
+    w += snprintf(o + w, cap - (size_t)w, "</gmlcov:positions><gml:doubleOrNilReasonTupleList>\n");
+    int tr = (variant == 2) ? nr - 1 : nr;               /* variant 2: one tuple row too few */
+    for (int i = 0; i < tr; i++) {
+        int k = (variant == 1) ? i % n : i / rows;
+        int r = (variant == 1) ? i / n : i % rows;
+        w += snprintf(o + w, cap - (size_t)w, "%d.%d %d.%d %d.0 5.0 %d.0\n", k + 1, r, k + 2, r, 100 + k, 1000 + k);
+    }
+    w += snprintf(o + w, cap - (size_t)w, "</gml:doubleOrNilReasonTupleList><gmlcov:rangeType>"
+                  "<swe:field name=\"ws_10min\"/><swe:field name=\"wg_10min\"/><swe:field name=\"wd_10min\"/>"
+                  "<swe:field name=\"t2m\"/><swe:field name=\"%s\"/></gmlcov:rangeType></om:r></wfs:member></wfs:FeatureCollection>",
+                  variant == 3 ? "p_air" : "p_sea");
+    return w;
+}
+
+static char g_doc[160 * 1024];
+
+static void test_obs_synthetic(void)
+{
+    /* 20 stations at 1.2 NM spacing, farthest first: the 12 nearest are kept, sorted */
+    int n = build_obs(g_doc, sizeof g_doc, 20, 5, 0.02, 0, NULL);
+    g_radius = 25.0f;
+    TEST_ASSERT_EQUAL(WX_OK, run_all(WX_KIND_OBS, 60.0, 24.0, g_doc, (size_t)n));
+    const wx_obs_t *o = wx_parser_obs(&g_ref);
+    TEST_ASSERT_EQUAL(12, o->n);
+    TEST_ASSERT_EQUAL(20, o->n_total);
+    TEST_ASSERT_EQUAL_STRING("S19", o->st[0].name);
+    TEST_ASSERT_EQUAL_STRING("S8", o->st[11].name);
+    TEST_ASSERT_EQUAL_UINT32(1019, o->st[0].fmisid);
+    TEST_ASSERT_EQUAL_UINT16(0, o->st[0].bearing);        /* due north */
+    TEST_ASSERT_FLOAT_WITHIN(0.05f, 1.2f, o->st[0].dist_nm);
+    TEST_ASSERT_EQUAL_INT16(204, o->st[0].v[WX_OB_WS]);   /* k = 19: 20.4 (row 4) */
+    TEST_ASSERT_EQUAL_INT16(214, o->st[0].v[WX_OB_WG]);
+    TEST_ASSERT_EQUAL_UINT32(1002400u, o->st[0].t[WX_OB_WS]);
+    TEST_ASSERT_EQUAL_INT16(10190, o->st[0].v[WX_OB_PRES]);
+    /* radius 10 NM: stations within 8 x 1.2 NM */
+    g_radius = 10.0f;
+    TEST_ASSERT_EQUAL(WX_OK, run_all(WX_KIND_OBS, 60.0, 24.0, g_doc, (size_t)n));
+    o = wx_parser_obs(&g_ref);
+    TEST_ASSERT_EQUAL(8, o->n);
+    TEST_ASSERT_EQUAL(8, o->n_total);
+    /* more stations than the parser can track: the first 64 inside the radius, 12 nearest of them listed */
+    n = build_obs(g_doc, sizeof g_doc, 70, 3, 0.005, 0, NULL);
+    g_radius = 25.0f;
+    TEST_ASSERT_EQUAL(WX_OK, run_all(WX_KIND_OBS, 60.0, 24.0, g_doc, (size_t)n));
+    o = wx_parser_obs(&g_ref);
+    TEST_ASSERT_EQUAL(12, o->n);
+    TEST_ASSERT_EQUAL(64, o->n_total);
+    TEST_ASSERT_EQUAL_STRING("S63", o->st[0].name);
+    /* everything outside a 1 NM radius: empty */
+    n = build_obs(g_doc, sizeof g_doc, 3, 5, 0.02, 0, NULL);
+    g_radius = 1.0f;
+    TEST_ASSERT_EQUAL(WX_OK, run_all(WX_KIND_OBS, 60.0, 24.0, g_doc, (size_t)n));
+    TEST_ASSERT_EQUAL(0, wx_parser_obs(&g_ref)->n);
+    g_radius = 25.0f;
+    /* structure errors */
+    n = build_obs(g_doc, sizeof g_doc, 3, 9, 0.02, 0, NULL);                   /* 9 time steps of a kept station */
+    TEST_ASSERT_EQUAL(WX_ERR_TOO_MANY, run_all(WX_KIND_OBS, 60.0, 24.0, g_doc, (size_t)n));
+    n = build_obs(g_doc, sizeof g_doc, 3, 5, 0.02, 1, NULL);                   /* rows not contiguous per station */
+    TEST_ASSERT_EQUAL(WX_ERR_FORMAT, run_all(WX_KIND_OBS, 60.0, 24.0, g_doc, (size_t)n));
+    n = build_obs(g_doc, sizeof g_doc, 3, 5, 0.02, 2, NULL);                   /* tuple rows != position rows */
+    TEST_ASSERT_EQUAL(WX_ERR_ROWS, run_all(WX_KIND_OBS, 60.0, 24.0, g_doc, (size_t)n));
+    n = build_obs(g_doc, sizeof g_doc, 3, 5, 0.02, 3, NULL);                   /* last column is not p_sea */
+    TEST_ASSERT_EQUAL(WX_ERR_FORMAT, run_all(WX_KIND_OBS, 60.0, 24.0, g_doc, (size_t)n));
+    g_radius = 0;
+}
+
+static void test_obs_names(void)
+{
+    /* entities in the name */
+    int n = build_obs(g_doc, sizeof g_doc, 1, 2, 0.02, 0, "V&#xE4;rd&#xF6; &amp; Co&#x20;");
+    TEST_ASSERT_EQUAL(WX_OK, run_all(WX_KIND_OBS, 60.0, 24.0, g_doc, (size_t)n));
+    TEST_ASSERT_EQUAL_STRING("V\xC3\xA4rd\xC3\xB6 & Co", wx_parser_obs(&g_ref)->st[0].name);
+    /* 20 x A-ring (2 bytes each) = 40 bytes: cut at 30 bytes, never inside a character */
+    char nm[256] = "";
+    for (int i = 0; i < 20; i++) strcat(nm, "&#xC5;");
+    n = build_obs(g_doc, sizeof g_doc, 1, 2, 0.02, 0, nm);
+    TEST_ASSERT_EQUAL(WX_OK, run_all(WX_KIND_OBS, 60.0, 24.0, g_doc, (size_t)n));
+    const char *s = wx_parser_obs(&g_ref)->st[0].name;
+    TEST_ASSERT_EQUAL(30, strlen(s));
+    for (int i = 0; i < 15; i++) TEST_ASSERT_EQUAL_MESSAGE(0, memcmp(s + 2 * i, "\xC3\x85", 2), "char boundary");
+    /* an ASCII name of 52 chars is cut at 31 */
+    n = build_obs(g_doc, sizeof g_doc, 1, 2, 0.02, 0, "0123456789012345678901234567890123456789012345678901");
+    TEST_ASSERT_EQUAL(WX_OK, run_all(WX_KIND_OBS, 60.0, 24.0, g_doc, (size_t)n));
+    TEST_ASSERT_EQUAL(31, strlen(wx_parser_obs(&g_ref)->st[0].name));
+}
+
+static void test_geo(void)
+{
+    float d;
+    uint16_t b;
+    wx_geo_dist_bearing(60.0, 24.0, 61.0, 24.0, &d, &b);
+    TEST_ASSERT_FLOAT_WITHIN(0.05f, 60.0f, d);
+    TEST_ASSERT_EQUAL_UINT16(0, b);
+    wx_geo_dist_bearing(60.0, 24.0, 60.0, 25.0, &d, &b);
+    TEST_ASSERT_FLOAT_WITHIN(0.1f, 30.0f, d);              /* 60 NM x cos(60 deg), a little less on the great circle */
+    TEST_ASSERT_EQUAL_UINT16(90, b);
+    wx_geo_dist_bearing(60.0, 24.0, 59.0, 23.0, &d, &b);
+    TEST_ASSERT_TRUE(b > 180 && b < 270);
+    wx_geo_dist_bearing(60.0, 24.0, 60.0, 23.0, &d, &b);
+    TEST_ASSERT_EQUAL_UINT16(270, b);
+    wx_geo_dist_bearing(60.0, 24.0, 60.0, 24.0, &d, &b);
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, d);
 }
 
 void setUp(void) {}
@@ -552,5 +893,14 @@ int main(void)
     RUN_TEST(test_rss);
     RUN_TEST(test_rss_synthetic);
     RUN_TEST(test_xml_errors_and_memory);
+    RUN_TEST(test_cap_nearest);
+    RUN_TEST(test_cap_nearest_geometry);
+    RUN_TEST(test_obs_tammisaari);
+    RUN_TEST(test_obs_gulf_and_empty);
+    RUN_TEST(test_obs_nan_last_row);
+    RUN_TEST(test_obs_truncated);
+    RUN_TEST(test_obs_synthetic);
+    RUN_TEST(test_obs_names);
+    RUN_TEST(test_geo);
     return UNITY_END();
 }

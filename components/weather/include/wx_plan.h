@@ -7,7 +7,9 @@
  *
  * SD layout: /sdcard/weather/YYYY-MM-DD/<name>, the day and HHMM are the UTC of the fetch start.
  *   forecast-HHMM.xml   MEPS multipointcoverage          waves-HHMM.xml   WAM multipointcoverage
- *   rss-HHMM.xml        RSS list of FMI warnings         warn-HHMM-N.xml  one RELEVANT sea CAP warning (N = 0..)
+ *   rss-HHMM.xml        RSS list of FMI warnings         warn-HHMM-N.xml  one sea CAP warning that is a hit or lies
+ *                                                                         within 15 km of the position (N = 0..)
+ *   obs-HHMM.xml        FMI station observations (bbox around the position, last 40 min, 10 min steps)
  *   meta-HHMM.txt       small key=value record of the fetch, written last (position, analysis times, counts)
  * A file is written as <name>.part and renamed when complete and parsed OK.
  */
@@ -16,6 +18,8 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+
+#include "wx_parse.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -28,6 +32,9 @@ extern "C" {
 #define WX_QUERY_WAVES     "fmi::forecast::wam::point::multipointcoverage"
 #define WX_PARAMS_WAVES    "SigWaveHeight,WaveDirection,WavePeriod"
 #define WX_URL_RSS         "https://alerts.fmi.fi/cap/feed/rss_en-GB.rss"
+#define WX_QUERY_OBS       "fmi::observations::weather::multipointcoverage"
+#define WX_PARAMS_OBS      "ws_10min,wg_10min,wd_10min,t2m,p_sea"
+#define WX_OBS_WINDOW_MIN  40    /**< observation window: [floor10(now) - 40 min, floor10(now)], 10 min steps (5 rows) */
 
 #define WX_PAST_HOURS      3     /**< window starts this many hours before the current hour (measured vs model) */
 #define WX_MODEL_HOURS     66    /**< model horizon from the current hour; later hours are NaN */
@@ -39,11 +46,22 @@ typedef enum {
     WXF_RSS,
     WXF_WARN,
     WXF_META,
+    WXF_OBS,            /**< obs-HHMM.xml, station observations */
     WXF_NONE            /**< not a weather file name */
 } wx_file_t;
 
 /** Window of the forecast requests: start = floor_hour(utc) - 3 h, end = floor_hour(utc) + min(range_days*24, 66) h. */
 void wx_window(uint32_t utc_s, int range_days, uint32_t *start, uint32_t *end);
+
+/** Observation window: end = floor_10min(utc), start = end - 40 min. */
+void wx_obs_window(uint32_t utc_s, uint32_t *start, uint32_t *end);
+/** Square around the position covering radius_nm (lon span scaled by 1/cos(lat)), clamped to the globe. */
+void wx_obs_bbox(double lat, double lon, double radius_nm, double *min_lon, double *min_lat, double *max_lon, double *max_lat);
+/**
+ * Observation request URL (bbox=minlon,minlat,maxlon,maxlat, 10 min steps, WX_PARAMS_OBS).
+ * @return length, or -1 when it does not fit / position or radius out of range.
+ */
+int wx_build_obs_url(double lat, double lon, double radius_nm, uint32_t utc_s, char *buf, size_t cap);
 
 /** "YYYY-MM-DDTHH:MM:SSZ" (buf >= 21). */
 void wx_fmt_iso(uint32_t utc_s, char *buf, size_t cap);
@@ -75,6 +93,15 @@ uint32_t wx_stamp_utc(int32_t stamp);
 /** Retention: true when the folder name is a valid date older than today - hist_days (days). Other names are never expired. */
 bool wx_day_expired(const char *day, int32_t today_days, int hist_days);
 
+/**
+ * Which sea warnings are shown for the position (SPEC F-WX-1a). caps[0..n) are the parsed sea warnings that are a
+ * hit or have an area within WX_NEAR_KM (parser output; others are never passed in). If any is a hit, only the
+ * hits stay (nearest = false). Otherwise the warnings of the single nearest area stay (all warnings whose nearest
+ * area has the METAREA of the overall nearest one, distance <= WX_NEAR_KM), with nearest = true. Compacts in
+ * place and clears the freed tail. @return the number kept.
+ */
+uint8_t wx_warn_select(wx_cap_t *caps, uint8_t n);
+
 /** Warnings: still valid at utc_s. expires 0 (absent) counts as valid. */
 bool wx_warn_alive(uint32_t expires_utc, uint32_t utc_s);
 
@@ -87,6 +114,9 @@ typedef struct {
     double   lat, lon;
     uint32_t fc_analysis, wv_analysis;     /**< 0 = that part failed / absent */
     uint8_t  fc_ok, wv_ok, warn_ok;
+    uint8_t  obs_ok;                       /**< observations received and parsed */
+    uint8_t  obs_n;                        /**< stations listed (within the radius, with wind) */
+    uint32_t obs_utc;                      /**< newest observation time step, 0 = none */
     uint8_t  n_sea;                        /**< sea warnings listed by FMI */
     uint8_t  n_rel;                        /**< relevant for the position */
     uint8_t  n_files;                      /**< warn-HHMM-N.xml files saved */

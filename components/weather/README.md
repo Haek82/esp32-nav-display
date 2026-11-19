@@ -6,13 +6,14 @@ and W6 (UI) are built from this file. Fixtures: `test/host/fixtures/` (list at t
 
 ## 1. Chosen requests
 
-Three HTTPS GETs per fetch. No API key. Host names: `opendata.fmi.fi` (forecast, waves) and `alerts.fmi.fi` (warnings).
+Four request kinds per fetch (forecast, waves, station observations, warnings; W6a added the observations). No API key. Host names: `opendata.fmi.fi` (forecast, waves) and `alerts.fmi.fi` (warnings).
 
 | # | Purpose | Method | Size per fetch |
 |---|---|---|---|
 | 1 | Wind/pressure/rain/temperature forecast | WFS stored query `fmi::forecast::meps::surface::point::multipointcoverage` | 14 KB for 72 h |
 | 2 | Wave forecast | WFS stored query `fmi::forecast::wam::point::multipointcoverage` | 12 KB for 72 h |
-| 3 | Sea warnings | RSS list + one CAP file per sea warning | 6.6 KB + about 40 KB per sea warning |
+| 3 | Station observations (W6a) | WFS stored query `fmi::observations::weather::multipointcoverage` with a bbox, see 1d | 13-16 KB |
+| 4 | Sea warnings | RSS list + one CAP file per sea warning | 6.6 KB + about 40 KB per sea warning |
 
 ### 1a. Point forecast (HARMONIE / MEPS)
 
@@ -142,6 +143,39 @@ FMI sea areas (METAREA code, English `areaDesc`), all 11 seen in the archive of 
 
 An optional shipped table (code, name, vertices; about 1,100 vertices, 9 KB as int32 microdegrees) could name the sea area even when no warning is active ("Gulf of Finland, west: no warnings"); the polygons can be harvested from the archive directory above. Not needed for warnings themselves. Language: English is in every file (`en-GB` info), so the UI can show English headlines, with fi/sv alternatives selectable the same way.
 
+### 1d. Station observations (W6a)
+
+Request (one line, all values verified 2026-11-20; `starttime` / `endtime` are the UTC time floored to 10 minutes, 40 minutes apart, so 5 time steps):
+
+```
+https://opendata.fmi.fi/wfs?service=WFS&version=2.0.0&request=getFeature
+  &storedquery_id=fmi::observations::weather::multipointcoverage
+  &bbox=<minlon>,<minlat>,<maxlon>,<maxlat>&starttime=<now-40min>&endtime=<now>&timestep=10
+  &parameters=ws_10min,wg_10min,wd_10min,t2m,p_sea
+```
+
+- **bbox** is the square around the BEST position that covers the radius setting (`wx_radius_nm`, default 25 NM): half-height `radius/60` degrees, half-width the same divided by cos(latitude); order is `lon,lat,lon,lat`. Built by `wx_build_obs_url` (`wx_plan.c`). Around Tammisaari (59.973 N 23.437 E, 25 NM): `22.604,59.556,24.270,60.390`.
+- **Columns** (request order, names repeated in `swe:field` after the data, validated): `ws_10min` 10 min mean wind m/s, `wg_10min` gust m/s, `wd_10min` direction degrees (from), `t2m` air temperature, `p_sea` sea level pressure hPa. Missing = `NaN`; a station often has NaN wind in some or all steps (pressure only at a few stations).
+- **Response size:** 13.6-15.7 KB for 6-7 stations, 1.7 KB when the box holds no station (valid empty `wfs:FeatureCollection numberReturned="0"`). Server answers within a second; HTTP 400 `ExceptionReport` for bad parameters, as for the forecast.
+- **How a station is identified.** The data section is a flat list and carries no names. The stations come first, in `om:featureOfInterest/.../gml:MultiPoint`, one `gml:pointMember` each:
+
+  ```
+  <gml:Point gml:id="point-100932" ...><gml:name>Hanko Russarö</gml:name><gml:pos>59.77363 22.94868 </gml:pos></gml:Point>
+  ```
+  The `gml:id` is `point-<fmisid>` (FMI station number), `gml:name` the display name (UTF-8, plain station name without "weather station"), `gml:pos` is `lat lon`. The same names, plus the `geoid`, WMO number and region, are in `target:LocationCollection`; the parser ignores that copy.
+- **How positions are joined to names.** The rows of `gmlcov:positions` are `lat lon unixtime`, `ntimes` consecutive rows per station (all times of station 1, then station 2, ...), `lat lon` printed with the same 5 decimals as `gml:pos`. The parser matches a row group to a station by that position (rounded to 1e-5 degrees), not by order; the rows of one station must be contiguous (else `WX_ERR_FORMAT`). The tuple list has the same row order and count; tuple row `i` belongs to position row `i`.
+- **Which value is shown.** Per station and per field the LATEST time step that has a valid value, with its time (a station may have NaN wind in the last step but a value 10 minutes earlier; the fields are independent). A station without any valid wind value (`ws`, `wg` and `wd` all NaN in all steps) is not listed (it still takes one of the 12 slots while selecting the nearest, see Parser API). Observation age on the page = now - `obs_utc`; FMI delivers 10 minute values about 10 minutes late, so 10-30 min is normal.
+- **Fixtures:** see section 8. At Tammisaari the 25 NM circle holds 6 stations, 4 of them with wind; Hanko Tvärminne, Lohja Porla and Salo Kärkkä report only temperature/pressure.
+
+### 1e. Nearest area when no warning area contains the position (F-WX-1a)
+
+FMI warns only its 11 open-sea areas (1c); the Tammisaari area is outside every polygon (5.7 km from B5W, Western Gulf of Finland, in the archived warning `warnings_cap_sea_wind_b5w_b7e.xml`). While a polygon line streams past, the parser also keeps the minimum distance from the position to the polygon edges (flat local projection around the position, 111.195 km per degree of latitude, longitude scaled by cos(latitude); the error at 15 km is far below 1 %). Per area the minimum over its rings (0 when inside), per warning the minimum over its areas: `wx_cap_t.near_km`, `near_metarea`, `near_name` (-1 / empty when the file has no sea polygon).
+
+Rule (`wx_warn_select`, used by the service and by `app_weather_get`):
+1. If the position is inside an area of at least one warning, only those warnings are shown (`relevant`, `near_km == 0`); nearest areas are ignored.
+2. Otherwise the area closest to the position over all warnings is the nearest area. If it is within `WX_NEAR_KM` = 15 km, the warnings that contain that area (same METAREA, distance <= 15 km) are shown with `nearest = true` and the distance. Otherwise nothing is shown ("no FMI sea warning for this position").
+The service saves every sea warning file that is a hit or has an area within 15 km as `warn-HHMM-N.xml`; the choice is made again when the snapshot is copied (after dropping expired warnings), so a hit that expires lets the nearest-area rule apply.
+
 ## 2. Licence and attribution
 
 - Licence: **Creative Commons Attribution 4.0 International (CC BY 4.0)** for FMI open data (https://en.ilmatieteenlaitos.fi/open-data-licence, https://creativecommons.org/licenses/by/4.0/). The warning feeds state it too: "Copyright Finnish Meteorological Institute. Licensed under Creative Commons BY 4.0". The older WFS capabilities text (licence of 1.7.2014) still says: name the producer and the retrieval date, and note if the data were adapted.
@@ -188,7 +222,7 @@ An optional shipped table (code, name, vertices; about 1,100 vertices, 9 KB as i
 2. `Precipitation1h` for 1 h rain; do not use `PrecipitationAmount`.
 3. `multipointcoverage` columns follow the request order; the column names arrive after the data. Validate at the end.
 4. Which other sea warning types FMI issues in winter (icing, water level) was not observable on 2026-11-19; only `seaWind` and `seaWaveHeight` were seen. The RSS title filter `sea area`/`wave height` might miss new types: the Atom feed fallback or a broader filter (`sea`, `water`, `ice`) is cheap insurance. The parser should accept any `<info>` whose `eventCode` begins with `sea`.
-5. The feed contains only open-sea areas (11). Inshore, archipelago and harbour positions can fall outside every polygon. Decide in W6 whether to show "no sea warning for this position" or to use the nearest area (centroid distance).
+5. The feed contains only open-sea areas (11). Inshore, archipelago and harbour positions can fall outside every polygon. Decided (owner, mockup v0.7): use the nearest area within 15 km, marked "nearest area" (section 1e); beyond 15 km show "no sea warning".
 6. gzip (936 KB vs 2.7 MB for the Atom feed; 7 KB vs 272 KB for `simple`) needs inflate on the device; unnecessary with the chosen small requests.
 7. Rate-limit response code and exact behaviour of the licence's "retrieval date" requirement: attribution above includes the date; FMI does not publish an exact wording.
 8. WAM horizon, run times and behaviour at inland points were observed only once (one run); re-check when W4 has real logs.
@@ -210,6 +244,12 @@ An optional shipped table (code, name, vertices; about 1,100 vertices, 9 KB as i
 | `warnings_cap_sea_wind_yellow.xml` | 41,013 B, yellow sea wind warning, 6 areas (B4W, B1S, B3S, B2, B3N, B7W), fi/sv/en infos |
 | `warnings_cap_sea_wave_orange.xml` | 38,305 B, orange wave height warning, 5 areas (B4W, B3S, B3N, B7E, B7W) |
 | `warnings_cap_land_traffic.xml` | 143,031 B, land warning (negative case, no METAREA) |
+| `warnings_cap_sea_wind_b5w_b7e.xml` | 18,077 B, W6a: ONE archived alert (https://alerts.fmi.fi/cap/2026/11-18/03-05-18Z/..., yellow wind warning for the Western Gulf of Finland and the Eastern part of Northern Baltic, areas B5W and B7E). Tammisaari 59.973 N 23.437 E is 5.7 km outside B5W, 59.95 N 24.6 E is inside it |
+| `obs_tammisaari_25nm.xml` | 15,529 B, W6a, fetched 2026-11-19 22:55 UTC, bbox 22.602,59.556,24.272,60.390 (the 25 NM box; 7 stations of which 6 within 25 NM of 59.973 N 23.437 E, 4 with wind; several stations have NaN in some or all steps) |
+| `obs_gulf_of_finland_25nm.xml` | 12,753 B, W6a, bbox 23.2,59.183,25.8,60.017 around 59.6 N 24.5 E (5 stations, 2 of them within 25 NM; sea position with few stations; Mäkiluoto, Bågaskär, Porvoo Kalbådagrund are lighthouse/rock stations) |
+| `obs_open_sea_empty.xml` | 1,736 B, W6a, bbox over the open Baltic around 59 N 21 E: valid empty FeatureCollection (`numberReturned="0"`) |
+| `derived_obs_truncated.xml` | DERIVED: `obs_tammisaari_25nm.xml` cut 200 bytes into the tuple list |
+| `derived_obs_last_row_nan.xml` | DERIVED: last time step of the first station (Hanko Russarö) set to `NaN 7.3 NaN 6.0 NaN`, to test "latest valid value per field" |
 | `error_bad_parameter.xml`, `error_no_data_outside_area.xml` | 692 / 757 B, HTTP 400 `ExceptionReport` |
 | `derived_forecast_simple_nan_6h.xml` | DERIVED from the 24 h simple fixture: first 36 members, every 5th member's value replaced by NaN (7 NaN) |
 | `derived_forecast_simple_truncated.xml` | DERIVED: 24 h simple file cut inside the 40th `ParameterValue` (just after the opening tag) |
@@ -227,11 +267,12 @@ entities (`&amp; &lt; &gt; &quot; &apos; &#N; &#xH;`, decoded to UTF-8) and name
 Only the `multipointcoverage` format is supported; the `simple` and `timevaluepair` fixtures fail cleanly (not OK).
 
 ```c
-wx_parser_t p;                                   /* 2104 bytes, put it in a static or a task stack */
-wx_parser_init(&p, WX_KIND_FORECAST, 0, 0);      /* WX_KIND_FORECAST | WAVES | CAP | RSS; lat/lon only for CAP */
+wx_parser_t p;                                   /* 2984 bytes, put it in a static or a task stack */
+wx_parser_init(&p, WX_KIND_FORECAST, 0, 0);      /* WX_KIND_FORECAST | WAVES | CAP | RSS | OBS; lat/lon for CAP and OBS */
+wx_parser_set_radius_nm(&p, 25.0f);              /* OBS only (default 25), before the first feed */
 while ((n = read(f, buf, 512)) > 0) if (wx_parser_feed(&p, buf, n) != WX_OK) break;   /* first error is sticky */
 wx_status_t st = wx_parser_finish(&p);           /* WX_OK only for a complete, consistent file */
-const wx_series_t *s = wx_parser_series(&p);     /* or wx_parser_cap(&p) / wx_parser_rss(&p); NULL unless st == WX_OK */
+const wx_series_t *s = wx_parser_series(&p);     /* or wx_parser_cap / wx_parser_rss / wx_parser_obs; NULL unless st == WX_OK */
 ```
 
 Results live inside the parser (a union, valid until the next `wx_parser_init`); copy what you need to keep
@@ -241,7 +282,8 @@ Results live inside the parser (a union, valid until the next `wx_parser_init`);
 |---|---|---|
 | `WX_KIND_FORECAST` | `wx_series_t` | `analysis_utc`, `n` rows (<= 73), per row `t` (UTC s), `v[6]` as int16 x `scale[col]` (wind, gust, pressure, rain, temp x10; direction x1), `missing` bitmap (NaN or int16 overflow). Index constants `WX_FC_*`; `wx_series_value(s,row,col)` gives a float or NAN. |
 | `WX_KIND_WAVES` | `wx_series_t` | 3 columns `WX_WV_*`: height x100 (m), direction x1, period x10 (s). |
-| `WX_KIND_CAP` | `wx_cap_t` | en-GB info only: `relevant` (sea warning and the position lies in >= 1 area polygon), `sea`, `event_code`, `severity`, `color`, `wind_ms` / `wave_dm` (-1 if absent), `onset_utc`, `expires_utc` (offsets converted), `headline` (128 bytes, cut on a UTF-8 boundary), `n_areas`, hit areas `hit[]` (METAREA + English name, up to 4, `n_hit_total` counts all). Non-sea event codes and areas without METAREA never make a warning relevant. |
+| `WX_KIND_CAP` | `wx_cap_t` | en-GB info only: `near_km` / `near_metarea` / `near_name` (nearest area, 0 when inside, -1 without sea polygons, see 1e; `nearest` is set by the service, not the parser), `relevant` (sea warning and the position lies in >= 1 area polygon), `sea`, `event_code`, `severity`, `color`, `wind_ms` / `wave_dm` (-1 if absent), `onset_utc`, `expires_utc` (offsets converted), `headline` (128 bytes, cut on a UTF-8 boundary), `n_areas`, hit areas `hit[]` (METAREA + English name, up to 4, `n_hit_total` counts all). Non-sea event codes and areas without METAREA never make a warning relevant. |
+| `WX_KIND_OBS` | `wx_obs_t` | Station observations (1d), at most `WX_OBS_MAX` = 12 stations nearest first within `radius_nm` of the position given at init: per station `name` (31 bytes, UTF-8 safe cut), `fmisid`, `lat`, `lon`, `dist_nm`, `bearing` (deg true, position to station), `v[5]` (ws, wg x10 m/s; wd deg; temp, pressure x10) with `t[5]` (UTC s of the step the value comes from) and `missing` bitmap, accessors `wx_obs_has` / `wx_obs_value` (float, NAN when missing). `n` = listed, `n_total` = stations inside the radius with wind (the parser follows the first 64 stations inside the radius; more are ignored), `obs_utc` = newest value time, `radius_nm`. Stations without any wind value are dropped. An empty `FeatureCollection` is OK with `n == 0`. Per station at most `WX_OBS_ROWS` = 8 time steps (else `WX_ERR_TOO_MANY`), rows of a station contiguous (else `WX_ERR_FORMAT`), `swe:field` names must be the five columns (else `WX_ERR_FORMAT`). |
 | `WX_KIND_RSS` | `wx_rss_t` | `link[]` (<= 6, 168 bytes each) of items whose title contains the word "sea" (case-insensitive; this includes "sea area") or "wave height"; `n_total` counts all matches, links longer than the buffer are skipped (`n_skipped_long`), never truncated. |
 
 Errors (`wx_status_t`): `WX_ERR_TRUNCATED` (file ended before the root element closed: keep the last good file, F-WX-3),
@@ -255,7 +297,8 @@ Notes for callers:
 - Pass the BEST position in decimal degrees, latitude first. The ray cast runs over the `lat,lon lat,lon ...` text while it streams past; no polygon is stored.
 - Row `t` is taken from `gmlcov:positions` (3rd number), values by index from the tuple list; the column order is the request order (parameters list in 1a/1b). The column names after the data must match exactly.
 - The 11 trailing all-NaN rows of the 72 h forecast arrive as rows with `missing == 0x3F` (waves: `0x07`); the UI decides how to show "beyond model range".
-- Memory: `sizeof(wx_parser_t)` = 2104 bytes (limit 8192), of which the result union is 1484 bytes. Heap use: none.
+- Memory: `sizeof(wx_parser_t)` = 2984 bytes (limit 8192; W6a: observation result and working tables, `wx_obs_t` 1020 bytes, `wx_cap_t` 436, `wx_series_t` 1484). Heap use: none.
+- Helper `wx_geo_dist_bearing(lat1, lon1, lat2, lon2, &nm, &deg)`: haversine distance (NM) and initial bearing; `wx_plan.h`: `wx_obs_window`, `wx_obs_bbox`, `wx_build_obs_url`, `wx_warn_select`.
 - The CAP `<info>` language is read first in every FMI file; fields before `<language>` in an info would be missed (not the case in FMI files).
 - DOCTYPE internal subsets are not parsed (skipped to the first `>`); FMI files have none.
-- Host tests: `test/host/test_wx_parse.c` (all fixtures at 5 chunk sizes with identical results, truncations at many cut points, synthetic edge cases).
+- Host tests: `test/host/test_wx_parse.c` (all fixtures at 5 chunk sizes with identical results, truncations at many cut points, synthetic edge cases; W6a: observation fixtures, radius filter, sorting, NaN in the last row, empty and truncated files, 20 and 70 synthetic stations, UTF-8 names, nearest-area distances incl. the Tammisaari/B5W case and edge geometry) and `test_wx_plan.c` (observation window, bbox, URL, file name, meta keys, `wx_warn_select`).

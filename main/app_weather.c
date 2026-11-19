@@ -1,6 +1,6 @@
-/* Weather fetch service (wave 6, W4). See app_weather.h and docs/ARCHITECTURE.md section 8.
+/* Weather fetch service (wave 6, W4, W6a). See app_weather.h and docs/ARCHITECTURE.md section 8.
  *
- * Files: /sdcard/weather/YYYY-MM-DD/{forecast,waves,rss,warn-..,meta}-HHMM... (components/weather/include/wx_plan.h).
+ * Files: /sdcard/weather/YYYY-MM-DD/{forecast,waves,obs,rss,warn-..,meta}-HHMM... (components/weather/include/wx_plan.h).
  * Every response is written as <name>.part and parsed while it streams in; only HTTP 200 + wx_parser_finish OK
  * is fsynced and renamed to the final name. Nothing here writes flash (NVS): the task stack and the netsta worker
  * stack are in PSRAM, which is only safe for tasks that never write flash (SD card writes are fine). */
@@ -50,6 +50,8 @@ typedef struct {
     double   lat, lon;
     char     url_fc[WX_URL_MAX];
     char     url_wv[WX_URL_MAX];
+    char     url_obs[WX_URL_MAX];
+    float    radius_nm;                  /* station radius of this fetch */
     /* request now running */
     wx_file_t kind;
     unsigned warn_idx;
@@ -57,10 +59,12 @@ typedef struct {
     char     part_path[PATH_LEN];
     char     final_path[PATH_LEN];
     int      wr_err;
+    int64_t  req_t0_us;                  /* start of the request (log only) */
     wx_status_t pst;                     /* first parser error of this request */
     /* results */
-    bool     fc_ok, wv_ok, rss_ok;
+    bool     fc_ok, wv_ok, rss_ok, obs_ok;
     wx_series_t fc, wv;
+    wx_obs_t obs;
     wx_rss_t rss;
     uint8_t  n_caps_ok, n_caps_failed, n_rel, n_files;
     wx_cap_t warn[AW_MAX_WARN];
@@ -73,6 +77,7 @@ typedef struct {
 static SemaphoreHandle_t s_mtx;                         /* leaf lock of s_snap */
 static EXT_RAM_BSS_ATTR aw_snapshot_t s_snap;
 static EXT_RAM_BSS_ATTR fetch_t       s_f;
+static EXT_RAM_BSS_ATTR wx_cap_t      s_sel[AW_MAX_WARN];       /* scratch of wx_warn_select (task only) */
 static EXT_RAM_BSS_ATTR wx_parser_t   s_parser;         /* one parse at a time: the task or the netsta worker */
 static EXT_RAM_BSS_ATTR uint8_t       s_rd[1024];
 static TaskHandle_t       s_task;
@@ -82,8 +87,29 @@ static int32_t            s_ret_day = -1;
 static bool               s_restored, s_first_pending = true;
 
 /* ---- Small helpers ---------------------------------------------------------------------------- */
+#if CONFIG_ND_WIFI_TEST
+static volatile bool s_inj;
+static double        s_inj_lat, s_inj_lon;
+static uint32_t      s_inj_utc;
+static int64_t       s_inj_t0_us;
+
+void app_weather_test_inject(double lat, double lon, uint32_t utc)
+{
+    s_inj_lat = lat;
+    s_inj_lon = lon;
+    s_inj_utc = utc;
+    s_inj_t0_us = esp_timer_get_time();
+    s_inj = utc >= MIN_UTC_S;
+}
+#endif
+
 static uint32_t utc_s(void)
 {
+#if CONFIG_ND_WIFI_TEST
+    if (s_inj) {
+        return s_inj_utc + (uint32_t)((esp_timer_get_time() - s_inj_t0_us) / 1000000);
+    }
+#endif
     int64_t u = app_utc_now(nd_now_ms());
     return u >= (int64_t)MIN_UTC_S * 1000 ? (uint32_t)(u / 1000) : 0;
 }
@@ -118,6 +144,13 @@ static void set_state(aw_state_t st)
 
 static bool position(double *lat, double *lon)
 {
+#if CONFIG_ND_WIFI_TEST
+    if (s_inj) {
+        *lat = s_inj_lat;
+        *lon = s_inj_lon;
+        return true;
+    }
+#endif
     nd_value_t a, b;
     nd_time_ms_t now = nd_now_ms();
     if (!bd_get(ND_F_BEST_LAT, &a) || !bd_get(ND_F_BEST_LON, &b) || !bd_is_fresh(&a, ND_F_BEST_LAT, now) ||
@@ -136,6 +169,7 @@ static wx_kind_t parser_kind(wx_file_t k)
     case WXF_FORECAST: return WX_KIND_FORECAST;
     case WXF_WAVES:    return WX_KIND_WAVES;
     case WXF_RSS:      return WX_KIND_RSS;
+    case WXF_OBS:      return WX_KIND_OBS;
     default:           return WX_KIND_CAP;
     }
 }
@@ -145,6 +179,7 @@ static const char *kind_name(wx_file_t k)
     switch (k) {
     case WXF_FORECAST: return "forecast";
     case WXF_WAVES:    return "waves";
+    case WXF_OBS:      return "observations";
     case WXF_RSS:      return "warning list";
     default:           return "warning";
     }
@@ -179,6 +214,7 @@ static bool begin_request(fetch_t *f, wx_file_t kind, unsigned warn_idx)
     char name[40], pname[44];
     f->kind = kind;
     f->warn_idx = warn_idx;
+    f->req_t0_us = esp_timer_get_time();
     f->wr_err = 0;
     f->pst = WX_OK;
     if (wx_file_name(kind, f->hhmm, warn_idx, false, name, sizeof name) < 0 ||
@@ -188,6 +224,9 @@ static bool begin_request(fetch_t *f, wx_file_t kind, unsigned warn_idx)
         return false;
     }
     wx_parser_init(&s_parser, parser_kind(kind), f->lat, f->lon);
+    if (kind == WXF_OBS) {
+        wx_parser_set_radius_nm(&s_parser, f->radius_nm);
+    }
     f->fp = fopen(f->part_path, "wb");
     if (!f->fp) {
         f->wr_err = errno ? errno : EIO;
@@ -233,10 +272,14 @@ static bool sess_next(void *ctx, unsigned idx, wsta_req_t *rq)
         return begin_request(f, WXF_WAVES, 0);
     }
     if (idx == 2) {
+        rq->url = f->url_obs;
+        return begin_request(f, WXF_OBS, 0);
+    }
+    if (idx == 3) {
         rq->url = WX_URL_RSS;
         return begin_request(f, WXF_RSS, 0);
     }
-    unsigned i = idx - 3;
+    unsigned i = idx - 4;
     if (!f->rss_ok || i >= f->rss.n) {
         return false;
     }
@@ -281,6 +324,11 @@ static void sess_done(void *ctx, unsigned idx, wsta_err_t err, int http, uint32_
                 saved = replace_file(f->part_path, f->final_path);
                 f->wv_ok = saved;
                 break;
+            case WXF_OBS:
+                f->obs = *wx_parser_obs(&s_parser);
+                saved = replace_file(f->part_path, f->final_path);
+                f->obs_ok = saved;
+                break;
             case WXF_RSS:
                 f->rss = *wx_parser_rss(&s_parser);
                 saved = replace_file(f->part_path, f->final_path);
@@ -289,7 +337,8 @@ static void sess_done(void *ctx, unsigned idx, wsta_err_t err, int http, uint32_
             default: {
                 const wx_cap_t *c = wx_parser_cap(&s_parser);
                 f->n_caps_ok++;
-                if (c->relevant && f->n_files < AW_MAX_WARN) {
+                /* kept: a hit, or an area within WX_NEAR_KM (F-WX-1a; which of them is shown is decided later) */
+                if ((c->relevant || (c->near_km >= 0.0f && c->near_km <= WX_NEAR_KM)) && f->n_files < AW_MAX_WARN) {
                     /* the final name uses the index of the SAVED warnings, so warn-HHMM-0..n-1 are contiguous */
                     char name[40];
                     wx_file_name(WXF_WARN, f->hhmm, f->n_files, false, name, sizeof name);
@@ -298,10 +347,9 @@ static void sess_done(void *ctx, unsigned idx, wsta_err_t err, int http, uint32_
                     saved = replace_file(f->part_path, f->final_path);
                     if (saved) {
                         f->n_files++;
-                        f->n_rel++;
                     }
                 } else {
-                    unlink(f->part_path);       /* not for this position: not kept */
+                    unlink(f->part_path);       /* not near this position: not kept */
                     saved = true;
                 }
                 break;
@@ -313,7 +361,8 @@ static void sess_done(void *ctx, unsigned idx, wsta_err_t err, int http, uint32_
                 unlink(f->part_path);
             } else {
                 f->n_req_ok++;
-                ESP_LOGI(TAG, "%s: %u B ok", what, (unsigned)bytes);
+                ESP_LOGI(TAG, "%s: %u B ok in %u ms", what, (unsigned)bytes,
+                         (unsigned)((esp_timer_get_time() - f->req_t0_us) / 1000));
             }
             return;
         }
@@ -425,6 +474,9 @@ static wx_status_t parse_saved(const cand_t *c, wx_kind_t pk, double lat, double
         return WX_ERR_FORMAT;
     }
     wx_parser_init(&s_parser, pk, lat, lon);
+    if (pk == WX_KIND_OBS) {
+        wx_parser_set_radius_nm(&s_parser, (float)set_get_i(SET_WX_RADIUS_NM));
+    }
     wx_status_t st = WX_OK;
     size_t n;
     while (st == WX_OK && (n = fread(s_rd, 1, sizeof s_rd, fp)) > 0) {
@@ -464,9 +516,9 @@ static void restore(void)
     unsigned tries;
 
     /* newest meta with a good forecast gives the position; newest with warnings gives the warning set */
-    wx_meta_t wm = {0};
+    wx_meta_t wm = {0}, om = {0};
     cand_t wc = {0};
-    bool have_wm = false;
+    bool have_wm = false, have_om = false;
     bound = INT32_MAX;
     for (tries = 0; tries < 24 && find_newest(WXF_META, bound, &c); tries++) {
         wx_meta_t m;
@@ -485,7 +537,11 @@ static void restore(void)
             wc = c;
             have_wm = true;
         }
-        if (have_pos_meta && have_wm) {
+        if (!have_om && m.obs_ok) {
+            om = m;
+            have_om = true;
+        }
+        if (have_pos_meta && have_wm && have_om) {
             break;
         }
     }
@@ -522,6 +578,28 @@ static void restore(void)
         }
     }
 
+    if (have_om) {
+        bound = INT32_MAX;
+        for (tries = 0; tries < 3 && find_newest(WXF_OBS, bound, &c); tries++) {
+            bound = c.stamp;
+            wx_status_t st = parse_saved(&c, WX_KIND_OBS, om.lat, om.lon);
+            if (st != WX_OK) {
+                ESP_LOGW(TAG, "saved %s/%s unusable: %s", c.day, c.name, wx_status_str(st));
+                continue;
+            }
+            lock();
+            s_snap.obs = *wx_parser_obs(&s_parser);
+            s_snap.have_obs = true;
+            s_snap.obs_fetch_utc = wx_stamp_utc(c.stamp);
+            s_snap.obs_lat = om.lat;
+            s_snap.obs_lon = om.lon;
+            unlock();
+            ESP_LOGI(TAG, "restored observations from %s/%s: %u station(s)", c.day, c.name,
+                     (unsigned)s_snap.obs.n);
+            break;
+        }
+    }
+
     if (have_wm) {
         uint8_t n = 0;
         static EXT_RAM_BSS_ATTR wx_cap_t caps[AW_MAX_WARN];
@@ -530,7 +608,8 @@ static void restore(void)
             wx_file_name(WXF_WARN, wc.hhmm, i, false, wf.name, sizeof wf.name);
             if (parse_saved(&wf, WX_KIND_CAP, wm.lat, wm.lon) == WX_OK) {
                 const wx_cap_t *cp = wx_parser_cap(&s_parser);
-                if (cp->relevant && wx_warn_alive(cp->expires_utc, now)) {
+                if ((cp->relevant || (cp->near_km >= 0.0f && cp->near_km <= WX_NEAR_KM)) &&
+                    wx_warn_alive(cp->expires_utc, now)) {
                     caps[n++] = *cp;
                 }
             }
@@ -619,7 +698,8 @@ static void write_meta(fetch_t *f, const wsta_result_t *res, bool warn_ok)
 {
     wx_meta_t m = {.fetch_utc = f->t0, .lat = f->lat, .lon = f->lon,
                    .fc_analysis = f->fc_ok ? f->fc.analysis_utc : 0, .wv_analysis = f->wv_ok ? f->wv.analysis_utc : 0,
-                   .fc_ok = f->fc_ok, .wv_ok = f->wv_ok, .warn_ok = warn_ok,
+                   .fc_ok = f->fc_ok, .wv_ok = f->wv_ok, .warn_ok = warn_ok, .obs_ok = f->obs_ok,
+                   .obs_n = f->obs_ok ? f->obs.n : 0, .obs_utc = f->obs_ok ? f->obs.obs_utc : 0,
                    .n_sea = f->rss_ok ? f->rss.n_total : 0, .n_rel = f->n_rel, .n_files = f->n_files,
                    .rssi = res->rssi, .bytes = res->bytes, .duration_ms = res->duration_ms,
                    .int_min_ever = res->int_min_ever};
@@ -651,6 +731,7 @@ static void do_fetch(uint32_t utc, double lat, double lon)
     f->t0 = utc;
     f->lat = lat;
     f->lon = lon;
+    f->radius_nm = (float)set_get_i(SET_WX_RADIUS_NM);
     wx_fmt_day(utc, f->day, sizeof f->day);
     f->hhmm = wx_hhmm(utc);
 
@@ -667,6 +748,7 @@ static void do_fetch(uint32_t utc, double lat, double lon)
     mkdir(WX_ROOT, 0775);
     if (wx_build_url(WXF_FORECAST, lat, lon, ws, we, f->url_fc, sizeof f->url_fc) < 0 ||
         wx_build_url(WXF_WAVES, lat, lon, ws, we, f->url_wv, sizeof f->url_wv) < 0 ||
+        wx_build_obs_url(lat, lon, f->radius_nm, utc, f->url_obs, sizeof f->url_obs) < 0 ||
         snprintf(dir, sizeof dir, "%s/%s", WX_ROOT, f->day) >= (int)sizeof dir) {
         res.err = WSTA_ERR_ARG;
         txt2(f->err_fc, sizeof f->err_fc, "bad request", NULL);
@@ -696,7 +778,11 @@ static void do_fetch(uint32_t utc, double lat, double lon)
 
     /* The warning set is replaced only when the whole list was read: a missing warning must never look like "none" */
     bool warn_ok = f->rss_ok && f->n_caps_failed == 0 && f->n_caps_ok == f->rss.n;
-    if (f->fc_ok || f->wv_ok || warn_ok) {
+    /* which of the saved warnings are shown (hits, else the nearest area): only a count here; the snapshot keeps
+     * all candidates and app_weather_get() selects again after dropping expired ones */
+    memcpy(s_sel, f->warn, sizeof s_sel);
+    f->n_rel = wx_warn_select(s_sel, f->n_files);
+    if (f->fc_ok || f->wv_ok || warn_ok || f->obs_ok) {
         write_meta(f, &res, warn_ok);
     }
     uint32_t end_utc = utc_s();
@@ -720,6 +806,13 @@ static void do_fetch(uint32_t utc, double lat, double lon)
         s_snap.waves = f->wv;
         s_snap.have_waves = true;
         s_snap.waves_fetch_utc = utc;
+    }
+    if (f->obs_ok) {
+        s_snap.obs = f->obs;
+        s_snap.have_obs = true;
+        s_snap.obs_fetch_utc = utc;
+        s_snap.obs_lat = lat;
+        s_snap.obs_lon = lon;
     }
     if (warn_ok) {
         s_snap.warn_known = true;
@@ -758,10 +851,11 @@ static void do_fetch(uint32_t utc, double lat, double lon)
     uint32_t next = s_snap.next_fetch_utc;
     unlock();
 
-    ESP_LOGI(TAG, "fetch %s: %u of %u requests ok, %u B, %u ms, RSSI %d, min internal free %u B; %u warning(s) relevant of %u; "
-             "next in %u s; task stack unused %u B",
+    ESP_LOGI(TAG, "fetch %s: %u of %u requests ok, %u B, %u ms, RSSI %d, min internal free %u B; %u warning(s) shown of %u "
+             "(%u saved); %u station(s) within %u NM (%u with wind); next in %u s; task stack unused %u B",
              f->fc_ok ? "OK" : "FAILED", f->n_req_ok, f->n_req, (unsigned)res.bytes, (unsigned)res.duration_ms,
-             res.rssi, (unsigned)res.int_min_ever, f->n_rel, f->rss_ok ? f->rss.n_total : 0u,
+             res.rssi, (unsigned)res.int_min_ever, f->n_rel, f->rss_ok ? f->rss.n_total : 0u, f->n_files,
+             f->obs_ok ? (unsigned)f->obs.n : 0u, (unsigned)f->radius_nm, f->obs_ok ? (unsigned)f->obs.n_total : 0u,
              (unsigned)(next - end_utc), (unsigned)(uxTaskGetStackHighWaterMark(NULL) * sizeof(StackType_t)));
 }
 
@@ -896,7 +990,7 @@ bool app_weather_get(aw_snapshot_t *out)
     for (uint8_t i = j; i < AW_MAX_WARN; i++) {
         memset(&out->warn[i], 0, sizeof out->warn[i]);
     }
-    out->n_warn = j;
+    out->n_warn = wx_warn_select(out->warn, j);       /* hits, else the nearest area (F-WX-1a) */
     if (out->state == AW_FAILED && out->last_error[0]) {
         txt2(out->status, sizeof out->status, "failed", out->last_error);
     } else {

@@ -43,7 +43,7 @@ static const char *TAG = "logs";
  * Only names made by components/weather/wx_plan.c are served (wx_name_parse), never a .part file. */
 #define WX_ROOT      BRD_SD_MOUNT_POINT "/weather"
 #define WX_PREFIX    "wx-"
-#define MAX_WX_FILES 96
+#define MAX_WX_FILES 640     /* 48 fetches a day at 30 min x (forecast, waves, obs, rss, meta, up to 6 warnings) */
 #define WXNAME_MAX   40
 
 /* Files the logger writes (components/logger/README.md, SPEC 10). Anything else is not served. */

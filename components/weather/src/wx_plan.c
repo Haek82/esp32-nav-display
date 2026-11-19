@@ -74,6 +74,52 @@ void wx_fmt_iso(uint32_t utc_s, char *buf, size_t cap)
     snprintf(buf, cap, "%04d-%02u-%02uT%02u:%02u:%02uZ", y, m, d, s / 3600u, (s % 3600u) / 60u, s % 60u);
 }
 
+void wx_obs_window(uint32_t utc_s, uint32_t *start, uint32_t *end)
+{
+    uint32_t e = utc_s - utc_s % 600u;
+    if (end) {
+        *end = e;
+    }
+    if (start) {
+        *start = e >= WX_OBS_WINDOW_MIN * 60u ? e - WX_OBS_WINDOW_MIN * 60u : 0;
+    }
+}
+
+void wx_obs_bbox(double lat, double lon, double radius_nm, double *min_lon, double *min_lat, double *max_lon, double *max_lat)
+{
+    double dlat = radius_nm / 60.0;
+    double la = fabs(lat) > 85.0 ? 85.0 : fabs(lat);
+    double dlon = dlat / cos(la * 3.14159265358979323846 / 180.0);
+    double a = lat - dlat, b = lat + dlat, c = lon - dlon, d = lon + dlon;
+    if (a < -90.0) a = -90.0;
+    if (b > 90.0) b = 90.0;
+    if (c < -180.0) c = -180.0;
+    if (d > 180.0) d = 180.0;
+    if (min_lat) *min_lat = a;
+    if (max_lat) *max_lat = b;
+    if (min_lon) *min_lon = c;
+    if (max_lon) *max_lon = d;
+}
+
+int wx_build_obs_url(double lat, double lon, double radius_nm, uint32_t utc_s, char *buf, size_t cap)
+{
+    if (!(lat >= -90.0 && lat <= 90.0 && lon >= -180.0 && lon <= 180.0) || !(radius_nm >= 1.0 && radius_nm <= 200.0) ||
+        utc_s < 600u) {
+        return -1;
+    }
+    double x0, y0, x1, y1;
+    uint32_t s, e;
+    char t0[24], t1[24];
+    wx_obs_bbox(lat, lon, radius_nm, &x0, &y0, &x1, &y1);
+    wx_obs_window(utc_s, &s, &e);
+    wx_fmt_iso(s, t0, sizeof t0);
+    wx_fmt_iso(e, t1, sizeof t1);
+    int n = snprintf(buf, cap, "%s?service=WFS&version=2.0.0&request=getFeature&storedquery_id=%s"
+                     "&bbox=%.3f,%.3f,%.3f,%.3f&starttime=%s&endtime=%s&timestep=10&parameters=%s",
+                     WX_HOST_OPENDATA, WX_QUERY_OBS, x0, y0, x1, y1, t0, t1, WX_PARAMS_OBS);
+    return (n > 0 && (size_t)n < cap) ? n : -1;
+}
+
 int wx_build_url(wx_file_t kind, double lat, double lon, uint32_t start, uint32_t end, char *buf, size_t cap)
 {
     const char *q, *par;
@@ -111,6 +157,7 @@ int wx_file_name(wx_file_t kind, unsigned hhmm, unsigned warn_idx, bool part, ch
     case WXF_RSS:      n = snprintf(buf, cap, "rss-%04u.xml%s", hhmm, ps); break;
     case WXF_WARN:     n = snprintf(buf, cap, "warn-%04u-%u.xml%s", hhmm, warn_idx, ps); break;
     case WXF_META:     n = snprintf(buf, cap, "meta-%04u.txt%s", hhmm, ps); break;
+    case WXF_OBS:      n = snprintf(buf, cap, "obs-%04u.xml%s", hhmm, ps); break;
     default: return -1;
     }
     return (n > 0 && (size_t)n < cap) ? n : -1;
@@ -146,6 +193,7 @@ wx_file_t wx_name_parse(const char *name, unsigned *hhmm, unsigned *warn_idx, bo
     static const struct { const char *pre; wx_file_t k; const char *ext; } t[] = {
         {"forecast-", WXF_FORECAST, ".xml"}, {"waves-", WXF_WAVES, ".xml"}, {"rss-", WXF_RSS, ".xml"},
         {"warn-", WXF_WARN, ".xml"},         {"meta-", WXF_META, ".txt"},
+        {"obs-", WXF_OBS, ".xml"},
     };
     for (size_t i = 0; i < sizeof t / sizeof t[0]; i++) {
         size_t pl = strlen(t[i].pre);
@@ -231,6 +279,46 @@ bool wx_day_expired(const char *day, int32_t today_days, int hist_days)
     return d < today_days - hist_days;
 }
 
+uint8_t wx_warn_select(wx_cap_t *caps, uint8_t n)
+{
+    bool any_hit = false;
+    int best = -1;
+    for (uint8_t i = 0; i < n; i++) {
+        if (caps[i].relevant) {
+            any_hit = true;
+        } else if (caps[i].near_km >= 0.0f && caps[i].near_km <= WX_NEAR_KM &&
+                   (best < 0 || caps[i].near_km < caps[best].near_km)) {
+            best = i;
+        }
+    }
+    char code[WX_METAREA_MAX] = "";
+    if (!any_hit && best >= 0) {
+        memcpy(code, caps[best].near_metarea, sizeof code);
+    }
+    uint8_t j = 0;
+    for (uint8_t i = 0; i < n; i++) {
+        bool keep;
+        if (any_hit) {
+            keep = caps[i].relevant;
+        } else {
+            keep = best >= 0 && !caps[i].relevant && caps[i].near_km >= 0.0f && caps[i].near_km <= WX_NEAR_KM &&
+                   strcmp(caps[i].near_metarea, code) == 0;
+        }
+        if (!keep) {
+            continue;
+        }
+        if (j != i) {
+            caps[j] = caps[i];
+        }
+        caps[j].nearest = !any_hit;
+        j++;
+    }
+    for (uint8_t i = j; i < n; i++) {
+        memset(&caps[i], 0, sizeof caps[i]);
+    }
+    return j;
+}
+
 bool wx_warn_alive(uint32_t expires_utc, uint32_t utc_s)
 {
     return expires_utc == 0 || utc_s == 0 || expires_utc > utc_s;
@@ -250,11 +338,11 @@ int wx_meta_format(const wx_meta_t *m, char *buf, size_t cap)
 {
     int n = snprintf(buf, cap,
                      "v=1\nutc=%lu\nlat=%.5f\nlon=%.5f\nfc=%lu\nwv=%lu\nfc_ok=%u\nwv_ok=%u\nwarn_ok=%u\n"
-                     "sea=%u\nrel=%u\nfiles=%u\nrssi=%d\nbytes=%lu\nms=%lu\nminfree=%lu\n",
+                     "sea=%u\nrel=%u\nfiles=%u\nrssi=%d\nbytes=%lu\nms=%lu\nminfree=%lu\nobs_ok=%u\nobs_n=%u\nobs=%lu\n",
                      (unsigned long)m->fetch_utc, m->lat, m->lon, (unsigned long)m->fc_analysis,
                      (unsigned long)m->wv_analysis, m->fc_ok, m->wv_ok, m->warn_ok, m->n_sea, m->n_rel,
                      m->n_files, m->rssi, (unsigned long)m->bytes, (unsigned long)m->duration_ms,
-                     (unsigned long)m->int_min_ever);
+                     (unsigned long)m->int_min_ever, m->obs_ok, m->obs_n, (unsigned long)m->obs_utc);
     return (n > 0 && (size_t)n < cap) ? n : -1;
 }
 
@@ -291,6 +379,9 @@ bool wx_meta_parse(const char *text, wx_meta_t *m)
                 else if (!strcmp(k, "bytes")) m->bytes = (uint32_t)u;
                 else if (!strcmp(k, "ms")) m->duration_ms = (uint32_t)u;
                 else if (!strcmp(k, "minfree")) m->int_min_ever = (uint32_t)u;
+                else if (!strcmp(k, "obs_ok")) m->obs_ok = u != 0;
+                else if (!strcmp(k, "obs_n")) m->obs_n = (uint8_t)(u > 255 ? 255 : u);
+                else if (!strcmp(k, "obs")) m->obs_utc = (uint32_t)u;
             }
         }
         if (!e) {

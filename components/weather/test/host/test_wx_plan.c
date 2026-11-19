@@ -44,6 +44,54 @@ static void test_window(void)
     TEST_ASSERT_TRUE((e - s) / 3600u + 1 <= 73);         /* rows fit wx_series_t */
 }
 
+static void test_obs_request(void)
+{
+    uint32_t s, e;
+    char a[24], u[WX_URL_MAX];
+    wx_obs_window(T0, &s, &e);                           /* 14:37:25 -> [13:50, 14:30] */
+    wx_fmt_iso(s, a, sizeof a);
+    TEST_ASSERT_EQUAL_STRING("2026-11-19T13:50:00Z", a);
+    wx_fmt_iso(e, a, sizeof a);
+    TEST_ASSERT_EQUAL_STRING("2026-11-19T14:30:00Z", a);
+    wx_obs_window(T0 - T0 % 600u, &s, &e);               /* exactly on a step */
+    TEST_ASSERT_EQUAL_UINT32(40u * 60u, e - s);
+    double x0, y0, x1, y1;
+    wx_obs_bbox(59.973, 23.437, 25.0, &x0, &y0, &x1, &y1);
+    TEST_ASSERT_DOUBLE_WITHIN(0.001, 59.5563, y0);
+    TEST_ASSERT_DOUBLE_WITHIN(0.001, 60.3897, y1);
+    TEST_ASSERT_DOUBLE_WITHIN(0.001, 22.6043, x0);       /* lon span scaled by 1/cos(lat) */
+    TEST_ASSERT_DOUBLE_WITHIN(0.001, 24.2697, x1);
+    wx_obs_bbox(89.9, 179.9, 50.0, &x0, &y0, &x1, &y1);   /* clamped to the globe, no division by ~0 */
+    TEST_ASSERT_TRUE(y1 <= 90.0 && x1 <= 180.0 && x0 >= -180.0);
+    int n = wx_build_obs_url(59.973, 23.437, 25.0, T0, u, sizeof u);
+    TEST_ASSERT_TRUE(n > 0);
+    TEST_ASSERT_EQUAL_INT((int)strlen(u), n);
+    TEST_ASSERT_EQUAL_STRING(
+        "https://opendata.fmi.fi/wfs?service=WFS&version=2.0.0&request=getFeature"
+        "&storedquery_id=fmi::observations::weather::multipointcoverage"
+        "&bbox=22.604,59.556,24.270,60.390&starttime=2026-11-19T13:50:00Z&endtime=2026-11-19T14:30:00Z"
+        "&timestep=10&parameters=ws_10min,wg_10min,wd_10min,t2m,p_sea", u);
+    TEST_ASSERT_TRUE(n < WX_URL_MAX);
+    TEST_ASSERT_EQUAL_INT(-1, wx_build_obs_url(59.973, 23.437, 25.0, T0, u, 100));       /* too small */
+    TEST_ASSERT_EQUAL_INT(-1, wx_build_obs_url(91.0, 23.437, 25.0, T0, u, sizeof u));
+    TEST_ASSERT_EQUAL_INT(-1, wx_build_obs_url(59.0, 23.0, 0.0, T0, u, sizeof u));
+    TEST_ASSERT_EQUAL_INT(-1, wx_build_obs_url(59.0, 23.0, 500.0, T0, u, sizeof u));
+    /* file name */
+    TEST_ASSERT_EQUAL_INT(12, wx_file_name(WXF_OBS, 1437, 0, false, a, sizeof a));
+    TEST_ASSERT_EQUAL_STRING("obs-1437.xml", a);
+    wx_file_name(WXF_OBS, 5, 0, true, a, sizeof a);
+    TEST_ASSERT_EQUAL_STRING("obs-0005.xml.part", a);
+    unsigned hm, idx;
+    bool part;
+    TEST_ASSERT_EQUAL(WXF_OBS, wx_name_parse("obs-2359.xml", &hm, &idx, &part));
+    TEST_ASSERT_EQUAL_UINT(2359, hm);
+    TEST_ASSERT_FALSE(part);
+    TEST_ASSERT_EQUAL(WXF_OBS, wx_name_parse("obs-0000.xml.part", NULL, NULL, &part));
+    TEST_ASSERT_TRUE(part);
+    TEST_ASSERT_EQUAL(WXF_NONE, wx_name_parse("obs-2460.xml", NULL, NULL, NULL));
+    TEST_ASSERT_EQUAL(WXF_NONE, wx_name_parse("obs-1200.txt", NULL, NULL, NULL));
+}
+
 static void test_url(void)
 {
     char u[WX_URL_MAX];
@@ -156,6 +204,57 @@ static void test_misc(void)
     TEST_ASSERT_EQUAL_UINT32(1000 + 900, wx_next_fetch(1000, 15, 1800));   /* back-off never later than the interval */
 }
 
+static wx_cap_t mk(bool hit, float km, const char *code)
+{
+    wx_cap_t c;
+    memset(&c, 0, sizeof c);
+    c.sea = true;
+    c.relevant = hit;
+    c.near_km = km;
+    strcpy(c.near_metarea, code);
+    return c;
+}
+
+static void test_warn_select(void)
+{
+    wx_cap_t c[6];
+    /* nothing */
+    TEST_ASSERT_EQUAL_UINT8(0, wx_warn_select(c, 0));
+    /* a hit wins over nearer-than-15 km candidates; hits keep nearest = false */
+    c[0] = mk(false, 5.7f, "B5W");
+    c[1] = mk(true, 0.0f, "B4W");
+    c[2] = mk(false, 9.0f, "B7E");
+    c[3] = mk(true, 0.0f, "B4W");
+    TEST_ASSERT_EQUAL_UINT8(2, wx_warn_select(c, 4));
+    TEST_ASSERT_TRUE(c[0].relevant && c[1].relevant);
+    TEST_ASSERT_FALSE(c[0].nearest);
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, c[1].near_km);
+    TEST_ASSERT_FALSE(c[2].sea);                          /* freed tail is cleared */
+    /* no hit: the warnings of the nearest area (B5W, 5.7 km) stay, flagged nearest; B7E at 9 km does not */
+    c[0] = mk(false, 5.7f, "B5W");
+    c[1] = mk(false, 9.0f, "B7E");
+    c[2] = mk(false, 5.7f, "B5W");
+    c[3] = mk(false, 12.0f, "B5W");           /* same area as the nearest, seen from another warning's polygons */
+    TEST_ASSERT_EQUAL_UINT8(3, wx_warn_select(c, 4));
+    for (int i = 0; i < 3; i++) {
+        TEST_ASSERT_TRUE(c[i].nearest);
+        TEST_ASSERT_EQUAL_STRING("B5W", c[i].near_metarea);
+    }
+    TEST_ASSERT_EQUAL_FLOAT(12.0f, c[2].near_km);
+    /* beyond 15 km nothing is kept; exactly 15 km is kept; a warning without polygons (-1) never */
+    c[0] = mk(false, 15.01f, "B5W");
+    c[1] = mk(false, -1.0f, "");
+    TEST_ASSERT_EQUAL_UINT8(0, wx_warn_select(c, 2));
+    c[0] = mk(false, 15.0f, "B5W");
+    TEST_ASSERT_EQUAL_UINT8(1, wx_warn_select(c, 1));
+    TEST_ASSERT_TRUE(c[0].nearest);
+    /* a stale nearest flag from an earlier call is recomputed */
+    c[0] = mk(true, 0.0f, "B4W");
+    c[0].nearest = true;
+    TEST_ASSERT_EQUAL_UINT8(1, wx_warn_select(c, 1));
+    TEST_ASSERT_FALSE(c[0].nearest);
+}
+
 static void test_meta(void)
 {
     wx_meta_t m = {.fetch_utc = T0, .lat = 59.95123, .lon = -24.6, .fc_analysis = T0 - 7000, .wv_analysis = 0,
@@ -178,6 +277,16 @@ static void test_meta(void)
     TEST_ASSERT_EQUAL_UINT8(2, r.n_files);
     TEST_ASSERT_EQUAL_INT8(-67, r.rssi);
     TEST_ASSERT_EQUAL_UINT32(123456, r.bytes);
+    TEST_ASSERT_EQUAL_UINT8(0, r.obs_ok);                /* older meta files without the keys */
+    m.obs_ok = 1;
+    m.obs_n = 5;
+    m.obs_utc = T0 - 900;
+    n = wx_meta_format(&m, b, sizeof b);
+    TEST_ASSERT_TRUE(n > 0 && n < 400);
+    TEST_ASSERT_TRUE(wx_meta_parse(b, &r));
+    TEST_ASSERT_EQUAL_UINT8(1, r.obs_ok);
+    TEST_ASSERT_EQUAL_UINT8(5, r.obs_n);
+    TEST_ASSERT_EQUAL_UINT32(T0 - 900, r.obs_utc);
     TEST_ASSERT_EQUAL_INT(-1, wx_meta_format(&m, b, 20));
     /* garbage and truncation are rejected, never half read */
     TEST_ASSERT_FALSE(wx_meta_parse("", &r));
@@ -194,10 +303,12 @@ int main(void)
     RUN_TEST(test_formats);
     RUN_TEST(test_window);
     RUN_TEST(test_url);
+    RUN_TEST(test_obs_request);
     RUN_TEST(test_names);
     RUN_TEST(test_days_and_retention);
     RUN_TEST(test_newest);
     RUN_TEST(test_misc);
+    RUN_TEST(test_warn_select);
     RUN_TEST(test_meta);
     return UNITY_END();
 }

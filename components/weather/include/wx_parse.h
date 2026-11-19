@@ -12,6 +12,8 @@
  *  - WX_KIND_WAVES: same format, 3 columns SigWaveHeight, WaveDirection, WavePeriod.
  *  - WX_KIND_CAP: one FMI CAP warning file (en-GB info), relevance for a position.
  *  - WX_KIND_RSS: FMI warnings RSS list, links of the sea warnings.
+ *  - WX_KIND_OBS: FMI station observations (multipointcoverage, 5 columns ws_10min, wg_10min, wd_10min,
+ *    t2m, p_sea, several stations): stations within a radius of the position, nearest first.
  * An HTTP 400 ExceptionReport is recognised for every kind (WX_ERR_EXCEPTION).
  * A file that ends before its root element closes is WX_ERR_TRUNCATED: never a partial result.
  */
@@ -30,7 +32,8 @@ typedef enum {
     WX_KIND_FORECAST = 0,
     WX_KIND_WAVES,
     WX_KIND_CAP,
-    WX_KIND_RSS
+    WX_KIND_RSS,
+    WX_KIND_OBS
 } wx_kind_t;
 
 typedef enum {
@@ -115,7 +118,17 @@ typedef struct {
     uint8_t  n_hit;             /**< hit areas stored in hit[] (<= WX_MAX_HIT_AREAS) */
     uint8_t  n_hit_total;       /**< hit areas found (may exceed WX_MAX_HIT_AREAS) */
     wx_hit_area_t hit[WX_MAX_HIT_AREAS];
+    /* Nearest area (F-WX-1a): over all areas of a SEA warning, the one closest to the position. */
+    float    near_km;           /**< 0 when the position is inside an area, else the distance to the nearest area edge;
+                                 *   -1 when no area polygon was seen (non-sea file, or no polygons) */
+    char     near_metarea[WX_METAREA_MAX];   /**< that area ("" when near_km < 0) */
+    char     near_name[WX_AREA_NAME_MAX];
+    bool     nearest;           /**< NOT set by the parser: the service sets it on a warning that is shown as
+                                 *   "nearest area" (no warning area contains the position) */
 } wx_cap_t;
+
+/** A nearest-area warning is kept when its area is within this distance (km) of the position. */
+#define WX_NEAR_KM 15.0f
 
 /* ---------------------------------------------------------------------------------------------
  * RSS list
@@ -129,6 +142,51 @@ typedef struct {
     uint8_t n_skipped_long;     /**< matching items whose link did not fit */
     char    link[WX_RSS_MAX_LINKS][WX_RSS_LINK_MAX];
 } wx_rss_t;
+
+/* ---------------------------------------------------------------------------------------------
+ * Station observations (WX_KIND_OBS)
+ * ------------------------------------------------------------------------------------------- */
+#define WX_OBS_MAX       12   /**< stations kept (nearest first) */
+#define WX_OBS_COLS      5
+#define WX_OBS_NAME_MAX  32   /**< bytes incl. NUL; cut at a UTF-8 boundary */
+#define WX_OBS_ROWS      8    /**< time steps per station the parser accepts (request: 5 at 10 min) */
+#define WX_OBS_TRACK     64   /**< stations inside the radius the parser can follow (more are counted, not kept) */
+#define WX_OBS_RADIUS_DEFAULT_NM 25.0f
+
+#define WX_OB_WS   0   /**< 10 min mean wind, m/s x10 */
+#define WX_OB_WG   1   /**< 10 min gust, m/s x10 */
+#define WX_OB_WD   2   /**< wind direction, degrees (from) */
+#define WX_OB_TEMP 3   /**< air temperature 2 m, deg C x10 */
+#define WX_OB_PRES 4   /**< sea level pressure, hPa x10 */
+
+typedef struct {
+    char     name[WX_OBS_NAME_MAX];  /**< e.g. "Hanko Tvärminne", UTF-8 */
+    uint32_t fmisid;                 /**< FMI station id (from gml:id "point-<fmisid>"), 0 = unknown */
+    float    lat, lon;               /**< WGS-84 degrees */
+    float    dist_nm;                /**< from the position given at init */
+    uint16_t bearing;                /**< degrees true, 0..359, from the position to the station */
+    uint8_t  missing;                /**< bit per field WX_OB_*: 1 = no valid value in any time step */
+    int16_t  v[WX_OBS_COLS];         /**< latest valid value of each field x scale (see WX_OB_*) */
+    uint32_t t[WX_OBS_COLS];         /**< UTC seconds of the time step that value belongs to */
+} wx_obs_station_t;
+
+typedef struct {
+    uint8_t  n;                      /**< stations in st[] (<= WX_OBS_MAX), nearest first */
+    uint8_t  n_total;                /**< stations inside the radius with any valid wind value (>= n; larger when more
+                                      *   than WX_OBS_MAX qualify) */
+    uint32_t obs_utc;                /**< newest time step of any value kept, 0 when n == 0 */
+    float    radius_nm;
+    wx_obs_station_t st[WX_OBS_MAX];
+} wx_obs_t;
+
+static inline bool wx_obs_has(const wx_obs_station_t *s, unsigned col) { return !((s->missing >> col) & 1u); }
+/** Physical value of a field (m/s, degrees, deg C, hPa), NAN when missing. */
+static inline float wx_obs_value(const wx_obs_station_t *s, unsigned col)
+{
+    static const float k_div[WX_OBS_COLS] = { 10.f, 10.f, 1.f, 10.f, 10.f };
+    if (col >= WX_OBS_COLS || !wx_obs_has(s, col)) return NAN;
+    return (float)s->v[col] / k_div[col];
+}
 
 /* ---------------------------------------------------------------------------------------------
  * Parser (state is private; the struct is public only so the caller can place it statically)
@@ -145,7 +203,7 @@ typedef struct {
     char     name[44];
     uint8_t  name_n;
     char     attr[12];
-    uint8_t  attr_n, attr_quote, attr_is_name, selfclose, elem;
+    uint8_t  attr_n, attr_quote, attr_is_name, attr_is_id, selfclose, elem;
     char     aval[24];
     uint8_t  aval_n, aval_over, bang_n, cd_brk, dash_n;
     char     bang[8];
@@ -161,16 +219,37 @@ typedef struct {
     uint16_t pos_tok, tup_tok, pos_rows, tup_rows;
     /* --- CAP / RSS --- */
     double   plat, plon;          /* the position being tested */
-    double   v_lat, f_lat, f_lon, p_lat, p_lon;
+    double   v_lon, v_lat, f_lat, f_lon, p_lat, p_lon;
+    double   kx;                  /* km per degree of longitude at the position (CAP distance) */
+    double   poly_d2, area_d2;    /* squared km: nearest edge of this polygon / of this area */
     uint8_t  poly_n, poly_in, area_hit, have_lat, in_item, title_match, have_link, link_long;
     char     pname[16];
     char     area_name[WX_AREA_NAME_MAX];
     char     area_code[WX_METAREA_MAX];
+    /* --- OBS (station observations) --- */
+    uint32_t obs_id;              /* fmisid of the point being read */
+    float    obs_radius;
+    int32_t  prev_lat5, prev_lon5;/* position of the previous row in gmlcov:positions (1e-5 deg) */
+    uint16_t obs_n_in;            /* stations inside the radius (also those beyond WX_OBS_TRACK) */
+    uint8_t  obs_npt, obs_ngrp, obs_cur_g, obs_prev_valid, obs_have_data;
     /* --- result --- */
     union {
         wx_series_t series;
         wx_cap_t    cap;
         wx_rss_t    rss;
+        struct {
+            wx_obs_t obs;
+            /* stations inside the radius (position in 1e-5 deg), flag bit0 = has a valid wind value */
+            int32_t  pt_lat[WX_OBS_TRACK], pt_lon[WX_OBS_TRACK];
+            uint8_t  pt_flag[WX_OBS_TRACK];
+            /* row groups of gmlcov:positions in the order they appear: station (index into pt_*), first row, rows */
+            uint8_t  g_pt[WX_OBS_TRACK];
+            uint16_t g_row0[WX_OBS_TRACK];
+            uint16_t g_n[WX_OBS_TRACK];
+            /* kept stations (same order as obs.st): index into pt_*, time of each of their rows */
+            uint8_t  k_pt[WX_OBS_MAX];
+            uint32_t k_t[WX_OBS_MAX][WX_OBS_ROWS];
+        } o;
     } r;
     char     errtext[WX_ERRTEXT_MAX];
 } wx_parser_t;
@@ -179,6 +258,15 @@ typedef struct {
  * Start a parse. lat/lon (WGS-84 degrees) are used by WX_KIND_CAP only (the BEST position).
  */
 void wx_parser_init(wx_parser_t *p, wx_kind_t kind, double lat, double lon);
+
+/** WX_KIND_OBS only: station radius in NM (default 25). Call after wx_parser_init, before the first feed. */
+void wx_parser_set_radius_nm(wx_parser_t *p, float nm);
+
+/**
+ * Great-circle distance (NM) and initial bearing (degrees true, 0..359) from point 1 to point 2.
+ * Exposed for the host tests and for the request bounding box helper.
+ */
+void wx_geo_dist_bearing(double lat1, double lon1, double lat2, double lon2, float *dist_nm, uint16_t *bearing);
 
 /**
  * Feed bytes. Returns WX_OK while the parse is healthy (result not yet valid) or the first error;
@@ -196,6 +284,7 @@ wx_status_t wx_parser_finish(wx_parser_t *p);
 const wx_series_t *wx_parser_series(const wx_parser_t *p);
 const wx_cap_t    *wx_parser_cap(const wx_parser_t *p);
 const wx_rss_t    *wx_parser_rss(const wx_parser_t *p);
+const wx_obs_t    *wx_parser_obs(const wx_parser_t *p);
 
 /** First ExceptionText of an ExceptionReport (truncated, UTF-8 safe), "" otherwise. */
 const char *wx_parser_error_text(const wx_parser_t *p);

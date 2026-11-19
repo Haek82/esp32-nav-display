@@ -1,11 +1,12 @@
 /**
  * @file app_weather.h
- * @brief Weather fetch service (wave 6, task W4; SPEC section 17, F-WX-1..4, F-WX-7).
+ * @brief Weather fetch service (wave 6, tasks W4, W6a; SPEC section 17, F-WX-1..4, F-WX-7).
  *
  * One low-priority task. When wx_en is on, router credentials are stored, an SD card is mounted and GNSS UTC and
  * a BEST position are valid, it fetches FMI data over the Wi-Fi station client (components/netsta, ONE Wi-Fi
- * session for all requests): MEPS point forecast, WAM wave forecast, the RSS list of warnings and each sea
- * CAP warning in it. Every response is streamed to /sdcard/weather/YYYY-MM-DD/<name>-HHMM.xml.part and fed to
+ * session for all requests): MEPS point forecast, WAM wave forecast, FMI station observations within the
+ * radius setting, the RSS list of warnings and each sea CAP warning in it that is a hit or has an area within
+ * 15 km of the position. Every response is streamed to /sdcard/weather/YYYY-MM-DD/<name>-HHMM.xml.part and fed to
  * the W5 parser at the same time; only a complete HTTP 200 that parses OK is renamed to its final name. The
  * last good forecast, waves and warnings are kept in PSRAM and are restored from the card after a restart.
  *
@@ -23,6 +24,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "sdkconfig.h"
 #include "wx_parse.h"
 
 #ifdef __cplusplus
@@ -60,11 +62,24 @@ typedef struct {
     uint32_t   waves_fetch_utc;
     bool       warn_known;       /**< warnings were fetched (or restored): n_warn == 0 then means "no FMI sea warning" */
     uint32_t   warn_fetch_utc;
-    uint8_t    n_warn;           /**< relevant sea warnings still in force now (expired ones are dropped on copy) */
+    /** Sea warnings to show now (F-WX-1a): expired ones are dropped, then wx_warn_select() applies the rule. If
+     *  the position is inside the area of at least one warning only those are listed (warn[i].relevant, near_km 0).
+     *  Otherwise the warnings of the nearest area within 15 km are listed with warn[i].nearest == true,
+     *  warn[i].near_km (distance to the area edge, km), warn[i].near_name (English area name) and near_metarea.
+     *  Nothing listed (n_warn == 0 with warn_known): "no FMI sea warning for this position". */
+    uint8_t    n_warn;
     wx_cap_t   warn[AW_MAX_WARN];
     uint8_t    n_sea_total;      /**< sea warnings FMI lists in total */
-    uint8_t    n_relevant;       /**< of them relevant for the position (before expiry filtering) */
+    uint8_t    n_relevant;       /**< of them shown for the position at fetch time (before expiry filtering) */
     bool       warn_partial;     /**< more sea warnings listed than the 6 links fetched */
+
+    /* Station observations (F-WX-1, F-WX-5): stations within the radius setting at fetch time, nearest first */
+    bool       have_obs;         /**< a fetch delivered observations (or they were restored); n may still be 0 */
+    wx_obs_t   obs;              /**< obs.n stations (<= 12, with wind), obs.n_total in radius with wind ("+N more"),
+                                  *   obs.obs_utc newest observation time, obs.radius_nm; per station name, fmisid,
+                                  *   dist_nm, bearing (deg true from the position to the station), v[]/t[]/missing */
+    uint32_t   obs_fetch_utc;    /**< the fetch that delivered obs (its age = now - this; obs.obs_utc is the data time) */
+    double     obs_lat, obs_lon; /**< position the observations were fetched for */
 
     /* Position the data was fetched for (BEST at that time) */
     bool       have_pos;
@@ -82,7 +97,7 @@ typedef struct {
     uint32_t   int_min_ever;     /**< internal RAM low-water mark after the last fetch (B) */
     uint32_t   int_free_low;     /**< lowest internal free during the last fetch (B) */
     uint8_t    n_req, n_req_ok;  /**< requests of the last fetch / of them OK */
-} aw_snapshot_t;                 /**< about 6 KB: keep it in PSRAM or static, not on a small stack */
+} aw_snapshot_t;                 /**< about 7.5 KB: keep it in PSRAM or static, not on a small stack */
 
 /** Start the task (call after the SD card is mounted and app_wifi_start()). Harmless without SD / settings. */
 void app_weather_start(void);
@@ -95,6 +110,12 @@ bool app_weather_get(aw_snapshot_t *out);
  * @return false when it cannot run now (state is not IDLE/OK/FAILED/LOW_RAM) or a fetch is already running.
  */
 bool app_weather_update_now(void);
+
+#if CONFIG_ND_WIFI_TEST
+/** TEST BUILD ONLY (console "wx pos <lat> <lon> <unix-utc>"): the weather service uses this position and a UTC clock
+ *  that runs on from utc_s instead of GNSS/BEST, so a fetch can be tried on the desk. Not available in the normal image. */
+void app_weather_test_inject(double lat, double lon, uint32_t utc_s);
+#endif
 
 #ifdef __cplusplus
 }

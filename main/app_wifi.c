@@ -10,6 +10,8 @@
  *   wifi testnb [https-url]      the same with the Victron BLE scan paused during the fetch
  *   wx status                    weather service state, data ages, warnings (W4)
  *   wx now                       "Update now": one weather fetch (needs wx_en on, router, SD, GNSS time and position)
+ *   wx pos <lat> <lon> <unix>    TEST ONLY: the weather service uses this position and this UTC (seconds, runs on)
+ *                                instead of GNSS; "wx pos off" returns to the real sources (W6a desk test)
  * Credentials are never printed or logged by the firmware. Your terminal may echo what you type:
  * use a monitor with local echo off, or the config.json "wifi" entry on the SD card instead. */
 #include "sdkconfig.h"
@@ -27,6 +29,7 @@ static int64_t utc_cb(void)
 #if CONFIG_ND_WIFI_TEST
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "esp_heap_caps.h"
@@ -132,7 +135,7 @@ static int con_getc(void)
 
 static void do_wx_status(void)
 {
-    static aw_snapshot_t s;      /* 6 KB: not on the console stack */
+    static aw_snapshot_t s;      /* 7.5 KB: not on the console stack */
     app_weather_get(&s);
     ESP_LOGI(TAG, "weather: %s; forecast %s (fetched UTC %u, analysis %u), waves %s, warnings %s (%u in force, %u relevant of %u); "
              "last OK UTC %u, next UTC %u, fails in a row %u; last fetch %u B in %u ms, RSSI %d, min internal free %u B",
@@ -141,8 +144,21 @@ static void do_wx_status(void)
              (unsigned)s.n_sea_total, (unsigned)s.last_ok_utc, (unsigned)s.next_fetch_utc, (unsigned)s.consecutive_fail,
              (unsigned)s.bytes, (unsigned)s.duration_ms, s.rssi, (unsigned)s.int_min_ever);
     for (unsigned i = 0; i < s.n_warn; i++) {
-        ESP_LOGI(TAG, "  warning %u: %s %s %s, wind %d m/s, wave %d dm: %s", i, s.warn[i].event_code, s.warn[i].severity,
-                 s.warn[i].color, s.warn[i].wind_ms, s.warn[i].wave_dm, s.warn[i].headline);
+        ESP_LOGI(TAG, "  warning %u: %s %s %s, wind %d m/s, wave %d dm: %s%s", i, s.warn[i].event_code, s.warn[i].severity,
+                 s.warn[i].color, s.warn[i].wind_ms, s.warn[i].wave_dm, s.warn[i].headline,
+                 s.warn[i].nearest ? " [NEAREST AREA]" : "");
+        ESP_LOGI(TAG, "    nearest area %s (%s) %.1f km, hit areas %u", s.warn[i].near_metarea, s.warn[i].near_name,
+                 (double)s.warn[i].near_km, (unsigned)s.warn[i].n_hit);
+    }
+    ESP_LOGI(TAG, "observations: %s, fetched UTC %u, data UTC %u, %u station(s) listed, %u with wind in %u NM",
+             s.have_obs ? "yes" : "no", (unsigned)s.obs_fetch_utc, (unsigned)s.obs.obs_utc, (unsigned)s.obs.n,
+             (unsigned)s.obs.n_total, (unsigned)s.obs.radius_nm);
+    for (unsigned i = 0; i < s.obs.n; i++) {
+        const wx_obs_station_t *o = &s.obs.st[i];
+        ESP_LOGI(TAG, "  %-24s %2u %5.1f NM %03u: wind %.1f gust %.1f m/s dir %.0f, %.1f C, %.1f hPa", o->name,
+                 (unsigned)o->fmisid % 100, (double)o->dist_nm, (unsigned)o->bearing, (double)wx_obs_value(o, WX_OB_WS),
+                 (double)wx_obs_value(o, WX_OB_WG), (double)wx_obs_value(o, WX_OB_WD),
+                 (double)wx_obs_value(o, WX_OB_TEMP), (double)wx_obs_value(o, WX_OB_PRES));
     }
 }
 
@@ -166,8 +182,8 @@ static void console_task(void *arg)
         }
         line[n] = '\0';
         n = 0;
-        char *t[4];
-        int k = tokenize(line, t, 4);
+        char *t[6];
+        int k = tokenize(line, t, 6);
         if (k >= 1 && strcmp(t[0], "wifi") == 0) {
             if (k >= 3 && strcmp(t[1], "set") == 0) {
                 nd_err_t e = set_put_wifi(t[2], k >= 4 ? t[3] : "");
@@ -204,6 +220,15 @@ static void console_task(void *arg)
         if (k >= 2 && strcmp(t[0], "wx") == 0) {
             if (strcmp(t[1], "status") == 0) {
                 do_wx_status();
+            } else if (strcmp(t[1], "pos") == 0) {
+                if (k >= 5) {
+                    app_weather_test_inject(strtod(t[2], NULL), strtod(t[3], NULL), (uint32_t)strtoul(t[4], NULL, 10));
+                    ESP_LOGI(TAG, "weather test position %.4f %.4f, UTC %lu injected", strtod(t[2], NULL), strtod(t[3], NULL),
+                             strtoul(t[4], NULL, 10));
+                } else {
+                    app_weather_test_inject(0, 0, 0);
+                    ESP_LOGI(TAG, "weather test position off");
+                }
             } else if (strcmp(t[1], "now") == 0) {
                 ESP_LOGI(TAG, "weather update now: %s", app_weather_update_now() ? "requested" : "not possible now (see wx status)");
             }
