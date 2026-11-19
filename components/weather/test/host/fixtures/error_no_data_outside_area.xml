@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ExceptionReport xmlns="http://www.opengis.net/ows/1.1"
+		 xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:schemaLocation="http://www.opengis.net/ows/1.1 http://schemas.opengis.net/ows/1.1.0/owsExceptionReport.xsd"
+  version="2.0.0" xml:lang="eng">
+
+
+  <Exception exceptionCode="OperationParsingFailed">
+    <ExceptionText>No data available for &apos;-30,45&apos;!</ExceptionText>
+    <ExceptionText>URI: /wfs?endtime=2026-11-19T23%3A00%3A00Z&amp;latlon=45.0%2C-30.0&amp;parameters=Temperature&amp;request=getFeature&amp;service=WFS&amp;storedquery_id=fmi%3A%3Aforecast%3A%3Ameps%3A%3Asurface%3A%3Apoint%3A%3Asimple&amp;timestep=60&amp;version=2.0.0</ExceptionText>
+    
+  </Exception>
+
+</ExceptionReport>

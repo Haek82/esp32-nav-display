@@ -1,0 +1,2862 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<wfs:FeatureCollection
+  timeStamp="2026-11-19T19:45:23Z"
+  numberReturned="219"
+  numberMatched="219"
+      xmlns:wfs="http://www.opengis.net/wfs/2.0"
+    xmlns:gml="http://www.opengis.net/gml/3.2"
+    xmlns:BsWfs="http://xml.fmi.fi/schema/wfs/2.0"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.opengis.net/wfs/2.0 http://schemas.opengis.net/wfs/2.0/wfs.xsd
+                        http://xml.fmi.fi/schema/wfs/2.0 https://xml.fmi.fi/schema/wfs/2.0/fmi_wfs_simplefeature.xsd"
+>
+  	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.1.1">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.1.1" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-19T20:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>SigWaveHeight</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>1.209</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.1.2">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.1.2" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-19T20:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WaveDirection</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>168</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.1.3">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.1.3" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-19T20:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WavePeriod</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>4</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.2.1">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.2.1" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-19T21:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>SigWaveHeight</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>1.135</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.2.2">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.2.2" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-19T21:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WaveDirection</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>150</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.2.3">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.2.3" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-19T21:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WavePeriod</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>5</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.3.1">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.3.1" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-19T22:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>SigWaveHeight</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>1.076</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.3.2">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.3.2" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-19T22:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WaveDirection</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>193</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.3.3">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.3.3" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-19T22:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WavePeriod</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>5</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.4.1">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.4.1" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-19T23:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>SigWaveHeight</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>0.922</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.4.2">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.4.2" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-19T23:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WaveDirection</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>192</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.4.3">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.4.3" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-19T23:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WavePeriod</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>5</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.5.1">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.5.1" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-20T00:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>SigWaveHeight</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>0.754</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.5.2">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.5.2" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-20T00:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WaveDirection</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>201</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.5.3">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.5.3" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-20T00:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WavePeriod</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>4</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.6.1">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.6.1" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-20T01:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>SigWaveHeight</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>0.653</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.6.2">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.6.2" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-20T01:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WaveDirection</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>203</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.6.3">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.6.3" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-20T01:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WavePeriod</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>4</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.7.1">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.7.1" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-20T02:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>SigWaveHeight</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>0.599</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.7.2">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.7.2" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-20T02:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WaveDirection</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>217</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.7.3">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.7.3" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-20T02:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WavePeriod</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>4</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.8.1">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.8.1" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-20T03:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>SigWaveHeight</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>0.611</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.8.2">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.8.2" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-20T03:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WaveDirection</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>222</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.8.3">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.8.3" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-20T03:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WavePeriod</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>4</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.9.1">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.9.1" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-20T04:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>SigWaveHeight</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>0.602</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.9.2">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.9.2" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-20T04:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WaveDirection</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>226</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.9.3">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.9.3" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-20T04:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WavePeriod</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>4</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.10.1">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.10.1" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-20T05:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>SigWaveHeight</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>0.575</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.10.2">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.10.2" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-20T05:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WaveDirection</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>228</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.10.3">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.10.3" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-20T05:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WavePeriod</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>4</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.11.1">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.11.1" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-20T06:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>SigWaveHeight</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>0.577</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.11.2">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.11.2" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-20T06:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WaveDirection</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>210</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.11.3">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.11.3" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-20T06:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WavePeriod</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>4</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.12.1">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.12.1" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-20T07:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>SigWaveHeight</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>0.651</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.12.2">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.12.2" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-20T07:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WaveDirection</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>165</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.12.3">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.12.3" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-20T07:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WavePeriod</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>3</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.13.1">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.13.1" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-20T08:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>SigWaveHeight</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>0.756</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.13.2">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.13.2" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-20T08:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WaveDirection</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>157</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.13.3">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.13.3" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-20T08:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WavePeriod</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>4</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.14.1">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.14.1" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-20T09:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>SigWaveHeight</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>0.781</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.14.2">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.14.2" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-20T09:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WaveDirection</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>152</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.14.3">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.14.3" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-20T09:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WavePeriod</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>4</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.15.1">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.15.1" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-20T10:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>SigWaveHeight</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>0.768</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.15.2">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.15.2" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-20T10:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WaveDirection</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>150</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.15.3">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.15.3" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-20T10:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WavePeriod</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>4</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.16.1">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.16.1" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-20T11:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>SigWaveHeight</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>0.754</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.16.2">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.16.2" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-20T11:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WaveDirection</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>147</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.16.3">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.16.3" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-20T11:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WavePeriod</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>4</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.17.1">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.17.1" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-20T12:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>SigWaveHeight</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>0.718</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.17.2">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.17.2" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-20T12:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WaveDirection</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>143</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.17.3">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.17.3" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-20T12:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WavePeriod</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>4</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.18.1">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.18.1" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-20T13:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>SigWaveHeight</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>0.724</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.18.2">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.18.2" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-20T13:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WaveDirection</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>140</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.18.3">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.18.3" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-20T13:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WavePeriod</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>4</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.19.1">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.19.1" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-20T14:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>SigWaveHeight</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>0.751</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.19.2">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.19.2" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-20T14:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WaveDirection</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>124</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.19.3">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.19.3" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-20T14:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WavePeriod</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>4</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.20.1">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.20.1" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-20T15:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>SigWaveHeight</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>0.749</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.20.2">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.20.2" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-20T15:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WaveDirection</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>127</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.20.3">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.20.3" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-20T15:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WavePeriod</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>4</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.21.1">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.21.1" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-20T16:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>SigWaveHeight</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>0.764</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.21.2">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.21.2" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-20T16:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WaveDirection</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>145</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.21.3">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.21.3" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-20T16:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WavePeriod</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>4</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.22.1">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.22.1" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-20T17:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>SigWaveHeight</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>0.743</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.22.2">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.22.2" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-20T17:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WaveDirection</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>136</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.22.3">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.22.3" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-20T17:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WavePeriod</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>4</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.23.1">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.23.1" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-20T18:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>SigWaveHeight</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>0.766</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.23.2">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.23.2" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-20T18:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WaveDirection</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>190</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.23.3">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.23.3" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-20T18:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WavePeriod</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>4</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.24.1">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.24.1" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-20T19:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>SigWaveHeight</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>1.119</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.24.2">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.24.2" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-20T19:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WaveDirection</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>207</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.24.3">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.24.3" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-20T19:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WavePeriod</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>5</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.25.1">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.25.1" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-20T20:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>SigWaveHeight</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>1.434</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.25.2">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.25.2" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-20T20:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WaveDirection</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>214</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.25.3">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.25.3" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-20T20:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WavePeriod</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>5</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.26.1">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.26.1" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-20T21:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>SigWaveHeight</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>1.432</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.26.2">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.26.2" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-20T21:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WaveDirection</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>221</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.26.3">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.26.3" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-20T21:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WavePeriod</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>6</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.27.1">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.27.1" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-20T22:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>SigWaveHeight</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>1.325</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.27.2">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.27.2" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-20T22:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WaveDirection</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>223</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.27.3">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.27.3" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-20T22:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WavePeriod</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>5</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.28.1">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.28.1" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-20T23:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>SigWaveHeight</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>1.197</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.28.2">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.28.2" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-20T23:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WaveDirection</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>226</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.28.3">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.28.3" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-20T23:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WavePeriod</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>5</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.29.1">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.29.1" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-21T00:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>SigWaveHeight</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>1.119</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.29.2">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.29.2" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-21T00:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WaveDirection</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>229</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.29.3">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.29.3" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-21T00:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WavePeriod</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>5</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.30.1">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.30.1" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-21T01:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>SigWaveHeight</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>1.076</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.30.2">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.30.2" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-21T01:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WaveDirection</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>230</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.30.3">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.30.3" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-21T01:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WavePeriod</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>5</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.31.1">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.31.1" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-21T02:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>SigWaveHeight</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>1.032</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.31.2">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.31.2" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-21T02:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WaveDirection</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>224</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.31.3">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.31.3" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-21T02:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WavePeriod</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>5</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.32.1">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.32.1" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-21T03:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>SigWaveHeight</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>0.987</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.32.2">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.32.2" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-21T03:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WaveDirection</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>225</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.32.3">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.32.3" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-21T03:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WavePeriod</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>5</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.33.1">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.33.1" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-21T04:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>SigWaveHeight</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>0.897</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.33.2">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.33.2" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-21T04:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WaveDirection</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>227</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.33.3">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.33.3" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-21T04:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WavePeriod</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>5</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.34.1">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.34.1" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-21T05:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>SigWaveHeight</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>0.801</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.34.2">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.34.2" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-21T05:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WaveDirection</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>230</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.34.3">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.34.3" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-21T05:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WavePeriod</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>5</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.35.1">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.35.1" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-21T06:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>SigWaveHeight</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>0.766</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.35.2">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.35.2" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-21T06:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WaveDirection</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>233</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.35.3">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.35.3" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-21T06:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WavePeriod</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>5</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.36.1">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.36.1" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-21T07:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>SigWaveHeight</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>0.742</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.36.2">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.36.2" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-21T07:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WaveDirection</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>234</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.36.3">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.36.3" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-21T07:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WavePeriod</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>5</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.37.1">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.37.1" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-21T08:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>SigWaveHeight</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>0.713</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.37.2">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.37.2" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-21T08:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WaveDirection</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>235</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.37.3">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.37.3" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-21T08:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WavePeriod</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>5</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.38.1">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.38.1" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-21T09:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>SigWaveHeight</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>0.713</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.38.2">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.38.2" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-21T09:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WaveDirection</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>209</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.38.3">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.38.3" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-21T09:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WavePeriod</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>4</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.39.1">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.39.1" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-21T10:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>SigWaveHeight</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>0.683</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.39.2">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.39.2" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-21T10:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WaveDirection</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>207</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.39.3">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.39.3" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-21T10:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WavePeriod</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>4</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.40.1">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.40.1" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-21T11:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>SigWaveHeight</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>0.643</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.40.2">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.40.2" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-21T11:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WaveDirection</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>206</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.40.3">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.40.3" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-21T11:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WavePeriod</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>4</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.41.1">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.41.1" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-21T12:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>SigWaveHeight</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>0.61</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.41.2">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.41.2" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-21T12:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WaveDirection</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>206</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.41.3">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.41.3" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-21T12:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WavePeriod</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>4</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.42.1">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.42.1" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-21T13:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>SigWaveHeight</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>0.572</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.42.2">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.42.2" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-21T13:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WaveDirection</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>155</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.42.3">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.42.3" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-21T13:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WavePeriod</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>4</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.43.1">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.43.1" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-21T14:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>SigWaveHeight</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>0.57</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.43.2">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.43.2" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-21T14:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WaveDirection</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>146</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.43.3">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.43.3" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-21T14:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WavePeriod</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>3</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.44.1">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.44.1" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-21T15:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>SigWaveHeight</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>0.574</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.44.2">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.44.2" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-21T15:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WaveDirection</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>139</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.44.3">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.44.3" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-21T15:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WavePeriod</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>3</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.45.1">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.45.1" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-21T16:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>SigWaveHeight</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>0.629</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.45.2">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.45.2" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-21T16:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WaveDirection</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>130</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.45.3">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.45.3" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-21T16:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WavePeriod</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>3</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.46.1">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.46.1" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-21T17:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>SigWaveHeight</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>0.709</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.46.2">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.46.2" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-21T17:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WaveDirection</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>113</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.46.3">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.46.3" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-21T17:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WavePeriod</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>4</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.47.1">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.47.1" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-21T18:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>SigWaveHeight</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>0.753</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.47.2">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.47.2" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-21T18:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WaveDirection</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>105</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.47.3">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.47.3" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-21T18:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WavePeriod</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>4</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.48.1">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.48.1" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-21T19:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>SigWaveHeight</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>0.75</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.48.2">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.48.2" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-21T19:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WaveDirection</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>96</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.48.3">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.48.3" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-21T19:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WavePeriod</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>4</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.49.1">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.49.1" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-21T20:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>SigWaveHeight</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>0.742</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.49.2">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.49.2" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-21T20:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WaveDirection</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>95</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.49.3">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.49.3" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-21T20:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WavePeriod</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>4</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.50.1">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.50.1" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-21T21:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>SigWaveHeight</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>0.793</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.50.2">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.50.2" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-21T21:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WaveDirection</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>94</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.50.3">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.50.3" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-21T21:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WavePeriod</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>4</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.51.1">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.51.1" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-21T22:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>SigWaveHeight</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>0.828</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.51.2">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.51.2" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-21T22:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WaveDirection</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>88</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.51.3">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.51.3" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-21T22:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WavePeriod</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>4</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.52.1">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.52.1" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-21T23:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>SigWaveHeight</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>0.916</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.52.2">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.52.2" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-21T23:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WaveDirection</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>78</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.52.3">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.52.3" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-21T23:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WavePeriod</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>4</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.53.1">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.53.1" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-22T00:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>SigWaveHeight</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>0.943</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.53.2">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.53.2" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-22T00:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WaveDirection</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>70</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.53.3">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.53.3" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-22T00:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WavePeriod</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>4</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.54.1">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.54.1" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-22T01:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>SigWaveHeight</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>0.934</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.54.2">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.54.2" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-22T01:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WaveDirection</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>84</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.54.3">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.54.3" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-22T01:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WavePeriod</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>4</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.55.1">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.55.1" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-22T02:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>SigWaveHeight</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>0.945</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.55.2">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.55.2" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-22T02:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WaveDirection</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>82</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.55.3">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.55.3" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-22T02:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WavePeriod</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>4</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.56.1">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.56.1" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-22T03:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>SigWaveHeight</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>0.991</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.56.2">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.56.2" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-22T03:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WaveDirection</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>78</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.56.3">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.56.3" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-22T03:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WavePeriod</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>4</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.57.1">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.57.1" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-22T04:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>SigWaveHeight</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>0.984</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.57.2">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.57.2" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-22T04:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WaveDirection</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>76</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.57.3">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.57.3" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-22T04:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WavePeriod</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>4</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.58.1">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.58.1" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-22T05:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>SigWaveHeight</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>0.914</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.58.2">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.58.2" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-22T05:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WaveDirection</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>79</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.58.3">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.58.3" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-22T05:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WavePeriod</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>4</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.59.1">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.59.1" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-22T06:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>SigWaveHeight</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>0.879</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.59.2">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.59.2" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-22T06:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WaveDirection</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>80</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.59.3">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.59.3" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-22T06:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WavePeriod</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>4</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.60.1">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.60.1" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-22T07:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>SigWaveHeight</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>NaN</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.60.2">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.60.2" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-22T07:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WaveDirection</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>NaN</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.60.3">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.60.3" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-22T07:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WavePeriod</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>NaN</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.61.1">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.61.1" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-22T08:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>SigWaveHeight</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>NaN</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.61.2">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.61.2" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-22T08:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WaveDirection</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>NaN</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.61.3">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.61.3" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-22T08:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WavePeriod</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>NaN</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.62.1">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.62.1" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-22T09:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>SigWaveHeight</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>NaN</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.62.2">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.62.2" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-22T09:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WaveDirection</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>NaN</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.62.3">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.62.3" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-22T09:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WavePeriod</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>NaN</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.63.1">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.63.1" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-22T10:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>SigWaveHeight</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>NaN</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.63.2">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.63.2" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-22T10:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WaveDirection</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>NaN</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.63.3">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.63.3" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-22T10:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WavePeriod</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>NaN</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.64.1">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.64.1" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-22T11:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>SigWaveHeight</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>NaN</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.64.2">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.64.2" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-22T11:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WaveDirection</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>NaN</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.64.3">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.64.3" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-22T11:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WavePeriod</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>NaN</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.65.1">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.65.1" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-22T12:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>SigWaveHeight</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>NaN</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.65.2">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.65.2" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-22T12:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WaveDirection</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>NaN</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.65.3">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.65.3" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-22T12:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WavePeriod</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>NaN</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.66.1">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.66.1" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-22T13:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>SigWaveHeight</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>NaN</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.66.2">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.66.2" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-22T13:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WaveDirection</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>NaN</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.66.3">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.66.3" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-22T13:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WavePeriod</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>NaN</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.67.1">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.67.1" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-22T14:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>SigWaveHeight</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>NaN</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.67.2">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.67.2" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-22T14:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WaveDirection</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>NaN</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.67.3">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.67.3" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-22T14:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WavePeriod</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>NaN</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.68.1">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.68.1" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-22T15:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>SigWaveHeight</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>NaN</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.68.2">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.68.2" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-22T15:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WaveDirection</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>NaN</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.68.3">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.68.3" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-22T15:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WavePeriod</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>NaN</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.69.1">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.69.1" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-22T16:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>SigWaveHeight</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>NaN</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.69.2">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.69.2" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-22T16:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WaveDirection</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>NaN</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.69.3">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.69.3" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-22T16:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WavePeriod</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>NaN</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.70.1">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.70.1" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-22T17:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>SigWaveHeight</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>NaN</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.70.2">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.70.2" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-22T17:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WaveDirection</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>NaN</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.70.3">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.70.3" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-22T17:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WavePeriod</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>NaN</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.71.1">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.71.1" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-22T18:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>SigWaveHeight</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>NaN</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.71.2">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.71.2" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-22T18:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WaveDirection</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>NaN</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.71.3">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.71.3" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-22T18:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WavePeriod</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>NaN</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.72.1">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.72.1" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-22T19:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>SigWaveHeight</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>NaN</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.72.2">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.72.2" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-22T19:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WaveDirection</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>NaN</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.72.3">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.72.3" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-22T19:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WavePeriod</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>NaN</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.73.1">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.73.1" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-22T20:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>SigWaveHeight</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>NaN</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.73.2">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.73.2" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-22T20:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WaveDirection</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>NaN</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+	<wfs:member>
+            <BsWfs:BsWfsElement gml:id="BsWfsElement.1.73.3">
+                <BsWfs:Location>
+                    <gml:Point gml:id="BsWfsElementP.1.73.3" srsDimension="2" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+                        <gml:pos>59.95000 24.60000 </gml:pos>
+                    </gml:Point>
+                </BsWfs:Location>
+                <BsWfs:Time>2026-11-22T20:00:00Z</BsWfs:Time>
+                <BsWfs:ParameterName>WavePeriod</BsWfs:ParameterName>
+                <BsWfs:ParameterValue>NaN</BsWfs:ParameterValue>
+            </BsWfs:BsWfsElement>
+	</wfs:member>
+	
+
+</wfs:FeatureCollection>

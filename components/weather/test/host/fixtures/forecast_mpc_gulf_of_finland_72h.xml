@@ -1,0 +1,265 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<wfs:FeatureCollection
+    timeStamp="2026-11-19T19:45:22Z"
+    numberMatched="1"
+    numberReturned="1"
+    xmlns:wfs="http://www.opengis.net/wfs/2.0"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xmlns:xlink="http://www.w3.org/1999/xlink"
+    xmlns:om="http://www.opengis.net/om/2.0"
+    xmlns:omso="http://inspire.ec.europa.eu/schemas/omso/3.0"
+    xmlns:ompr="http://inspire.ec.europa.eu/schemas/ompr/3.0"
+    xmlns:gml="http://www.opengis.net/gml/3.2"
+    xmlns:gmd="http://www.isotc211.org/2005/gmd"
+    xmlns:gco="http://www.isotc211.org/2005/gco"
+    xmlns:swe="http://www.opengis.net/swe/2.0"
+    xmlns:gmlcov="http://www.opengis.net/gmlcov/1.0"
+    xmlns:sam="http://www.opengis.net/sampling/2.0"
+    xmlns:sams="http://www.opengis.net/samplingSpatial/2.0"
+    xmlns:target="http://xml.fmi.fi/namespace/om/atmosphericfeatures/1.1"
+    xsi:schemaLocation="http://www.opengis.net/wfs/2.0 http://schemas.opengis.net/wfs/2.0/wfs.xsd
+    http://www.opengis.net/gmlcov/1.0 http://schemas.opengis.net/gmlcov/1.0/gmlcovAll.xsd
+    http://www.opengis.net/sampling/2.0 http://schemas.opengis.net/sampling/2.0/samplingFeature.xsd
+    http://www.opengis.net/samplingSpatial/2.0 http://schemas.opengis.net/samplingSpatial/2.0/spatialSamplingFeature.xsd
+    http://www.opengis.net/swe/2.0 http://schemas.opengis.net/sweCommon/2.0/swe.xsd
+    http://inspire.ec.europa.eu/schemas/omso/3.0 https://inspire.ec.europa.eu/schemas/omso/3.0/SpecialisedObservations.xsd
+    http://inspire.ec.europa.eu/schemas/ompr/3.0 https://inspire.ec.europa.eu/schemas/ompr/3.0/Processes.xsd
+    http://xml.fmi.fi/namespace/om/atmosphericfeatures/1.1 https://xml.fmi.fi/schema/om/atmosphericfeatures/1.1/atmosphericfeatures.xsd">
+
+    <wfs:member>
+        <omso:GridSeriesObservation gml:id="WFS-VR_FgpF9ULz.L4s3bywXWQyEcMmJTowt4WbbpdOs2_llx4efR0625eHN0659eWbDjyunXDfp3dHTrb12dNPDfp3dMe_tl5Yc.WFpYsufTuqaduW1V_CrZsFU0RjY.XOtSLQpx3TpozZNmdl3ZKmnbltVfwq2zBVNEcGbTuyTsuHll59K2HZpySGZny79OTnWY2atWjlu6NeXz338sl_f2y8u_LT0w4tmWJpbMvbLsqeeGWpmbN.PDsy1qZtN.NJXdemZw1tuHxE08.mHdjy0rV0IDW26efPTuz1MvjpWNOwzmVt35MuyvjRh5bd.7Tlv88eHdk07sPbThv8.vLNhx5WVww8sO2tavp3ZKfDLlyTadaFfTuyR.vPpW1X07skTTyy4.mnfurQocsvPn15Za3qHLLj08NPTD0079zHRWtUy7eGXlh6deWVuc.m_llyceuXl5v6cld4WbbpdOs2_llx4efR0625eHN0659eWbDjyunXDfp3dHTrb12dNPDfp3dMe_tl5Yc.VodNO3LT6ZeE_ITQ6aduW1v3ZaxqtSGA-">
+	                 <om:phenomenonTime>
+                <gml:TimePeriod gml:id="time-interval-1-1">
+                    <gml:beginPosition>2026-11-19T20:00:00Z</gml:beginPosition>
+                    <gml:endPosition>2026-11-22T20:00:00Z</gml:endPosition>
+                </gml:TimePeriod>
+            </om:phenomenonTime>
+            <om:resultTime>
+                <gml:TimeInstant gml:id="time-1-1">
+                    <gml:timePosition>2026-11-19T18:03:54Z</gml:timePosition>
+                </gml:TimeInstant>
+            </om:resultTime>
+
+	    <om:procedure xlink:href="http://xml.fmi.fi/inspire/process/harmonie_scandinavia_surface"/>
+            <om:parameter>
+                <om:NamedValue>
+                    <om:name xlink:href="http://xml.fmi.fi/inspire/process/harmonie_scandinavia_surface"/>
+                    <om:value>
+                        <gml:TimeInstant gml:id="analysis-time-1-1">
+                            <gml:timePosition>2026-11-19T15:00:00Z</gml:timePosition>
+                        </gml:TimeInstant>
+                    </om:value>
+                </om:NamedValue>
+            </om:parameter>
+            <om:observedProperty  xlink:href="https://opendata.fmi.fi/meta?observableProperty=forecast&amp;param=WindSpeedMS,WindGust,WindDirection,Pressure,Precipitation1h,Temperature&amp;language=eng"/>
+	                <om:featureOfInterest>
+                <sams:SF_SpatialSamplingFeature gml:id="enn-s-1-1-">
+          <sam:sampledFeature>
+		<target:LocationCollection gml:id="sampled-target-1-1">
+		    <target:member>
+		    <target:Location gml:id="forloc-geoid-655497-pos">
+		        <gml:identifier codeSpace="http://xml.fmi.fi/namespace/stationcode/geoid">655497</gml:identifier>
+			<gml:name codeSpace="http://xml.fmi.fi/namespace/locationcode/name">Juktisgrund</gml:name>
+			<gml:name codeSpace="http://xml.fmi.fi/namespace/locationcode/geoid">655497</gml:name>
+			<target:representativePoint xlink:href="#point-655497"/>
+			<target:country codeSpace="http://xml.fmi.fi/namespace/location/country">Finland</target:country>
+			<target:timezone>Europe/Helsinki</target:timezone>
+			<target:region codeSpace="http://xml.fmi.fi/namespace/location/region">Kirkkonummi</target:region>	   			
+		    </target:Location></target:member>
+		</target:LocationCollection>
+ 	   </sam:sampledFeature>
+                <sams:shape>
+                    <gml:MultiPoint gml:id="sf-1-1-">
+                        <gml:pointMembers>	
+                           <gml:Point gml:id="point-655497" srsName="http://www.opengis.net/def/crs/EPSG/0/4326" srsDimension="2">
+                               <gml:name>Juktisgrund</gml:name>
+                               <gml:pos>59.95000 24.60000 </gml:pos>
+                           </gml:Point>
+                        </gml:pointMembers>
+                    </gml:MultiPoint>
+                </sams:shape>
+            </sams:SF_SpatialSamplingFeature>
+        </om:featureOfInterest>
+              <om:result>
+        <gmlcov:MultiPointCoverage gml:id="mpcv-1-1">
+          <gml:domainSet>
+            <gmlcov:SimpleMultiPoint gml:id="mp-1-1" srsName="http://xml.fmi.fi/gml/crs/compoundCRS.php?crs=4326&amp;time=unixtime" srsDimension="3">
+              <gmlcov:positions>
+                59.95000 24.60000  1795118400
+                59.95000 24.60000  1795122000
+                59.95000 24.60000  1795125600
+                59.95000 24.60000  1795129200
+                59.95000 24.60000  1795132800
+                59.95000 24.60000  1795136400
+                59.95000 24.60000  1795140000
+                59.95000 24.60000  1795143600
+                59.95000 24.60000  1795147200
+                59.95000 24.60000  1795150800
+                59.95000 24.60000  1795154400
+                59.95000 24.60000  1795158000
+                59.95000 24.60000  1795161600
+                59.95000 24.60000  1795165200
+                59.95000 24.60000  1795168800
+                59.95000 24.60000  1795172400
+                59.95000 24.60000  1795176000
+                59.95000 24.60000  1795179600
+                59.95000 24.60000  1795183200
+                59.95000 24.60000  1795186800
+                59.95000 24.60000  1795190400
+                59.95000 24.60000  1795194000
+                59.95000 24.60000  1795197600
+                59.95000 24.60000  1795201200
+                59.95000 24.60000  1795204800
+                59.95000 24.60000  1795208400
+                59.95000 24.60000  1795212000
+                59.95000 24.60000  1795215600
+                59.95000 24.60000  1795219200
+                59.95000 24.60000  1795222800
+                59.95000 24.60000  1795226400
+                59.95000 24.60000  1795230000
+                59.95000 24.60000  1795233600
+                59.95000 24.60000  1795237200
+                59.95000 24.60000  1795240800
+                59.95000 24.60000  1795244400
+                59.95000 24.60000  1795248000
+                59.95000 24.60000  1795251600
+                59.95000 24.60000  1795255200
+                59.95000 24.60000  1795258800
+                59.95000 24.60000  1795262400
+                59.95000 24.60000  1795266000
+                59.95000 24.60000  1795269600
+                59.95000 24.60000  1795273200
+                59.95000 24.60000  1795276800
+                59.95000 24.60000  1795280400
+                59.95000 24.60000  1795284000
+                59.95000 24.60000  1795287600
+                59.95000 24.60000  1795291200
+                59.95000 24.60000  1795294800
+                59.95000 24.60000  1795298400
+                59.95000 24.60000  1795302000
+                59.95000 24.60000  1795305600
+                59.95000 24.60000  1795309200
+                59.95000 24.60000  1795312800
+                59.95000 24.60000  1795316400
+                59.95000 24.60000  1795320000
+                59.95000 24.60000  1795323600
+                59.95000 24.60000  1795327200
+                59.95000 24.60000  1795330800
+                59.95000 24.60000  1795334400
+                59.95000 24.60000  1795338000
+                59.95000 24.60000  1795341600
+                59.95000 24.60000  1795345200
+                59.95000 24.60000  1795348800
+                59.95000 24.60000  1795352400
+                59.95000 24.60000  1795356000
+                59.95000 24.60000  1795359600
+                59.95000 24.60000  1795363200
+                59.95000 24.60000  1795366800
+                59.95000 24.60000  1795370400
+                59.95000 24.60000  1795374000
+                59.95000 24.60000  1795377600
+                </gmlcov:positions>
+            </gmlcov:SimpleMultiPoint>
+          </gml:domainSet>
+          <gml:rangeSet>
+            <gml:DataBlock>
+              <gml:rangeParameters/>
+              <gml:doubleOrNilReasonTupleList>
+                8.87 12.2 182.0 984.8 0.0 6.9 
+                9.36 12.1 189.0 985.0 0.1 7.2 
+                10.28 13.5 246.0 985.9 0.1 6.5 
+                8.3 12.9 253.0 986.6 0.0 6.0 
+                5.71 10.6 256.0 987.0 0.0 6.0 
+                3.64 7.4 276.0 987.6 0.0 5.8 
+                0.7 4.9 325.0 987.9 0.0 5.5 
+                4.71 6.2 192.0 987.9 0.0 6.7 
+                6.22 8.3 172.0 987.7 0.0 6.7 
+                6.07 8.8 170.0 987.7 0.0 6.6 
+                6.13 8.0 150.0 987.6 0.1 6.4 
+                6.0 8.4 152.0 987.7 0.3 6.5 
+                7.48 9.5 141.0 987.6 0.5 6.1 
+                7.4 9.6 148.0 987.3 0.9 5.8 
+                6.91 9.4 139.0 987.0 0.7 5.9 
+                7.72 10.1 144.0 986.7 0.7 6.1 
+                8.4 10.7 136.0 986.5 0.9 6.2 
+                8.97 11.6 142.0 986.4 1.2 5.9 
+                8.33 11.4 152.0 986.3 0.8 5.7 
+                7.8 10.6 165.0 986.2 0.4 5.5 
+                7.36 10.0 185.0 986.3 0.2 5.8 
+                7.31 9.5 198.0 986.4 0.2 6.1 
+                8.3 12.2 245.0 986.6 0.2 6.7 
+                6.5 11.2 250.0 987.2 0.7 6.0 
+                11.62 15.0 225.0 987.6 2.6 5.8 
+                10.33 15.3 218.0 988.1 0.1 5.6 
+                9.5 13.3 212.0 988.6 0.0 5.0 
+                8.67 12.3 212.0 989.0 0.0 4.9 
+                9.89 12.8 205.0 989.2 0.0 4.5 
+                8.9 12.8 199.0 989.5 0.0 4.5 
+                8.29 11.7 193.0 989.5 0.0 4.1 
+                6.91 10.8 182.0 989.5 0.0 3.8 
+                7.21 9.8 183.0 989.5 0.0 3.6 
+                6.99 9.5 171.0 989.7 0.0 3.9 
+                7.9 10.4 168.0 990.1 0.0 4.2 
+                7.23 10.7 163.0 990.4 0.0 3.8 
+                6.92 9.5 152.0 990.8 0.0 3.9 
+                7.44 9.8 139.0 991.2 0.0 3.7 
+                7.41 9.9 129.0 991.4 0.0 3.9 
+                7.6 10.2 126.0 991.7 0.0 3.9 
+                7.73 10.1 114.0 991.7 0.0 4.0 
+                7.96 10.4 111.0 992.0 0.0 4.0 
+                7.62 10.4 99.0 992.2 0.0 4.1 
+                7.56 10.1 100.0 992.6 0.0 4.2 
+                7.53 10.0 92.0 992.9 0.0 4.2 
+                8.02 10.6 87.0 993.1 0.0 4.4 
+                8.57 11.2 88.0 993.4 0.0 4.6 
+                7.94 11.4 85.0 993.7 0.0 4.7 
+                7.99 10.6 76.0 994.2 0.0 4.9 
+                8.41 11.3 75.0 994.6 0.0 5.1 
+                9.89 12.9 43.0 994.9 0.1 4.2 
+                9.98 13.3 50.0 995.1 1.2 4.5 
+                9.52 13.7 43.0 995.5 0.8 3.8 
+                9.68 15.1 31.0 995.8 1.2 3.0 
+                10.44 15.1 35.0 996.1 0.3 3.0 
+                10.11 13.5 27.0 996.3 0.1 3.1 
+                9.96 13.9 27.0 996.4 0.0 3.2 
+                8.45 13.0 20.0 996.7 0.0 2.3 
+                8.17 11.1 10.0 997.2 0.0 1.6 
+                7.64 10.7 9.0 997.5 0.0 1.3 
+                7.23 10.0 9.0 997.8 0.0 1.4 
+                6.77 9.5 10.0 998.1 0.0 1.8 
+                NaN NaN NaN NaN NaN NaN 
+                NaN NaN NaN NaN NaN NaN 
+                NaN NaN NaN NaN NaN NaN 
+                NaN NaN NaN NaN NaN NaN 
+                NaN NaN NaN NaN NaN NaN 
+                NaN NaN NaN NaN NaN NaN 
+                NaN NaN NaN NaN NaN NaN 
+                NaN NaN NaN NaN NaN NaN 
+                NaN NaN NaN NaN NaN NaN 
+                NaN NaN NaN NaN NaN NaN 
+                NaN NaN NaN NaN NaN NaN 
+                </gml:doubleOrNilReasonTupleList>
+            </gml:DataBlock>
+          </gml:rangeSet>
+          <gml:coverageFunction>
+            <gml:CoverageMappingRule>
+              <gml:ruleDefinition>Linear</gml:ruleDefinition>
+            </gml:CoverageMappingRule>
+          </gml:coverageFunction>
+          <gmlcov:rangeType>
+            <swe:DataRecord>
+              <swe:field name="WindSpeedMS"  xlink:href="https://opendata.fmi.fi/meta?observableProperty=forecast&amp;param=WindSpeedMS&amp;language=eng"/>
+              <swe:field name="WindGust"  xlink:href="https://opendata.fmi.fi/meta?observableProperty=forecast&amp;param=WindGust&amp;language=eng"/>
+              <swe:field name="WindDirection"  xlink:href="https://opendata.fmi.fi/meta?observableProperty=forecast&amp;param=WindDirection&amp;language=eng"/>
+              <swe:field name="Pressure"  xlink:href="https://opendata.fmi.fi/meta?observableProperty=forecast&amp;param=Pressure&amp;language=eng"/>
+              <swe:field name="Precipitation1h"  xlink:href="https://opendata.fmi.fi/meta?observableProperty=forecast&amp;param=Precipitation1h&amp;language=eng"/>
+              <swe:field name="Temperature"  xlink:href="https://opendata.fmi.fi/meta?observableProperty=forecast&amp;param=Temperature&amp;language=eng"/>
+              </swe:DataRecord>
+          </gmlcov:rangeType>
+        </gmlcov:MultiPointCoverage>
+      </om:result>
+
+        </omso:GridSeriesObservation>
+    </wfs:member>
+  
+</wfs:FeatureCollection>

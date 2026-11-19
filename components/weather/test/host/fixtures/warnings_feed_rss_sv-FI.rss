@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss xmlns:dc="http://purl.org/dc/elements/1.1/" version="2.0">
+  <channel>
+    <title>Meteorologiska institutets varningar</title>
+    <link>https://sv.ilmatieteenlaitos.fi/varningar</link>
+    <description>Meteorologiska institutets öppen data (CAP) varningar i kraft för 0-5 dagar</description>
+    <language>sv-FI</language>
+    <copyright>Copyright Finnish Meteorological Institute. Licensed under Creative Commons BY 4.0</copyright>
+    <pubDate>Thu, 19 Nov 2026 18:18:43 GMT</pubDate>
+    <dc:rights>Copyright Finnish Meteorological Institute. Licensed under Creative Commons BY 4.0</dc:rights>
+    <item>
+      <title>Gul vind varning för sjöområden: Lokalt på alla havsområden, lö 2.00 - sö 0.00</title>
+      <link>https://alerts.fmi.fi/cap/2026/11-19/18-18-43Z/2.49.0.1.246.0.0.2026.27886723.339798825087883153937181910200762739050.xml</link>
+      <description>Varning för hård vind: Från och med natten mellan fredag och lördag fram till natten mellan lördag och söndag är sannolikheten 30 % för hård nordlig vind.</description>
+      <category>MET</category>
+      <pubDate>Thu, 19 Nov 2026 18:18:43 GMT</pubDate>
+      <author>cap@fmi.fi (Meteorologiska institutet)</author>
+      <guid isPermaLink="false">urn:oid:2.49.0.1.246.0.0.2026.27886723.339798825087883153937181910200762739050</guid>
+    </item>
+    <item>
+      <title>Gul trafikvädret: Lokalt i landets mellersta del, to 20.18 - fr 0.00</title>
+      <link>https://alerts.fmi.fi/cap/2026/11-19/18-18-43Z/2.49.0.1.246.0.0.2026.27886723.132622731303233458395666598000276120062.xml</link>
+      <description>Trafikvädret: Väglaget är dåligt till en början p.g.a. Snöfall eller snöblandat regn.</description>
+      <category>MET</category>
+      <pubDate>Thu, 19 Nov 2026 18:18:43 GMT</pubDate>
+      <author>cap@fmi.fi (Meteorologiska institutet)</author>
+      <guid isPermaLink="false">urn:oid:2.49.0.1.246.0.0.2026.27886723.132622731303233458395666598000276120062</guid>
+    </item>
+    <item>
+      <title>Gul trafikvädret: Landets östra och lokalt i södra delar, må 0.00 - ti 0.00</title>
+      <link>https://alerts.fmi.fi/cap/2026/11-19/18-18-43Z/2.49.0.1.246.0.0.2026.27886723.205384133487040870444859787598516617497.xml</link>
+      <description>Trafikvädret: Från och med natten mellan söndag och måndag fram till natten mellan måndag och tisdag är sannolikheten 30 % för dåligt väglag p.g.a. Snöfall och tillfrysning av vägytor.</description>
+      <category>MET</category>
+      <pubDate>Thu, 19 Nov 2026 18:18:43 GMT</pubDate>
+      <author>cap@fmi.fi (Meteorologiska institutet)</author>
+      <guid isPermaLink="false">urn:oid:2.49.0.1.246.0.0.2026.27886723.205384133487040870444859787598516617497</guid>
+    </item>
+    <item>
+      <title>Gul trafikvädret: Landets mellersta och lokalt i norra delar, lö 0.00 - sö 0.00</title>
+      <link>https://alerts.fmi.fi/cap/2026/11-19/18-18-43Z/2.49.0.1.246.0.0.2026.27886723.5823456763986353325850376756033170024.xml</link>
+      <description>Trafikvädret: Från och med natten mellan fredag och lördag fram till natten mellan lördag och söndag är sannolikheten 70 % för dåligt väglag p.g.a. Snöfall.</description>
+      <category>MET</category>
+      <pubDate>Thu, 19 Nov 2026 18:18:43 GMT</pubDate>
+      <author>cap@fmi.fi (Meteorologiska institutet)</author>
+      <guid isPermaLink="false">urn:oid:2.49.0.1.246.0.0.2026.27886723.5823456763986353325850376756033170024</guid>
+    </item>
+    <item>
+      <title>Gul trafikvädret: Lokalt i hela landet, sö 0.00 - må 0.00</title>
+      <link>https://alerts.fmi.fi/cap/2026/11-19/18-18-43Z/2.49.0.1.246.0.0.2026.27886723.58155527221815070984937686550235279407.xml</link>
+      <description>Trafikvädret: Från och med natten mellan lördag och söndag fram till natten mellan söndag och måndag är sannolikheten 60 % för dåligt väglag p.g.a. Snöfall och tillfrysning av vägytor.</description>
+      <category>MET</category>
+      <pubDate>Thu, 19 Nov 2026 18:18:43 GMT</pubDate>
+      <author>cap@fmi.fi (Meteorologiska institutet)</author>
+      <guid isPermaLink="false">urn:oid:2.49.0.1.246.0.0.2026.27886723.58155527221815070984937686550235279407</guid>
+    </item>
+    <item>
+      <title>Gul vind varning för sjöområden: Lokalt på alla havsområden, sö 0.00 - må 17.00</title>
+      <link>https://alerts.fmi.fi/cap/2026/11-19/18-18-43Z/2.49.0.1.246.0.0.2026.27886723.96387429756631423705577914930970612376.xml</link>
+      <description>Varning för hård vind: Från och med natten mellan lördag och söndag fram till måndag kväll är sannolikheten 30 % för hård nordlig vind.</description>
+      <category>MET</category>
+      <pubDate>Thu, 19 Nov 2026 18:18:43 GMT</pubDate>
+      <author>cap@fmi.fi (Meteorologiska institutet)</author>
+      <guid isPermaLink="false">urn:oid:2.49.0.1.246.0.0.2026.27886723.96387429756631423705577914930970612376</guid>
+    </item>
+    <item>
+      <title>Gul trafikvädret: Lokalt i landets mellersta del och i Norra Österbotten, fr 0.00 - lö 0.00</title>
+      <link>https://alerts.fmi.fi/cap/2026/11-19/18-18-43Z/2.49.0.1.246.0.0.2026.27886723.63198144134431107886210693054053507306.xml</link>
+      <description>Trafikvädret: Väglaget är dåligt till en början p.g.a. Snöfall.</description>
+      <category>MET</category>
+      <pubDate>Thu, 19 Nov 2026 18:18:43 GMT</pubDate>
+      <author>cap@fmi.fi (Meteorologiska institutet)</author>
+      <guid isPermaLink="false">urn:oid:2.49.0.1.246.0.0.2026.27886723.63198144134431107886210693054053507306</guid>
+    </item>
+    <item>
+      <title>Orange varning för hård sjögång: Lokalt på alla havsområden, lö 21.00 - sö 22.00</title>
+      <link>https://alerts.fmi.fi/cap/2026/11-19/18-18-43Z/2.49.0.1.246.0.0.2026.27886723.276639799712840510827275822238405501294.xml</link>
+      <description>Varning för sjögång: Från och med lördag kväll fram till söndag kväll är sannolikheten 30 % för svår sjögång. Den signifikanta våghöjden kan överstiga 4 meter.</description>
+      <category>MET</category>
+      <pubDate>Thu, 19 Nov 2026 18:18:43 GMT</pubDate>
+      <author>cap@fmi.fi (Meteorologiska institutet)</author>
+      <guid isPermaLink="false">urn:oid:2.49.0.1.246.0.0.2026.27886723.276639799712840510827275822238405501294</guid>
+    </item>
+  </channel>
+</rss>

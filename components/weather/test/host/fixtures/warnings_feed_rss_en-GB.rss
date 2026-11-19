@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss xmlns:dc="http://purl.org/dc/elements/1.1/" version="2.0">
+  <channel>
+    <title>Finnish Meteorological Institute warnings</title>
+    <link>https://en.ilmatieteenlaitos.fi/warnings</link>
+    <description>Finnish Meteorological Institute open data (CAP) warnings in effect for the next 0-5 days</description>
+    <language>en-GB</language>
+    <copyright>Copyright Finnish Meteorological Institute. Licensed under Creative Commons BY 4.0</copyright>
+    <pubDate>Thu, 19 Nov 2026 18:18:43 GMT</pubDate>
+    <dc:rights>Copyright Finnish Meteorological Institute. Licensed under Creative Commons BY 4.0</dc:rights>
+    <item>
+      <title>Yellow wind warning for sea area: Locally on all sea areas, Sat 2.00 - Sun 0.00</title>
+      <link>https://alerts.fmi.fi/cap/2026/11-19/18-18-43Z/2.49.0.1.246.0.0.2026.27886723.339798825087883153937181910200762739050.xml</link>
+      <description>Wind warning for sea areas: From the night between Friday and Saturday to the night between Saturday and Sunday, probability for north gale-force winds is 30%.</description>
+      <category>MET</category>
+      <pubDate>Thu, 19 Nov 2026 18:18:43 GMT</pubDate>
+      <author>cap@fmi.fi (Finnish Meteorological Institute)</author>
+      <guid isPermaLink="false">urn:oid:2.49.0.1.246.0.0.2026.27886723.339798825087883153937181910200762739050</guid>
+    </item>
+    <item>
+      <title>Yellow traffic weather warning: Locally in the middle part of the country, Thu 20.18 - Fri 0.00</title>
+      <link>https://alerts.fmi.fi/cap/2026/11-19/18-18-43Z/2.49.0.1.246.0.0.2026.27886723.132622731303233458395666598000276120062.xml</link>
+      <description>Traffic weather warning: Bad road conditions are expected at first because of snow or sleet.</description>
+      <category>MET</category>
+      <pubDate>Thu, 19 Nov 2026 18:18:43 GMT</pubDate>
+      <author>cap@fmi.fi (Finnish Meteorological Institute)</author>
+      <guid isPermaLink="false">urn:oid:2.49.0.1.246.0.0.2026.27886723.132622731303233458395666598000276120062</guid>
+    </item>
+    <item>
+      <title>Yellow traffic weather warning: The eastern and locally in southern parts of the country, Mon 0.00 - Tue 0.00</title>
+      <link>https://alerts.fmi.fi/cap/2026/11-19/18-18-43Z/2.49.0.1.246.0.0.2026.27886723.205384133487040870444859787598516617497.xml</link>
+      <description>Traffic weather warning: From the night between Sunday and Monday to the night between Monday and Tuesday, probability for bad road conditions is 30% because of snow and ice-covered roads.</description>
+      <category>MET</category>
+      <pubDate>Thu, 19 Nov 2026 18:18:43 GMT</pubDate>
+      <author>cap@fmi.fi (Finnish Meteorological Institute)</author>
+      <guid isPermaLink="false">urn:oid:2.49.0.1.246.0.0.2026.27886723.205384133487040870444859787598516617497</guid>
+    </item>
+    <item>
+      <title>Yellow traffic weather warning: The middle and locally in northern parts of the country, Sat 0.00 - Sun 0.00</title>
+      <link>https://alerts.fmi.fi/cap/2026/11-19/18-18-43Z/2.49.0.1.246.0.0.2026.27886723.5823456763986353325850376756033170024.xml</link>
+      <description>Traffic weather warning: From the night between Friday and Saturday to the night between Saturday and Sunday, probability for bad road conditions is 70% because of snow.</description>
+      <category>MET</category>
+      <pubDate>Thu, 19 Nov 2026 18:18:43 GMT</pubDate>
+      <author>cap@fmi.fi (Finnish Meteorological Institute)</author>
+      <guid isPermaLink="false">urn:oid:2.49.0.1.246.0.0.2026.27886723.5823456763986353325850376756033170024</guid>
+    </item>
+    <item>
+      <title>Yellow traffic weather warning: Locally in over the whole country, Sun 0.00 - Mon 0.00</title>
+      <link>https://alerts.fmi.fi/cap/2026/11-19/18-18-43Z/2.49.0.1.246.0.0.2026.27886723.58155527221815070984937686550235279407.xml</link>
+      <description>Traffic weather warning: From the night between Saturday and Sunday to the night between Sunday and Monday, probability for bad road conditions is 60% because of snow and ice-covered roads.</description>
+      <category>MET</category>
+      <pubDate>Thu, 19 Nov 2026 18:18:43 GMT</pubDate>
+      <author>cap@fmi.fi (Finnish Meteorological Institute)</author>
+      <guid isPermaLink="false">urn:oid:2.49.0.1.246.0.0.2026.27886723.58155527221815070984937686550235279407</guid>
+    </item>
+    <item>
+      <title>Yellow wind warning for sea area: Locally on all sea areas, Sun 0.00 - Mon 17.00</title>
+      <link>https://alerts.fmi.fi/cap/2026/11-19/18-18-43Z/2.49.0.1.246.0.0.2026.27886723.96387429756631423705577914930970612376.xml</link>
+      <description>Wind warning for sea areas: From the night between Saturday and Sunday to Monday evening, probability for north gale-force winds is 30%.</description>
+      <category>MET</category>
+      <pubDate>Thu, 19 Nov 2026 18:18:43 GMT</pubDate>
+      <author>cap@fmi.fi (Finnish Meteorological Institute)</author>
+      <guid isPermaLink="false">urn:oid:2.49.0.1.246.0.0.2026.27886723.96387429756631423705577914930970612376</guid>
+    </item>
+    <item>
+      <title>Yellow traffic weather warning: Locally in the middle part of the country and in North Ostrobothnia, Fri 0.00 - Sat 0.00</title>
+      <link>https://alerts.fmi.fi/cap/2026/11-19/18-18-43Z/2.49.0.1.246.0.0.2026.27886723.63198144134431107886210693054053507306.xml</link>
+      <description>Traffic weather warning: Bad road conditions are expected at first because of snow.</description>
+      <category>MET</category>
+      <pubDate>Thu, 19 Nov 2026 18:18:43 GMT</pubDate>
+      <author>cap@fmi.fi (Finnish Meteorological Institute)</author>
+      <guid isPermaLink="false">urn:oid:2.49.0.1.246.0.0.2026.27886723.63198144134431107886210693054053507306</guid>
+    </item>
+    <item>
+      <title>Orange wave height warning: Locally on all sea areas, Sat 21.00 - Sun 22.00</title>
+      <link>https://alerts.fmi.fi/cap/2026/11-19/18-18-43Z/2.49.0.1.246.0.0.2026.27886723.276639799712840510827275822238405501294.xml</link>
+      <description>Wave height warning: From Saturday evening to Sunday evening, probability for very rough waves is 30%. The significant wave height may exceed 4 meters.</description>
+      <category>MET</category>
+      <pubDate>Thu, 19 Nov 2026 18:18:43 GMT</pubDate>
+      <author>cap@fmi.fi (Finnish Meteorological Institute)</author>
+      <guid isPermaLink="false">urn:oid:2.49.0.1.246.0.0.2026.27886723.276639799712840510827275822238405501294</guid>
+    </item>
+  </channel>
+</rss>
