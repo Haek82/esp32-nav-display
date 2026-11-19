@@ -7,11 +7,14 @@
  *   wifi clear                   forget it
  *   wifi status                  "set" / "not set" and the statistics (never the values)
  *   wifi test [https-url]        one fetch; logs status, bytes, time, RSSI and internal RAM
+ *   wx status                    weather service state, data ages, warnings (W4)
+ *   wx now                       "Update now": one weather fetch (needs wx_en on, router, SD, GNSS time and position)
  * Credentials are never printed or logged by the firmware. Your terminal may echo what you type:
  * use a monitor with local echo off, or the config.json "wifi" entry on the SD card instead. */
 #include "sdkconfig.h"
 
 #include "app.h"
+#include "app_weather.h"
 #include "app_wifi.h"
 #include "netsta.h"
 
@@ -27,6 +30,7 @@ static int64_t utc_cb(void)
 
 #include "esp_heap_caps.h"
 #include "esp_log.h"
+#include "driver/uart.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "set.h"
@@ -101,6 +105,34 @@ static void do_status(void)
              wifi_sta_err_str(st.last.err));
 }
 
+/* Console input: getchar() on UART0 without a driver hits EOF once and stays at EOF (sticky newlib flag), so
+ * install the UART driver (RX buffer only: ESP_LOG keeps its own write path) and read through it. */
+static int con_getc(void)
+{
+    const uart_port_t port = (uart_port_t)CONFIG_ESP_CONSOLE_UART_NUM;
+    if (!uart_is_driver_installed(port)) {
+        uart_driver_install(port, 512, 0, 0, NULL, 0);
+    }
+    uint8_t ch;
+    return uart_read_bytes(port, &ch, 1, pdMS_TO_TICKS(200)) == 1 ? (int)ch : EOF;
+}
+
+static void do_wx_status(void)
+{
+    static aw_snapshot_t s;      /* 6 KB: not on the console stack */
+    app_weather_get(&s);
+    ESP_LOGI(TAG, "weather: %s; forecast %s (fetched UTC %u, analysis %u), waves %s, warnings %s (%u in force, %u relevant of %u); "
+             "last OK UTC %u, next UTC %u, fails in a row %u; last fetch %u B in %u ms, RSSI %d, min internal free %u B",
+             s.status, s.have_forecast ? "yes" : "no", (unsigned)s.forecast_fetch_utc, (unsigned)s.forecast.analysis_utc,
+             s.have_waves ? "yes" : "no", s.warn_known ? "known" : "unknown", (unsigned)s.n_warn, (unsigned)s.n_relevant,
+             (unsigned)s.n_sea_total, (unsigned)s.last_ok_utc, (unsigned)s.next_fetch_utc, (unsigned)s.consecutive_fail,
+             (unsigned)s.bytes, (unsigned)s.duration_ms, s.rssi, (unsigned)s.int_min_ever);
+    for (unsigned i = 0; i < s.n_warn; i++) {
+        ESP_LOGI(TAG, "  warning %u: %s %s %s, wind %d m/s, wave %d dm: %s", i, s.warn[i].event_code, s.warn[i].severity,
+                 s.warn[i].color, s.warn[i].wind_ms, s.warn[i].wave_dm, s.warn[i].headline);
+    }
+}
+
 static void console_task(void *arg)
 {
     (void)arg;
@@ -108,7 +140,7 @@ static void console_task(void *arg)
     size_t n = 0;
     ESP_LOGW(TAG, "TEST BUILD: \"wifi set <ssid> <password>\", \"wifi clear\", \"wifi status\", \"wifi test [url]\" + Enter");
     for (;;) {
-        int c = getchar();
+        int c = con_getc();
         if (c == EOF) {
             vTaskDelay(pdMS_TO_TICKS(100));
             continue;
@@ -140,6 +172,13 @@ static void console_task(void *arg)
                 do_status();
             } else if (k >= 2 && strcmp(t[1], "test") == 0) {
                 do_test(k >= 3 ? t[2] : DEFAULT_URL);
+            }
+        }
+        if (k >= 2 && strcmp(t[0], "wx") == 0) {
+            if (strcmp(t[1], "status") == 0) {
+                do_wx_status();
+            } else if (strcmp(t[1], "now") == 0) {
+                ESP_LOGI(TAG, "weather update now: %s", app_weather_update_now() ? "requested" : "not possible now (see wx status)");
             }
         }
         memset(line, 0, sizeof line);     /* the line may have held a password */

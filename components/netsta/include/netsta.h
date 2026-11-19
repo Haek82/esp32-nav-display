@@ -85,6 +85,28 @@ void wifi_sta_init(wsta_utc_fn utc);
 wsta_err_t wifi_sta_fetch(const char *url, wifi_sta_sink_fn sink, void *ctx, uint32_t timeout_ms,
                           wsta_result_t *res);
 
+/** One request of a session. url must stay valid until the done callback of that request. */
+typedef struct {
+    const char       *url;    /**< https://... */
+    wifi_sta_sink_fn  sink;
+    void             *ctx;    /**< passed to sink */
+    bool              error_body; /**< on a non-200 status also pass the first body chunk (up to 2 KB) to the sink; the request still fails */
+} wsta_req_t;
+
+/** Session: supplies request idx (0, 1, ...) or returns false when there are no more (at most 16). Runs in the worker task. */
+typedef bool (*wsta_next_fn)(void *ctx, unsigned idx, wsta_req_t *req);
+/** Called after each request, in the worker task, with its own outcome (also for failures). May be NULL. */
+typedef void (*wsta_done_fn)(void *ctx, unsigned idx, wsta_err_t err, int http_status, uint32_t bytes);
+
+/**
+ * Several HTTPS GETs in one Wi-Fi duty cycle (one connect, one disconnect, a TLS handshake per request, hosts may differ).
+ * A failed request does not stop the session (except LOW_RAM / TIMEOUT); the next request is asked for. The callbacks
+ * run in the netsta worker task (PSRAM stack: never write flash from them; SD writes are fine). Blocks the caller.
+ * res->err = session level failure, else the first request failure, else WSTA_OK; res->bytes is the total.
+ * The same RAM guards as wifi_sta_fetch apply before and during every request.
+ */
+wsta_err_t wifi_sta_session(wsta_next_fn next, wsta_done_fn done, void *ctx, uint32_t timeout_ms, wsta_result_t *res);
+
 void wifi_sta_get_stats(wsta_stats_t *out);
 const char *wifi_sta_err_str(wsta_err_t e);
 

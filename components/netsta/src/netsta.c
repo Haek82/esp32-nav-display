@@ -30,6 +30,7 @@ static const char *TAG = "netsta";
 #define SAMPLE_MS          50
 #define ABORT_FREE         (WSTA_FLOOR_FREE + 2048u)   /* abort while there is still room to unwind */
 #define CONNECT_TIMEOUT_MS 20000
+#define WSTA_MAX_REQS      16         /* requests per session */
 #define CONNECT_RETRIES    4
 #define HTTP_ATTEMPTS      3
 #define WSTA_STATIC_RX     4
@@ -45,9 +46,14 @@ static portMUX_TYPE       s_mux = portMUX_INITIALIZER_UNLOCKED;
 static wsta_stats_t       s_stats;
 
 typedef struct {
-    const char       *url;
+    const char       *url;       /* the request now running */
     wifi_sta_sink_fn  sink;
-    void             *ctx;
+    void             *ctx;       /* its sink context */
+    wsta_next_fn      next;      /* session: where the requests come from */
+    wsta_done_fn      done;
+    void             *sctx;
+    uint32_t          req_bytes; /* bytes of the request now running */
+    bool              err_body;  /* deliver the first chunk of a non-200 body to the sink */
     uint32_t          timeout_ms;
     wsta_result_t     r;
     StackType_t      *stack;
@@ -157,6 +163,13 @@ static wsta_err_t http_get_once(job_t *j, uint32_t deadline_ms, uint8_t *chunk)
     }
     if (j->r.http_status != 200) {
         out = WSTA_ERR_STATUS;
+        if (j->err_body && j->sink) {
+            /* Small error body (FMI ExceptionReport text) to the sink; the request stays a failure. */
+            int n = esp_http_client_read(c, (char *)chunk, CHUNK_BYTES);
+            if (n > 0) {
+                (void)j->sink(chunk, (size_t)n, j->ctx);
+            }
+        }
         goto done;
     }
     for (;;) {
@@ -170,7 +183,7 @@ static wsta_err_t http_get_once(job_t *j, uint32_t deadline_ms, uint8_t *chunk)
         }
         int n = esp_http_client_read(c, (char *)chunk, CHUNK_BYTES);
         if (n > 0) {
-            j->r.bytes += (uint32_t)n;
+            j->req_bytes += (uint32_t)n;
             if (j->sink && j->sink(chunk, (size_t)n, j->ctx) != 0) {
                 out = WSTA_ERR_SINK;
                 break;
@@ -184,7 +197,7 @@ static wsta_err_t http_get_once(job_t *j, uint32_t deadline_ms, uint8_t *chunk)
             continue;       /* read timeout slice: the deadline above decides */
         } else {
             j->r.esp_err = n;
-            out = j->r.bytes ? WSTA_ERR_INCOMPLETE : WSTA_ERR_HTTP;
+            out = j->req_bytes ? WSTA_ERR_INCOMPLETE : WSTA_ERR_HTTP;
             break;
         }
     }
@@ -342,15 +355,46 @@ static void worker(void *arg)
     if (esp_wifi_sta_get_ap_info(&ap) == ESP_OK) {
         j->r.rssi = ap.rssi;
     }
-    for (int a = 1; a <= HTTP_ATTEMPTS; a++) {
-        j->r.attempts = (uint8_t)a;
-        j->r.http_status = 0;
-        err = http_get_once(j, deadline, chunk);
-        /* Retry only transport failures before any byte reached the sink (it cannot be rewound). */
-        if (err != WSTA_ERR_HTTP || j->r.bytes != 0 || ms_now() > deadline || a == HTTP_ATTEMPTS) {
+    /* Requests of the session, one after the other on the same Wi-Fi link (a TLS handshake each). */
+    for (unsigned idx = 0; idx < WSTA_MAX_REQS; idx++) {
+        wsta_req_t rq = {0};
+        if (!j->next(j->sctx, idx, &rq)) {
             break;
         }
-        vTaskDelay(pdMS_TO_TICKS(a == 1 ? 2000 : 5000));
+        wsta_err_t re;
+        j->req_bytes = 0;
+        j->r.http_status = 0;
+        if (!rq.url || !rq.sink || strncmp(rq.url, "https://", 8) != 0) {
+            re = WSTA_ERR_ARG;
+        } else if (s_low < ABORT_FREE || int_free() < ABORT_FREE) {
+            re = WSTA_ERR_LOW_RAM;
+        } else {
+            j->url = rq.url;
+            j->sink = rq.sink;
+            j->ctx = rq.ctx;
+            j->err_body = rq.error_body;
+            re = WSTA_ERR_HTTP;
+            for (int a = 1; a <= HTTP_ATTEMPTS; a++) {
+                j->r.attempts = (uint8_t)a;
+                j->r.http_status = 0;
+                re = http_get_once(j, deadline, chunk);
+                /* Retry only transport failures before any byte reached the sink (it cannot be rewound). */
+                if (re != WSTA_ERR_HTTP || j->req_bytes != 0 || ms_now() > deadline || a == HTTP_ATTEMPTS) {
+                    break;
+                }
+                vTaskDelay(pdMS_TO_TICKS(a == 1 ? 2000 : 5000));
+            }
+        }
+        j->r.bytes += j->req_bytes;
+        if (j->done) {
+            j->done(j->sctx, idx, re, j->r.http_status, j->req_bytes);
+        }
+        if (re != WSTA_OK && err == WSTA_OK) {
+            err = re;                       /* the session reports the first problem */
+        }
+        if (re == WSTA_ERR_LOW_RAM || re == WSTA_ERR_TIMEOUT) {
+            break;
+        }
     }
 out:
     if (tmr) {
@@ -412,15 +456,15 @@ static void record(const wsta_result_t *r)
     portEXIT_CRITICAL(&s_mux);
 }
 
-wsta_err_t wifi_sta_fetch(const char *url, wifi_sta_sink_fn sink, void *ctx, uint32_t timeout_ms,
-                          wsta_result_t *res)
+wsta_err_t wifi_sta_session(wsta_next_fn next, wsta_done_fn done, void *sctx, uint32_t timeout_ms,
+                            wsta_result_t *res)
 {
     wsta_result_t local;
     if (!res) {
         res = &local;
     }
     memset(res, 0, sizeof *res);
-    if (!s_lock || !url || strncmp(url, "https://", 8) != 0 || !sink || timeout_ms == 0) {
+    if (!s_lock || !next || timeout_ms == 0) {
         res->err = WSTA_ERR_ARG;
         return res->err;
     }
@@ -443,9 +487,9 @@ wsta_err_t wifi_sta_fetch(const char *url, wifi_sta_sink_fn sink, void *ctx, uin
         ESP_LOGW(TAG, "refused: internal free %" PRIu32 " B < %u B", res->int_free_start,
                  (unsigned)WSTA_MIN_FREE_START);
     } else {
-        j->url = url;
-        j->sink = sink;
-        j->ctx = ctx;
+        j->next = next;
+        j->done = done;
+        j->sctx = sctx;
         j->timeout_ms = timeout_ms;
         j->r.int_free_start = int_free();
         xSemaphoreTake(s_done, 0);
@@ -475,4 +519,28 @@ wsta_err_t wifi_sta_fetch(const char *url, wifi_sta_sink_fn sink, void *ctx, uin
     portEXIT_CRITICAL(&s_mux);
     xSemaphoreGive(s_lock);
     return res->err;
+}
+
+/* One request = a session of one. */
+static bool single_next(void *c, unsigned idx, wsta_req_t *out)
+{
+    if (idx != 0) {
+        return false;
+    }
+    *out = *(const wsta_req_t *)c;
+    return true;
+}
+
+wsta_err_t wifi_sta_fetch(const char *url, wifi_sta_sink_fn sink, void *ctx, uint32_t timeout_ms,
+                          wsta_result_t *res)
+{
+    if (!url || !sink || strncmp(url, "https://", 8) != 0) {
+        if (res) {
+            memset(res, 0, sizeof *res);
+            res->err = WSTA_ERR_ARG;
+        }
+        return WSTA_ERR_ARG;
+    }
+    wsta_req_t rq = {.url = url, .sink = sink, .ctx = ctx};
+    return wifi_sta_session(single_next, NULL, &rq, timeout_ms, res);
 }

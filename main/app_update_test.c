@@ -22,6 +22,7 @@
 #include "esp_partition.h"
 #include "esp_system.h"
 #include "esp_timer.h"
+#include "driver/uart.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "lwip/sockets.h"
@@ -37,6 +38,18 @@ static RTC_NOINIT_ATTR uint32_t s_scn[2];
 /* ---- Normal mode: console ---------------------------------------------------------------------- */
 extern void app_update_enter(void);
 
+/* Console input: getchar() on UART0 without a driver hits EOF once and stays at EOF (sticky newlib flag), so
+ * install the UART driver (RX buffer only: ESP_LOG keeps its own write path) and read through it. */
+static int con_getc(void)
+{
+    const uart_port_t port = (uart_port_t)CONFIG_ESP_CONSOLE_UART_NUM;
+    if (!uart_is_driver_installed(port)) {
+        uart_driver_install(port, 512, 0, 0, NULL, 0);
+    }
+    uint8_t ch;
+    return uart_read_bytes(port, &ch, 1, pdMS_TO_TICKS(200)) == 1 ? (int)ch : EOF;
+}
+
 static void console_task(void *arg)
 {
     (void)arg;
@@ -44,7 +57,7 @@ static void console_task(void *arg)
     size_t n = 0;
     ESP_LOGW(TAG, "TEST BUILD: type \"update 1\" .. \"update 5\" + Enter to enter update mode");
     for (;;) {
-        int c = getchar();
+        int c = con_getc();
         if (c == EOF) {
             vTaskDelay(pdMS_TO_TICKS(100));
             continue;

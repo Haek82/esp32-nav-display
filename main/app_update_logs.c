@@ -26,6 +26,7 @@
 
 #include "app_update.h"
 #include "brd.h"
+#include "wx_plan.h"
 #include "zip_store.h"
 
 static const char *TAG = "logs";
@@ -36,6 +37,14 @@ static const char *TAG = "logs";
 #define DAY_MAX     16          /* incl. NUL: "YYYY-MM-DD" and "no-utc" fit */
 #define PATH_MAX_LOG 160
 #define URI_PREFIX  "/api/logs/"
+
+/* Weather files (wave 6, W4/W7) live in /sdcard/weather/<day>/<name>. They appear in the same day rows as
+ * "wx-<name>" (one path segment, so the URL scheme is unchanged) and in the day's .zip as "weather/<name>".
+ * Only names made by components/weather/wx_plan.c are served (wx_name_parse), never a .part file. */
+#define WX_ROOT      BRD_SD_MOUNT_POINT "/weather"
+#define WX_PREFIX    "wx-"
+#define MAX_WX_FILES 96
+#define WXNAME_MAX   40
 
 /* Files the logger writes (components/logger/README.md, SPEC 10). Anything else is not served. */
 static const char *const k_files[] = {
@@ -60,14 +69,61 @@ static bool day_ok(const char *d)
     return true;
 }
 
+static bool wx_file_ok(const char *inner)
+{
+    bool part = true;
+    return strlen(inner) < WXNAME_MAX && wx_name_parse(inner, NULL, NULL, &part) != WXF_NONE && !part;
+}
+
 static bool known_file(const char *f)
 {
+    if (strncmp(f, WX_PREFIX, strlen(WX_PREFIX)) == 0) {
+        return wx_file_ok(f + strlen(WX_PREFIX));
+    }
     for (size_t i = 0; i < N_FILES; i++) {
         if (strcmp(f, k_files[i]) == 0) {
             return true;
         }
     }
     return false;
+}
+
+/* Full path of a known file of a day (log or weather). false if it does not fit. */
+static bool file_path(const char *day, const char *file, char *out, size_t cap)
+{
+    int n;
+    if (strncmp(file, WX_PREFIX, strlen(WX_PREFIX)) == 0) {
+        n = snprintf(out, cap, WX_ROOT "/%.15s/%.39s", day, file + strlen(WX_PREFIX));
+    } else {
+        n = snprintf(out, cap, LOG_ROOT "/%.15s/%.15s", day, file);
+    }
+    return n > 0 && (size_t)n < cap;
+}
+
+static int cmp_str(const void *a, const void *b)
+{
+    return strcmp((const char *)a, (const char *)b);
+}
+
+/* Weather files of a day, sorted, WXNAME_MAX bytes per entry. */
+static size_t collect_wx(const char *day, char (*names)[WXNAME_MAX], size_t max)
+{
+    char dir[PATH_MAX_LOG];
+    size_t n = 0;
+    snprintf(dir, sizeof dir, WX_ROOT "/%.15s", day);
+    DIR *d = opendir(dir);
+    if (!d) {
+        return 0;
+    }
+    struct dirent *e;
+    while (n < max && (e = readdir(d)) != NULL) {
+        if (wx_file_ok(e->d_name)) {
+            memcpy(names[n++], e->d_name, strlen(e->d_name) + 1);
+        }
+    }
+    closedir(d);
+    qsort(names, n, WXNAME_MAX, cmp_str);
+    return n;
 }
 
 /* ---- Small helpers ------------------------------------------------------------------------ */
@@ -122,29 +178,43 @@ static int cmp_day_desc(const void *a, const void *b)
 }
 
 /* Day folders under LOG_ROOT with valid names, as a heap array of DAY_MAX strings. */
-static char *collect_days(size_t *count)
+static void add_days(char *list, size_t *count, const char *root, bool dated_only)
 {
-    *count = 0;
-    DIR *d = opendir(LOG_ROOT);
+    DIR *d = opendir(root);
     if (!d) {
-        return NULL;                /* no log folder yet: an empty list, not an error */
+        return;                     /* no folder yet: nothing to add */
     }
-    char *list = malloc(MAX_DAYS * DAY_MAX);
     struct dirent *de;
-    while (list && (de = readdir(d)) != NULL && *count < MAX_DAYS) {
-        if (!day_ok(de->d_name)) {
+    while ((de = readdir(d)) != NULL && *count < MAX_DAYS) {
+        if (!day_ok(de->d_name) || (dated_only && !wx_day_parse(de->d_name, NULL))) {
             continue;
         }
         char p[PATH_MAX_LOG];
-        snprintf(p, sizeof p, LOG_ROOT "/%.15s", de->d_name);     /* day_ok: shorter than DAY_MAX */
+        snprintf(p, sizeof p, "%s/%.15s", root, de->d_name);      /* day_ok: shorter than DAY_MAX */
         struct stat st;
         if (stat(p, &st) != 0 || !S_ISDIR(st.st_mode)) {
             continue;
         }
-        memcpy(list + *count * DAY_MAX, de->d_name, strlen(de->d_name) + 1);
-        (*count)++;
+        bool dup = false;
+        for (size_t i = 0; i < *count && !dup; i++) {
+            dup = strcmp(list + i * DAY_MAX, de->d_name) == 0;
+        }
+        if (!dup) {
+            memcpy(list + *count * DAY_MAX, de->d_name, strlen(de->d_name) + 1);
+            (*count)++;
+        }
     }
     closedir(d);
+}
+
+static char *collect_days(size_t *count)
+{
+    *count = 0;
+    char *list = malloc(MAX_DAYS * DAY_MAX);
+    if (list) {
+        add_days(list, count, LOG_ROOT, false);
+        add_days(list, count, WX_ROOT, true);     /* days that only have forecasts count too */
+    }
     if (!list) {
         ESP_LOGE(TAG, "out of memory for the day list");
     }
@@ -167,6 +237,7 @@ static esp_err_t h_list(httpd_req_t *req)
     size_t nd = 0;
     char *days = mounted ? collect_days(&nd) : NULL;
 
+    char (*wxn)[WXNAME_MAX] = mounted ? malloc(MAX_WX_FILES * WXNAME_MAX) : NULL;
     jw_t j = {.req = req, .n = 0, .err = ESP_OK};
     jw_put(&j, "{\"sd\":{\"mounted\":%s,\"total\":%llu,\"free\":%llu},\"days\":[", mounted ? "true" : "false",
            (unsigned long long)total, (unsigned long long)freeb);
@@ -186,11 +257,24 @@ static esp_err_t h_list(httpd_req_t *req)
                 nf++;
             }
         }
+        size_t nw = wxn ? collect_wx(day, wxn, MAX_WX_FILES) : 0;
+        for (size_t k = 0; k < nw; k++) {
+            char p[PATH_MAX_LOG];
+            struct stat st;
+            snprintf(p, sizeof p, WX_ROOT "/%.15s/%.39s", day, wxn[k]);
+            if (stat(p, &st) == 0 && S_ISREG(st.st_mode)) {
+                jw_put(&j, "%s{\"name\":\"" WX_PREFIX "%s\",\"size\":%llu}", nf ? "," : "", wxn[k],
+                       (unsigned long long)st.st_size);
+                tot += (unsigned long long)st.st_size;
+                nf++;
+            }
+        }
         jw_put(&j, "],\"total\":%llu}", tot);
         app_update_activity();
     }
     jw_put(&j, "]}");
     jw_flush(&j);
+    free(wxn);
     free(days);
     if (j.err != ESP_OK) {
         return ESP_FAIL;            /* client gone: closes the connection */
@@ -202,9 +286,8 @@ static esp_err_t h_list(httpd_req_t *req)
 static esp_err_t send_file(httpd_req_t *req, const char *day, const char *file)
 {
     char path[PATH_MAX_LOG];
-    snprintf(path, sizeof path, LOG_ROOT "/%.15s/%.15s", day, file);
     struct stat st;
-    if (stat(path, &st) != 0 || !S_ISREG(st.st_mode)) {
+    if (!file_path(day, file, path, sizeof path) || stat(path, &st) != 0 || !S_ISREG(st.st_mode)) {
         return reply(req, "404 Not Found", "Not found");
     }
     FILE *f = fopen(path, "rb");
@@ -216,10 +299,12 @@ static esp_err_t send_file(httpd_req_t *req, const char *day, const char *file)
         fclose(f);
         return reply(req, "503 Service Unavailable", "Out of memory");
     }
-    char cd[96];
-    snprintf(cd, sizeof cd, "attachment; filename=\"%.15s-%.15s\"", day, file);
-    httpd_resp_set_type(req, strcmp(file, "n2k.candump") == 0 ? "text/plain; charset=utf-8"
-                                                           : "text/csv; charset=utf-8");
+    char cd[112];
+    snprintf(cd, sizeof cd, "attachment; filename=\"%.15s-%.43s\"", day, file);
+    bool is_wx = strncmp(file, WX_PREFIX, strlen(WX_PREFIX)) == 0;
+    httpd_resp_set_type(req, is_wx ? (strstr(file, ".xml") ? "application/xml" : "text/plain; charset=utf-8")
+                                   : strcmp(file, "n2k.candump") == 0 ? "text/plain; charset=utf-8"
+                                                                      : "text/csv; charset=utf-8");
     httpd_resp_set_hdr(req, "Content-Disposition", cd);
     httpd_resp_set_hdr(req, "Cache-Control", "no-store");
 
@@ -249,19 +334,22 @@ static esp_err_t send_zip(httpd_req_t *req, const char *day)
     char dir[PATH_MAX_LOG];
     snprintf(dir, sizeof dir, LOG_ROOT "/%.15s", day);
     struct stat dst;
-    if (stat(dir, &dst) != 0 || !S_ISDIR(dst.st_mode)) {
-        return reply(req, "404 Not Found", "No logs for this day");
-    }
-    bool have[N_FILES];
+    bool have[N_FILES] = {0};
     size_t nf = 0;
-    for (size_t k = 0; k < N_FILES; k++) {
-        char p[PATH_MAX_LOG];
-        snprintf(p, sizeof p, LOG_ROOT "/%.15s/%.15s", day, k_files[k]);
-        struct stat st;
-        have[k] = (stat(p, &st) == 0 && S_ISREG(st.st_mode));
-        nf += have[k];
+    if (stat(dir, &dst) == 0 && S_ISDIR(dst.st_mode)) {
+        for (size_t k = 0; k < N_FILES; k++) {
+            char p[PATH_MAX_LOG];
+            snprintf(p, sizeof p, LOG_ROOT "/%.15s/%.15s", day, k_files[k]);
+            struct stat st;
+            have[k] = (stat(p, &st) == 0 && S_ISREG(st.st_mode));
+            nf += have[k];
+        }
     }
+    char (*wxn)[WXNAME_MAX] = malloc(MAX_WX_FILES * WXNAME_MAX);
+    size_t nw = wxn ? collect_wx(day, wxn, MAX_WX_FILES) : 0;
+    nf += nw;
     if (nf == 0) {
+        free(wxn);
         return reply(req, "404 Not Found", "No log files for this day");
     }
 
@@ -270,6 +358,7 @@ static esp_err_t send_zip(httpd_req_t *req, const char *day)
     if (!w || !buf) {
         free(w);
         free(buf);
+        free(wxn);
         return reply(req, "503 Service Unavailable", "Out of memory");
     }
     char cd[80];
@@ -313,11 +402,37 @@ static esp_err_t send_zip(httpd_req_t *req, const char *day)
         }
         fclose(f);
     }
+    for (size_t k = 0; k < nw && ze == ZIP_OK; k++) {
+        char p[PATH_MAX_LOG], zn[WXNAME_MAX + 8];
+        struct stat st;
+        snprintf(p, sizeof p, WX_ROOT "/%.15s/%.39s", day, wxn[k]);
+        snprintf(zn, sizeof zn, "weather/%.39s", wxn[k]);
+        FILE *f = stat(p, &st) == 0 ? fopen(p, "rb") : NULL;
+        if (!f) {
+            ze = ZIP_ERR_SINK;
+            break;
+        }
+        struct tm tmv;
+        time_t mt = st.st_mtime;
+        localtime_r(&mt, &tmv);
+        ze = zip_file_begin(w, zn, zip_dos_time(tmv.tm_hour, tmv.tm_min, tmv.tm_sec),
+                            zip_dos_date(tmv.tm_year + 1900, tmv.tm_mon + 1, tmv.tm_mday));
+        size_t n;
+        while (ze == ZIP_OK && (n = fread(buf, 1, CHUNK_BYTES, f)) > 0) {
+            ze = zip_file_data(w, buf, n);
+            bytes += n;
+        }
+        if (ze == ZIP_OK) {
+            ze = zip_file_end(w);
+        }
+        fclose(f);
+    }
     if (ze == ZIP_OK) {
         ze = zip_finish(w);
     }
     free(buf);
     free(w);
+    free(wxn);
     if (ze != ZIP_OK) {
         ESP_LOGE(TAG, "zip %s incomplete after %llu data bytes: error %d", day, bytes, (int)ze);
         return ESP_FAIL;            /* the connection is closed: the client sees a broken download */

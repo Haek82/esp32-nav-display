@@ -17,6 +17,7 @@
 #include "app_ota.h"
 #include "app_update.h"
 #include "app_wifi.h"
+#include "app_weather.h"
 #include "app_perf.h"
 #include "ui.h"
 #include "bd.h"
@@ -268,6 +269,7 @@ void app_main(void)
     app_update_test_console_start();
 #endif
     app_wifi_start();   /* W3: Wi-Fi station client lock only; Wi-Fi itself starts per fetch */
+    app_weather_start();/* W4: weather fetch task (waits for settings, SD, GNSS time and position) */
     app_ota_start();    /* O2: rollback self-test (acts only on a pending-verify image) */
     app_perf_start();   /* T41: replay build only (CONFIG_ND_PERF) */
 

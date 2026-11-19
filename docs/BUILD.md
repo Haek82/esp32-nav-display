@@ -188,6 +188,10 @@ Enter the router network without touching the code (pick one; the credentials ar
 
 Console commands: `wifi status` (router "set" / "not set", counters), `wifi test` (fetches the FMI WFS capabilities page, `https://opendata.fmi.fi/wfs?service=WFS&version=2.0.0&request=getCapabilities`), `wifi test <https-url>`. Each fetch logs one `netsta: fetch ...` line: status, bytes, time, RSSI and the internal RAM (start, lowest during, minimum ever, end). The minimum ever must stay at or above 49152 B (48 KB). Watch the Victron values on the display while it runs; they must keep updating.
 
+### 3f. Testing the weather service (wave 6, W4)
+
+Host tests: `.	ools	est.ps1 weather` (parser and `wx_plan`: URLs, window, file names, retention, meta). On the board use the wifitest image (3e): store the router, then on the console (UART0): `wx status` (state, ages, warnings, last fetch stats) and `wx now` (one fetch; needs `wx_en` on, SD, GNSS time and position, which `wifi set` turns on except GNSS). Files appear under `/sdcard/weather/<UTC day>/`; reboot and `wx status` must show the restored forecast with its age. A normal fetch logs `weather: fetch OK: 9 of 9 requests ok ...`. Internal RAM minimum must stay at or above 49152 B.
+
 ## 4. Host tests
 
 The host tests run the pure C logic on the PC. They do not need the board.
