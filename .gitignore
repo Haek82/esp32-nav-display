@@ -10,3 +10,6 @@ __pycache__/
 .vscode/
 config.json
 *.candump
+
+# Local secrets (router Wi-Fi for tools/wifitest), never committed
+.env
