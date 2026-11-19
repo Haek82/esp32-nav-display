@@ -110,6 +110,9 @@ wsta_err_t wifi_sta_session(wsta_next_fn next, wsta_done_fn done, void *ctx, uin
 void wifi_sta_get_stats(wsta_stats_t *out);
 const char *wifi_sta_err_str(wsta_err_t e);
 
+/** Test builds: let the Wi-Fi driver log at INFO (connection steps; prints the SSID, never the password). */
+void wifi_sta_set_verbose(bool on);
+
 /** Seconds to wait before the next try after n consecutive failures: 60, 300, 900, 1800 (capped). Pure. */
 uint32_t wifi_sta_backoff_s(uint32_t consecutive_failures);
 

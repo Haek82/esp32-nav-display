@@ -66,6 +66,7 @@ static volatile int       s_retry;
 static volatile bool      s_stopping;
 static volatile uint32_t  s_low;          /* lowest sampled internal free */
 static volatile int       s_last_reason;
+static volatile bool      s_wifi_verbose;      /* test builds: Wi-Fi driver log at INFO (prints the SSID, never the password) */
 
 static int64_t utc_now(void) { return s_utc ? s_utc() : 0; }
 static uint32_t ms_now(void) { return (uint32_t)(esp_timer_get_time() / 1000); }
@@ -255,7 +256,7 @@ static void worker(void *arg)
     if (esp_timer_create(&ta, &tmr) == ESP_OK) {
         esp_timer_start_periodic(tmr, SAMPLE_MS * 1000);
     }
-    esp_log_level_set("wifi", ESP_LOG_WARN);     /* the Wi-Fi library prints the SSID at INFO */
+    esp_log_level_set("wifi", s_wifi_verbose ? ESP_LOG_INFO : ESP_LOG_WARN);  /* INFO prints the SSID */
 
     s_eg = xEventGroupCreate();
     if (!chunk || !s_eg) {
@@ -290,7 +291,10 @@ static void worker(void *arg)
         wic.tx_buf_type = 1;                      /* dynamic TX buffers (PSRAM first, see sdkconfig.defaults) */
         wic.static_tx_buf_num = 0;
         wic.dynamic_tx_buf_num = WSTA_DYN_TX;
-        wic.cache_tx_buf_num = 0;
+        /* TX buffers live in PSRAM, which the Wi-Fi DMA cannot read: every data frame is copied into a cache
+         * buffer in internal RAM first. 0 here broke the WPA2 4-way handshake (EAPOL M2 never sent, reason 15)
+         * while auth/assoc (management frames) still worked. sdkconfig default is 32; 8 is enough at 6 TX. */
+        wic.cache_tx_buf_num = 8;
         wic.rx_mgmt_buf_type = 1;
         wic.rx_mgmt_buf_num = 5;
         wic.mgmt_sbuf_num = 6;
@@ -430,9 +434,36 @@ void wifi_sta_get_stats(wsta_stats_t *out)
     portEXIT_CRITICAL(&s_mux);
 }
 
+void wifi_sta_set_verbose(bool on)
+{
+    s_wifi_verbose = on;
+}
+
+/* Wi-Fi disconnect reason (wifi_err_reason_t) in plain words, for WSTA_ERR_NO_AP. */
+static const char *reason_str(int r)
+{
+    switch (r) {
+    case 0:   return "";
+    case 2:   return "auth expired";
+    case 15:  /* 4-way handshake timeout */
+    case 204: /* handshake timeout */
+    case 202: return "password rejected";
+    case 201: return "network not found (name, 2.4 GHz band, range)";
+    case 203: return "association refused";
+    case 205: return "connection failed";
+    case 210: return "network found, security mode not supported";
+    case 211: return "network found, security below the minimum";
+    case 212: return "network found, signal too weak";
+    default:  return "other";
+    }
+}
+
 void wifi_sta_log_result(const wsta_result_t *r)
 {
-    ESP_LOGI(TAG, "fetch %s: HTTP %d, %" PRIu32 " B in %" PRIu32 " ms (connect %" PRIu32 " ms), RSSI %d dBm, "
+    if (r->err == WSTA_ERR_NO_AP) {
+        ESP_LOGW(TAG, "Wi-Fi disconnect reason %d: %s", r->esp_err, reason_str(r->esp_err));
+    }
+    ESP_LOGI(TAG, "fetch %s: HTTP %d,%" PRIu32 " B in %" PRIu32 " ms (connect %" PRIu32 " ms), RSSI %d dBm, "
              "attempts %u, internal free: start %" PRIu32 " B, lowest during %" PRIu32 " B, min ever %" PRIu32
              " B, end %" PRIu32 " B, worker stack unused %" PRIu32 " B%s",
              wifi_sta_err_str(r->err), r->http_status, r->bytes, r->duration_ms, r->connect_ms, r->rssi,

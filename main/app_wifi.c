@@ -7,6 +7,7 @@
  *   wifi clear                   forget it
  *   wifi status                  "set" / "not set" and the statistics (never the values)
  *   wifi test [https-url]        one fetch; logs status, bytes, time, RSSI and internal RAM
+ *   wifi testnb [https-url]      the same with the Victron BLE scan paused during the fetch
  *   wx status                    weather service state, data ages, warnings (W4)
  *   wx now                       "Update now": one weather fetch (needs wx_en on, router, SD, GNSS time and position)
  * Credentials are never printed or logged by the firmware. Your terminal may echo what you type:
@@ -34,6 +35,7 @@ static int64_t utc_cb(void)
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "set.h"
+#include "vic_ble.h"
 
 static const char *TAG = "wifi_test";
 
@@ -84,13 +86,24 @@ static int tokenize(char *line, char **tok, int max)
     return n;
 }
 
-static void do_test(const char *url)
+static void do_test(const char *url, bool pause_ble)
 {
     sink_t s = {0};
+    bool ble_was = pause_ble && vic_ble_is_running();
+    if (ble_was) {
+        vic_ble_stop();                     /* experiment: radio time for Wi-Fi only */
+        ESP_LOGI(TAG, "Victron BLE scan paused for the test");
+    }
     ESP_LOGI(TAG, "test fetch started (internal free %u B)", (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
     wsta_result_t r;
+    wifi_sta_set_verbose(pause_ble);
     wifi_sta_fetch(url, sink_cb, &s, 60000, &r);
+    wifi_sta_set_verbose(false);
     wifi_sta_log_result(&r);
+    if (ble_was) {
+        vic_ble_start();
+        ESP_LOGI(TAG, "Victron BLE scan resumed");
+    }
     ESP_LOGI(TAG, "test fetch done: %s, sink saw %u B, checksum %08x, UTC %lld ms",
              wifi_sta_err_str(r.err), (unsigned)s.bytes, (unsigned)s.sum, (long long)r.utc_ms);
 }
@@ -164,6 +177,18 @@ static void console_task(void *arg)
                     set_flush(nd_now_ms(), true);
                 }
                 ESP_LOGI(TAG, "router credentials %s (not shown)", e == ND_OK ? "stored" : "REJECTED (SSID 1..32, password 8..63 chars)");
+            } else if (k >= 3 && strcmp(t[1], "check") == 0) {
+                /* compares the stored password with the given one; prints only match / differ and lengths */
+                char cs[SET_WIFI_SSID_MAX + 1], cp[SET_WIFI_PW_MAX + 1];
+                if (set_get_wifi(cs, sizeof cs, cp, sizeof cp) == ND_OK) {
+                    bool same = strcmp(cp, t[2]) == 0;
+                    ESP_LOGI(TAG, "stored password %s the given one (stored %u chars, given %u)",
+                             same ? "MATCHES" : "DIFFERS from", (unsigned)strlen(cp), (unsigned)strlen(t[2]));
+                } else {
+                    ESP_LOGI(TAG, "no router stored");
+                }
+                memset(cp, 0, sizeof cp);
+                memset(cs, 0, sizeof cs);
             } else if (k >= 2 && strcmp(t[1], "clear") == 0) {
                 set_clear_wifi();
                 set_flush(nd_now_ms(), true);
@@ -171,7 +196,9 @@ static void console_task(void *arg)
             } else if (k >= 2 && strcmp(t[1], "status") == 0) {
                 do_status();
             } else if (k >= 2 && strcmp(t[1], "test") == 0) {
-                do_test(k >= 3 ? t[2] : DEFAULT_URL);
+                do_test(k >= 3 ? t[2] : DEFAULT_URL, false);
+            } else if (k >= 2 && strcmp(t[1], "testnb") == 0) {
+                do_test(k >= 3 ? t[2] : DEFAULT_URL, true);
             }
         }
         if (k >= 2 && strcmp(t[0], "wx") == 0) {
