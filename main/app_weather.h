@@ -116,10 +116,18 @@ bool app_weather_update_now(void);
 void app_weather_perf_demo(bool on);
 #endif
 
-#if CONFIG_ND_WIFI_TEST
-/** TEST BUILD ONLY (console "wx pos <lat> <lon> <unix-utc>"): the weather service uses this position and a UTC clock
- *  that runs on from utc_s instead of GNSS/BEST, so a fetch can be tried on the desk. Not available in the normal image. */
+/** TEST HOOKS: compiled only in the Wi-Fi test image (CONFIG_ND_WIFI_TEST, console) and the replay build
+ *  (CONFIG_ND_PERF, "PERF WXPOS ..."). Never in the normal image. */
+#if CONFIG_ND_WIFI_TEST || CONFIG_ND_PERF
+#define AW_TESTHOOKS 1
+/** "wx pos <lat> <lon> <unix-utc>": the app's UTC clock (app_utc_now, so also the weather service and the UI) runs on
+ *  from utc_s, and the weather service sees (lat, lon) as the BEST position (it is also written to the boat data
+ *  store as ND_F_BEST_LAT/LON once a second) instead of GNSS. utc_s 0 = off, back to the real sources. */
 void app_weather_test_inject(double lat, double lon, uint32_t utc_s);
+/** The injected UTC in ms, 0 when none is injected. Used by app_utc_now() in test builds. */
+int64_t app_weather_test_utc_ms(void);
+/** "wx offline 1": fetches fail at once with "router not reached" (credentials untouched). */
+void app_weather_test_offline(bool on);
 #endif
 
 #ifdef __cplusplus

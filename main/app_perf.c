@@ -114,6 +114,19 @@ void replay_text_cmd(const char *line)
         bool on = atoi(a + 5) != 0;
         ui_exercise_enable(on);
         ESP_LOGW(TAG, "UI exerciser %s", on ? "ON" : "OFF");
+    } else if (strncmp(a, "WXPOS", 5) == 0) {          /* PERF WXPOS <lat> <lon> <unix>  |  PERF WXPOS off */
+        double la = 0, lo = 0;
+        unsigned long u = 0;
+        if (sscanf(a + 5, "%lf %lf %lu", &la, &lo, &u) == 3) {
+            app_weather_test_inject(la, lo, (uint32_t)u);
+        } else {
+            app_weather_test_inject(0, 0, 0);
+        }
+        ESP_LOGW(TAG, "weather test position/UTC %s", u ? "injected" : "off");
+    } else if (strncmp(a, "WXNOW", 5) == 0) {
+        ESP_LOGW(TAG, "weather update now: %s", app_weather_update_now() ? "requested" : "not possible now");
+    } else if (strncmp(a, "WXOFFLINE ", 10) == 0) {
+        app_weather_test_offline(atoi(a + 10) != 0);
     } else if (strncmp(a, "WXDEMO ", 7) == 0) {
         app_weather_perf_demo(atoi(a + 7) != 0);
         ESP_LOGW(TAG, "weather demo data %s", atoi(a + 7) != 0 ? "ON" : "OFF");

@@ -229,6 +229,13 @@ static void console_task(void *arg)
                     app_weather_test_inject(0, 0, 0);
                     ESP_LOGI(TAG, "weather test position off");
                 }
+            } else if (strcmp(t[1], "offline") == 0) {
+                app_weather_test_offline(k >= 3 && atoi(t[2]) != 0);
+                ESP_LOGI(TAG, "weather test offline mode %s", k >= 3 && atoi(t[2]) != 0 ? "ON" : "off");
+            } else if (strcmp(t[1], "int") == 0 && k >= 3) {
+                set_put_i(SET_WX_INTERVAL_MIN, atoi(t[2]));
+                set_flush(nd_now_ms(), true);
+                ESP_LOGI(TAG, "weather interval now %d min", (int)set_get_i(SET_WX_INTERVAL_MIN));
             } else if (strcmp(t[1], "now") == 0) {
                 ESP_LOGI(TAG, "weather update now: %s", app_weather_update_now() ? "requested" : "not possible now (see wx status)");
             }

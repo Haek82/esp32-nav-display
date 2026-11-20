@@ -47,6 +47,11 @@ void app_rings_unlock(void)  { xSemaphoreGive(s_rings_mtx); }
 
 nd_utc_ms_t app_utc_now(nd_time_ms_t now)
 {
+#if AW_TESTHOOKS
+    if (app_weather_test_utc_ms() > 0) {      /* test builds only: "wx pos" / "PERF WXPOS" clock */
+        return (nd_utc_ms_t)app_weather_test_utc_ms();
+    }
+#endif
     app_lock();
     nd_utc_ms_t t = nc_utc_now(&g_app.nc, now, NULL);
     app_unlock();

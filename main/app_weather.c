@@ -87,8 +87,9 @@ static int32_t            s_ret_day = -1;
 static bool               s_restored, s_first_pending = true;
 
 /* ---- Small helpers ---------------------------------------------------------------------------- */
-#if CONFIG_ND_WIFI_TEST
+#if AW_TESTHOOKS
 static volatile bool s_inj;
+static volatile bool s_offline;
 static double        s_inj_lat, s_inj_lon;
 static uint32_t      s_inj_utc;
 static int64_t       s_inj_t0_us;
@@ -101,11 +102,18 @@ void app_weather_test_inject(double lat, double lon, uint32_t utc)
     s_inj_t0_us = esp_timer_get_time();
     s_inj = utc >= MIN_UTC_S;
 }
+
+int64_t app_weather_test_utc_ms(void)
+{
+    return s_inj ? (int64_t)s_inj_utc * 1000 + (esp_timer_get_time() - s_inj_t0_us) / 1000 : 0;
+}
+
+void app_weather_test_offline(bool on) { s_offline = on; }
 #endif
 
 static uint32_t utc_s(void)
 {
-#if CONFIG_ND_WIFI_TEST
+#if AW_TESTHOOKS
     if (s_inj) {
         return s_inj_utc + (uint32_t)((esp_timer_get_time() - s_inj_t0_us) / 1000000);
     }
@@ -144,7 +152,7 @@ static void set_state(aw_state_t st)
 
 static bool position(double *lat, double *lon)
 {
-#if CONFIG_ND_WIFI_TEST
+#if AW_TESTHOOKS
     if (s_inj) {
         *lat = s_inj_lat;
         *lon = s_inj_lon;
@@ -760,7 +768,16 @@ static void do_fetch(uint32_t utc, double lat, double lon)
             txt2(f->err_fc, sizeof f->err_fc, "SD folder cannot be created", NULL);
         } else {
             ESP_LOGI(TAG, "fetch at %s %04u UTC, position %.4f, %.4f", f->day, f->hhmm, lat, lon);
-            wifi_sta_session(sess_next, sess_done, f, SESSION_MS, &res);
+#if AW_TESTHOOKS
+            if (s_offline) {
+                res.err = WSTA_ERR_NO_AP;               /* test: "router not reached" without touching the credentials */
+                vTaskDelay(pdMS_TO_TICKS(3000));
+                ESP_LOGW(TAG, "TEST: offline mode, fetch not tried");
+            } else
+#endif
+            {
+                wifi_sta_session(sess_next, sess_done, f, SESSION_MS, &res);
+            }
             wifi_sta_log_result(&res);
         }
     }
@@ -889,6 +906,13 @@ static void weather_task(void *arg)
         ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(1000));
         bool manual = s_manual;
         s_manual = false;
+#if AW_TESTHOOKS
+        if (s_inj) {
+            nd_time_ms_t tn = nd_now_ms();
+            bd_set(ND_F_BEST_LAT, s_inj_lat, ND_SRC_COMPUTED, tn);
+            bd_set(ND_F_BEST_LON, s_inj_lon, ND_SRC_COMPUTED, tn);
+        }
+#endif
         if (!s_restored && brd_sd_is_mounted()) {
             restore();
             s_restored = true;
