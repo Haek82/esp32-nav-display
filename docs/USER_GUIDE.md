@@ -252,11 +252,19 @@ The Weather tab shows FMI (Finnish Meteorological Institute) weather for the boa
 - **Pressure and rain.** Forecast pressure (line) and rain (bars), with the strongest 3-hour change ahead.
 - **Waves.** Wave height, period and direction now, and the highest wave in the chart range.
 - **Stations.** Observations from FMI coastal and lighthouse stations within the radius, nearest first: distance and bearing, where the wind blows from (arrow) and wind with gust, in your wind unit. The header shows when they were observed. Tap the box for all stations, with temperature and pressure.
-- **Update now** fetches at once. It says `Update requested` and the page changes when the data arrives (about 10 seconds).
+- **Update now** fetches at once. It says `Update requested` and the page changes when the data arrives (about 20 to 25 seconds).
 
 Times on the page are local time (the time zone of **Display & units**). Wind, temperature and wave height follow the units set there.
 
 If there is no forecast yet the page shows what it is waiting for: `Weather is off`, `No router network set`, `SD card needed`, `Waiting for GNSS time` (the clock comes from GNSS, there is no internet time), `Waiting for the first fetch`, `Fetching`, or `Fetch failed` with the reason.
+
+**When the router is not there.** The page keeps the last good data and shows it with its age. The badge reads `OFFLINE` instead of `FORECAST` and the top line gives the reason (for example `router not reached`). The display then tries again after 1 minute, then after longer and longer pauses up to 30 minutes, and goes back to the normal interval when a fetch works. Forecast, waves, stations and warnings are saved on the SD card, so they are still there after a restart, with their age. Old data is not hidden: look at the age before you rely on it. Warnings whose end time has passed disappear by themselves.
+
+**Beyond forecast.** FMI's model reaches about 2.5 days (66 hours) ahead of its run. On the 48 h view the part of the chart after that is shaded and marked `beyond forecast`.
+
+**Nearest area.** FMI warns for sea areas. In an inner bay or a harbour (for example Tammisaari) the position can be outside every area. The page then shows the warning of the nearest sea area that has a warning in force, if it is within 15 km, marked `nearest area` with the area name and the distance. If no area with a warning is that close, it says `No FMI sea warning for this position`. This is not a statement that the warning does not apply, so judge the distance yourself.
+
+**Source.** The page carries the line `Source: FMI open data, CC BY 4.0 · guidance only`. The data is from the Finnish Meteorological Institute (open data licence CC BY 4.0, https://creativecommons.org/licenses/by/4.0/); the display only reformats it for the screen. FMI does not endorse this product. The retrieval time is on the top line and in the files on the SD card. Forecasts are guidance only and never a replacement for the skipper's own judgement or for FMI's official warnings and marine forecasts.
 
 ## Alarms
 
@@ -382,7 +390,7 @@ Tap **Cancel, back to normal** on the display, or **Finish, back to normal** on 
 
 ### Logs
 
-The same page will list and download the logs on the SD card in a later release; for now the page shows a note in that place.
+The update page lists the days on the SD card, newest first. Each file can be downloaded on its own, or the whole day as one ZIP file. The weather files of a day (forecast, waves, station observations, warnings; see Weather) are in the same list as `wx-...` files and in the ZIP in a folder `weather`.
 
 ## Logs
 

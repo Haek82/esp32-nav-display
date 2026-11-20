@@ -200,7 +200,7 @@ void test_rejects_bad_use(void)
     TEST_ASSERT_EQUAL(ZIP_ERR_STATE, zip_file_data(&w, "x", 1));     /* no file open: fresh writer */
     free(m.buf);
 
-    const char *bad[] = {"../etc", "sub/x.csv", "", "sp ace.csv"};
+    const char *bad[] = {"../etc", "", "sp ace.csv", "/abs.csv", "a//b.csv", "dir/", "a/../b.csv", "a/./b.csv", "weather\\x.xml"};
     for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++) {
         mem_init(&m, 4096);
         zip_begin(&w, mem_sink, &m);
@@ -215,16 +215,21 @@ void test_rejects_bad_use(void)
     TEST_ASSERT_EQUAL(ZIP_ERR_NAME, zip_file_begin(&w, longname, 0, 0));
     free(m.buf);
 
-    /* the 33rd file is refused */
-    mem_init(&m, 8192);
-    zip_begin(&w, mem_sink, &m);
-    for (int i = 0; i < ZIP_MAX_ENTRIES; i++) {
-        char nm[16];
-        snprintf(nm, sizeof nm, "f%02d.csv", i);
-        TEST_ASSERT_EQUAL(ZIP_OK, zip_file_begin(&w, nm, 0, 0));
-        TEST_ASSERT_EQUAL(ZIP_OK, zip_file_end(&w));
+    /* folders in names are allowed (weather files), the entry after ZIP_MAX_ENTRIES is refused */
+    mem_init(&m, 400000);
+    zip_writer_t *wp = malloc(sizeof *wp);
+    TEST_ASSERT_NOT_NULL(wp);
+    zip_begin(wp, mem_sink, &m);
+    TEST_ASSERT_EQUAL(ZIP_OK, zip_file_begin(wp, "weather/forecast-1101.xml", 0, 0));
+    TEST_ASSERT_EQUAL(ZIP_OK, zip_file_end(wp));
+    for (int i = 1; i < ZIP_MAX_ENTRIES; i++) {
+        char nm[32];
+        snprintf(nm, sizeof nm, "weather/f%03d.xml", i);
+        TEST_ASSERT_EQUAL(ZIP_OK, zip_file_begin(wp, nm, 0, 0));
+        TEST_ASSERT_EQUAL(ZIP_OK, zip_file_end(wp));
     }
-    TEST_ASSERT_EQUAL(ZIP_ERR_TOO_MANY, zip_file_begin(&w, "one-too-many.csv", 0, 0));
+    TEST_ASSERT_EQUAL(ZIP_ERR_TOO_MANY, zip_file_begin(wp, "one-too-many.csv", 0, 0));
+    free(wp);
     free(m.buf);
 }
 

@@ -196,6 +196,27 @@ To pin a source (GNSS position, heading and attitude, speed through water, depth
 3. Tap **Use as source for...** and choose the measurement.
 4. The display confirms with `Pinned. Applies at once.` To go back to automatic selection, use the same steps and choose **Back to automatic selection**.
 
+### 6.8 Router and weather
+
+The Weather tab needs the boat's router (for example a 5G router). The display connects to it only for a short fetch and disconnects again; the rest of the time its Wi-Fi is off. Nothing is sent to the router except the requests for FMI's open weather data.
+
+Requirements for the router:
+
+- A **2.4 GHz** Wi-Fi network. The display's radio does not use 5 GHz. Many routers offer one name for both bands; that works, but a network that is 5 GHz only does not.
+- **WPA2** with a password (WPA2/WPA3 mixed mode is accepted, WPA3-only is not tested), or an open network. The network name is at most 32 characters and the password 8 to 63 characters. A network that needs a web page login (a marina portal) does not work.
+- Internet access through the router. No NTP or other internet service is used; the clock still comes from GNSS.
+- The router should be on whenever you want fresh weather. The display keeps working without it and shows the last data with its age.
+
+To enter the router:
+
+1. Put a microSD card in the display (the weather files are saved there).
+2. Open **Settings**, **Wi-Fi & weather**, tap **Change...** on the **Router network** row. Type the name, **Next**, type the password, **Save**. The password is never shown again and never written to the logs.
+3. Turn on **Weather from FMI**. The first fetch starts about 30 seconds after GNSS time and position are valid. **Last fetch** shows the result.
+
+Alternative: `"wifi": { "ssid": "...", "password": "..." }` in `config.json` on the SD card, see `components/settings/README.md`. Remove the entry after the first boot.
+
+Data use (measured on the desk, Helsinki, 2026-11-20): one fetch is about 205 to 230 KB (forecast, waves, station observations and the sea warnings; it grows with the number of warnings in force). At the default interval of 30 minutes that is 48 fetches, about 10 to 11 MB per day (about 0.3 GB per month); at 10 minutes three times that. With a prepaid 5G plan, raise the interval in Settings to 60 or 120 minutes: **Update now** is always there for a fresh look.
+
 ## 7. Listen-only or address claim
 
 The display has two NMEA 2000 modes. Change them under **Settings**, **NMEA 2000 bus**, **Mode**. A confirmation dialog appears each time.

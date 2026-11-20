@@ -169,6 +169,7 @@ On the console (UART0, 115200 baud) type one of these lines and Enter:
 | `update 2` | Restarts into update mode and uploads the running image into the other slot. After the restart the board runs from the other slot as "pending verify", and 60 s later `OTA: marked valid`. |
 | `update 3` | 150 s of repeated flash-writing uploads. The monitor prints `display drift counter: 0 shifted frames` every 30 s. |
 | `update 4` | Does nothing: shows the idle time-out going back to normal mode after 40 s. |
+| `update 5` | Restarts into update mode and runs the log-download self-test (O4, `app_update_logs_selftest`): writes a test day (`nav.csv` 20000 B, `wind.csv`, an empty `engine.csv`), reads it back over 127.0.0.1 (listing JSON, single files with CRC, the day's ZIP: size and end record) and checks the newest real day on the card against the card's file sizes. Also tries the rejects (`../`, unknown file, unknown day -> 400/404). The line `O4 SELF-TEST: N of N checks PASS` ends it; the test day is deleted. Weather files (`/sdcard/weather/<day>/`) appear in the same listing as `wx-<name>` and in the ZIP as `weather/<name>`. |
 
 The log lines to look for are `PASS ...` / `FAIL ...` from `upd_test`. The access point and the screen are real in these tests; only the client is on the board itself.
 
@@ -193,6 +194,34 @@ Console commands: `wifi status` (router "set" / "not set", counters), `wifi test
 Host tests: `.\tools\test.ps1 weather` (parser incl. station observations and nearest-area distances, and `wx_plan`: URLs, windows, bbox, file names, retention, meta, warning selection). The fixtures are in `components/weather/test/host/fixtures/` (list in `components/weather/README.md` section 8); to record new observation fixtures use `curl -A "nav-display-dev/0.6"` with the request of README section 1d. On the board use the wifitest image (3e): store the router, then on the console (UART0): `wx status` (state, ages, warnings, last fetch stats) and `wx now` (one fetch; needs `wx_en` on, SD, GNSS time and position, which `wifi set` turns on except GNSS). Files appear under `/sdcard/weather/<UTC day>/`; reboot and `wx status` must show the restored forecast with its age. A normal fetch logs one `weather: <part>: <bytes> B ok in <ms> ms` line per request and `weather: fetch OK: 10 of 10 requests ok ...` with the number of stations and shown warnings.
 
 Without GNSS (on the desk): the wifitest image has `wx pos <lat> <lon> <unix-utc>` (e.g. `wx pos 59.973 23.437 1795130000`; use the PC's current Unix time) which makes the weather service use that position and a UTC clock that runs on from the given second; `wx pos off` returns to GNSS. Send an empty line first after opening the port, then `wx now`, then `wx status` (lists the stations with distance, bearing and values, and the warnings with the nearest-area distance). Internal RAM minimum must stay at or above 49152 B.
+
+### 3g. Weather board test without GNSS (wave 6, W7)
+
+Which image for what (internal RAM after boot is what decides: a fetch needs 72 KB at the start and takes about 22-30 KB, floor 48 KB):
+
+| Image | Internal free after boot | Use |
+|---|---|---|
+| normal (`build`) | about 97 KB | the real thing; no test code at all (`TEST: offline`, `weather test position` are not in the binary: check with `findstr` / `grep -c` on `build
+av_display.bin`) |
+| `sdkconfig.wxdesk` (`build-wxdesk`) | about 97 KB | **repeated fetches**: fixed test position (60.10 N 24.98 E, Helsinki, sea south of Suomenlinna) and UTC from `CONFIG_ND_WX_DESK_UTC`, interval 10 min stored at start-up, one "Update now" after 55 min. No console, so it keeps the normal heap. Log with `serlog`-style script on UART0 |
+| `sdkconfig.wifitest` | about 82 KB | console: `wx pos <lat> <lon> <unix>`, `wx now`, `wx status`, `wx int <min>`, `wx offline 0/1`. Enough for one fetch after boot, **not** for a series (the second fetch is refused: `low RAM`, internal free 73.3 KB < 72 KB after the first fetch's one-time netif/event-loop allocation) |
+| `sdkconfig.replay` | about 68 KB | screen dumps and replay; `PERF WXPOS/WXNOW/WXOFFLINE/WXVIEW/THEME/SEC/PAGE/SHOT`. A real fetch is refused here (low RAM), `PERF WXOFFLINE 1` + `PERF WXNOW` shows the offline page |
+
+`wx pos` / `PERF WXPOS` / the wxdesk start-up also feed the app's UTC clock (`app_utc_now`) and the BEST position, so the whole UI sees them.
+
+Desk series (W7, 2026-11-20):
+
+```powershell
+# set CONFIG_ND_WX_DESK_UTC to the current Unix time (a line in a scratch file, listed last in SDKCONFIG_DEFAULTS), delete build-wxdesk\sdkconfig if it exists
+idf.py -B build-wxdesk -D SDKCONFIG=build-wxdesk/sdkconfig -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.wxdesk;<scratch>/wxdesk_utc.cfg" -p COM8 flash
+python <scratch>\serlog.py COM8 4400 desk.log        # resets the board, logs 73 min (flush every write)
+```
+
+Evaluate with `grep "netsta: fetch ok\|weather: fetch"`: bytes, ms, connect ms, RSSI, `lowest during` / `min ever` (must stay at or above 49152), `end` (back to the start value: no leak) and `free now: internal .., PSRAM ..` per fetch. After the series restore the interval: wifitest `wx int 30` (the stored interval is in NVS and survives re-flashing).
+
+Screen dumps (replay image): `python tools\serial_replay\shot.py COM8 <dir> "q:PERF WXPOS 60.10 24.98 <unix>" "q:PERF PAGE 6" "q:PERF WXVIEW 48" "shot:weather_day_48h"` (steps `q:` are quick, `cmd:` waits 0.8 s). The replay image raises `N2K bus silent` about 5 s after boot and the banner covers the top of the page: take the picture within about 5 s (`SHOT_BOOT_WAIT=2.9`), or straight after a replay run with `SHOT_NORESET=1`. `PERF WXVIEW <24|48> [OV]` (range, station list), `PERF THEME <0 Day|1 Dusk|2 Night>`, `PERF SEC 5` (Settings, Wi-Fi & weather). The data on the screens comes from the SD card (restore at boot), so run a desk series first. **The Settings picture shows the router name: blank that area of the PNG before it leaves the PC.**
+
+Update-mode checks with the weather files on the card: `update 2` (full upload of the running image over 127.0.0.1) and `update 5` (log download self-test; since W7 it also fetches one weather file and the ZIP of the newest weather day and compares sizes with the card).
 
 ## 4. Host tests
 

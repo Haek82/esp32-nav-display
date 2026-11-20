@@ -8,7 +8,8 @@
  * and the end record are written by zip_finish(). Opens in Windows Explorer and 7-Zip.
  *
  * Limits: sizes and offsets are 32-bit (archive below 4 GB), at most ZIP_MAX_ENTRIES files,
- * names of ASCII letters, digits, '.', '-' and '_' up to ZIP_MAX_NAME_LEN characters.
+ * names of ASCII letters, digits, '.', '-' and '_' up to ZIP_MAX_NAME_LEN characters; '/' separates folders
+ * ("weather/forecast-1101.xml"): no empty, "." or ".." part, no leading or trailing '/'.
  *
  * No ESP-IDF headers: the sink is the only output, time is passed in as DOS date/time fields.
  */
@@ -22,7 +23,7 @@
 extern "C" {
 #endif
 
-#define ZIP_MAX_ENTRIES   32
+#define ZIP_MAX_ENTRIES   700   /* a log day: 6 files + up to 640 weather files (W7: was 32); the writer is ~45 KB, allocate it on the heap */
 #define ZIP_MAX_NAME_LEN  47
 #define ZIP_MAX_BYTES     0xFFFFFFF0ull   /**< archive size limit (sizes and offsets are 32-bit) */
 

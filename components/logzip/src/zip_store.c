@@ -102,21 +102,34 @@ static uint8_t *put32(uint8_t *b, uint32_t v)
     return b + 4;
 }
 
+static bool dots_only(const char *p, size_t n)
+{
+    return (n == 1 && p[0] == '.') || (n == 2 && p[0] == '.' && p[1] == '.');
+}
+
 static bool name_ok(const char *name)
 {
     size_t n = strlen(name);
     if (n == 0 || n > ZIP_MAX_NAME_LEN) {
         return false;
     }
+    size_t seg = 0;                                  /* start of the current path part */
     for (size_t i = 0; i < n; i++) {
         char c = name[i];
+        if (c == '/') {
+            if (i == seg || dots_only(name + seg, i - seg)) {
+                return false;                        /* empty part (leading '/', "//"), "." or ".." */
+            }
+            seg = i + 1;
+            continue;
+        }
         bool ok = (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') ||
                   c == '.' || c == '-' || c == '_';
         if (!ok) {
             return false;
         }
     }
-    return true;
+    return n > seg && !dots_only(name + seg, n - seg);   /* no trailing '/', last part not "." / ".." */
 }
 
 /* ---- Writer -------------------------------------------------------------------------------- */
