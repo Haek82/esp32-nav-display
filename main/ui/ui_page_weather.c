@@ -576,10 +576,10 @@ static void meas_refresh(nd_time_ms_t now)
 }
 
 /* ---- Text ---------------------------------------------------------------------------------------------- */
-static void src_line(char *b, size_t n)
+static void src_line(char *b, size_t n, bool with_pos)
 {
     char a[96] = "", f[16], age[24], pos[40] = "";
-    if (s_aw.forecast.analysis_utc) {
+    if (with_pos && s_aw.forecast.analysis_utc) {
         time_t t = (time_t)s_aw.forecast.analysis_utc;
         struct tm g;
         gmtime_r(&t, &g);
@@ -588,7 +588,7 @@ static void src_line(char *b, size_t n)
     uint32_t fu = s_aw.forecast_fetch_utc;
     hm_text(f, sizeof f, fu);
     age_text(age, sizeof age, s_w.now_s > fu ? s_w.now_s - fu : 0);
-    if (s_aw.have_pos) {
+    if (with_pos && s_aw.have_pos) {
         snprintf(pos, sizeof pos, " " MID_DOT " %.2f %c %.2f %c", fabs(s_aw.lat), s_aw.lat < 0 ? 'S' : 'N',
                  fabs(s_aw.lon), s_aw.lon < 0 ? 'W' : 'E');
     }
@@ -948,6 +948,7 @@ static void update_status_line(void)
     switch (s_aw.state) {
     case AW_OK:
     case AW_FETCHING:
+    case AW_IDLE:           /* restored data, waiting for the next fetch: not a failure (W7: showed OFFLINE after a restart) */
         break;
     default:
         var = 1;
@@ -957,8 +958,9 @@ static void update_status_line(void)
     if (var != s_w.badge_var || strcmp(lv_label_get_text(s_w.badge), badge) != 0) {
         badge_apply(var, badge);
     }
-    src_line(b, sizeof b);
-    if (var == 1 && s_aw.state == AW_FAILED && s_aw.last_error[0]) {
+    bool why = var == 1 && s_aw.state == AW_FAILED && s_aw.last_error[0];
+    src_line(b, sizeof b, !why);        /* a failure reason needs the room of model run and position (W7: it was cut off) */
+    if (why) {
         size_t u = strlen(b);
         snprintf(b + u, sizeof b - u, " " MID_DOT " %s", s_aw.last_error);
     } else if (s_aw.state == AW_FETCHING) {

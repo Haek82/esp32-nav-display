@@ -771,7 +771,7 @@ static void do_fetch(uint32_t utc, double lat, double lon)
 #if AW_TESTHOOKS
             if (s_offline) {
                 res.err = WSTA_ERR_NO_AP;               /* test: "router not reached" without touching the credentials */
-                vTaskDelay(pdMS_TO_TICKS(3000));
+                vTaskDelay(pdMS_TO_TICKS(300));
                 ESP_LOGW(TAG, "TEST: offline mode, fetch not tried");
             } else
 #endif
@@ -869,11 +869,14 @@ static void do_fetch(uint32_t utc, double lat, double lon)
     unlock();
 
     ESP_LOGI(TAG, "fetch %s: %u of %u requests ok, %u B, %u ms, RSSI %d, min internal free %u B; %u warning(s) shown of %u "
-             "(%u saved); %u station(s) within %u NM (%u with wind); next in %u s; task stack unused %u B",
+             "(%u saved); %u station(s) within %u NM (%u with wind); next in %u s; task stack unused %u B; "
+             "free now: internal %u B, PSRAM %u B",
              f->fc_ok ? "OK" : "FAILED", f->n_req_ok, f->n_req, (unsigned)res.bytes, (unsigned)res.duration_ms,
              res.rssi, (unsigned)res.int_min_ever, f->n_rel, f->rss_ok ? f->rss.n_total : 0u, f->n_files,
              f->obs_ok ? (unsigned)f->obs.n : 0u, (unsigned)f->radius_nm, f->obs_ok ? (unsigned)f->obs.n_total : 0u,
-             (unsigned)(next - end_utc), (unsigned)(uxTaskGetStackHighWaterMark(NULL) * sizeof(StackType_t)));
+             (unsigned)(next - end_utc), (unsigned)(uxTaskGetStackHighWaterMark(NULL) * sizeof(StackType_t)),
+             (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT),
+             (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
 }
 
 /* ---- Task ----------------------------------------------------------------------------------------- */

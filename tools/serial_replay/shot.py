@@ -1,7 +1,7 @@
 r"""Screen dump from the replay build ("PERF SHOT", docs/BUILD.md 3g): resets the board, runs steps, saves PNG files.
 
   python tools/serial_replay/shot.py COM8 OUTDIR step [step ...]
-  step = 'cmd:<console line>' | 'wait:<seconds>' | 'shot:<name>'      (needs the replay image, sdkconfig.replay)
+  step = 'cmd:<console line>' | 'q:<console line>' (no 0.8 s wait afterwards) | 'wait:<seconds>' | 'shot:<name>'      (needs the replay image, sdkconfig.replay)
   e.g.  cmd:PERF WXPOS 60.10 24.98 <unix>  cmd:PERF PAGE 6  wait:2  shot:weather24
 
 The board sends the frame as base64 RGB565 lines; the console is switched to 921600 baud for the transfer
@@ -58,16 +58,20 @@ def drain(secs):
             print("board:", l.strip()[:200])
 
 
-# reset
-ser.rts = True
-time.sleep(0.1)
-ser.rts = False
-drain(3.5)
+# reset (SHOT_NORESET=1: keep the running state, e.g. straight after a replay run)
+if not __import__('os').environ.get('SHOT_NORESET'):
+    ser.rts = True
+    time.sleep(0.1)
+    ser.rts = False
+drain(float(__import__('os').environ.get('SHOT_BOOT_WAIT', '0.3' if __import__('os').environ.get('SHOT_NORESET') else '3.5')))   # the replay build raises 'N2K bus silent' about 5 s after boot
 for st in steps:
     kind, _, arg = st.partition(":")
     if kind == "cmd":
         ser.write(("\n" + arg + "\n").encode())
         drain(0.8)
+    elif kind == "q":
+        ser.write(("\n" + arg + "\n").encode())
+        drain(0.15)
     elif kind == "wait":
         drain(float(arg))
     elif kind == "shot":
