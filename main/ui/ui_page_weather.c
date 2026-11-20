@@ -71,7 +71,9 @@ typedef struct {
     lv_obj_t *badge, *src, *seg[2], *seg_l[2];
     lv_obj_t *wpanel, *wbadge, *whead, *wnear;
     lv_obj_t *cpanel, *c_ttl, *c_sw[4], *c_leg[3], *c_diff, *plot;
-    lv_obj_t *tile[4], *t_val[4], *t_unit[4], *t_gust[4], *t_l2[4];
+    lv_obj_t *tile[4], *t_val[4], *t_unit[4], *t_gust[4], *t_l2[4], *t_lbl[4];
+    float    t_dir[4];            /* wind direction of each tile, NAN = none */
+    uint32_t min_key;             /* UTC minute of the last tile-label refresh */
     lv_obj_t *ppanel, *prs, *p_trend;
     lv_obj_t *vpanel, *v_val, *v_unit, *v_max;
     lv_obj_t *spanel, *s_hdr, *s_hdr_r, *s_more, *s_none;
@@ -235,22 +237,16 @@ static float wv(unsigned col, uint32_t t) { return s_aw.have_waves ? ser_at(&s_a
 
 static float wind_disp(float ms) { return isnan(ms) ? NAN : (float)ui_wind_disp((double)ms); }
 
-static float nice_top(float vmax, float *step)
+/** Wind chart top (mockup v0.8): the highest value in view rounded up to the next 5, at least 10;
+ *  grid every 5 up to 20, every 10 above. */
+static float wind_top(float vmax, float *step)
 {
-    static const float k[] = { 1, 2, 5, 10, 20, 25, 50, 100, 200 };
-    float need = vmax * 1.05f / 3.0f;
-    float s = k[(sizeof k / sizeof k[0]) - 1];
-    for (unsigned i = 0; i < sizeof k / sizeof k[0]; i++) {
-        if (k[i] >= need) {
-            s = k[i];
-            break;
-        }
-    }
-    *step = s;
-    return 3.0f * s;
+    float top = ceilf(vmax / 5.0f) * 5.0f;
+    if (top < 10.0f) top = 10.0f;
+    *step = top <= 20.0f ? 5.0f : 10.0f;
+    return top;
 }
 
-/* ---- Drawing primitives -------------------------------------------------------------------- */
 static void d_line(lv_layer_t *l, lv_color_t c, int w, float x1, float y1, float x2, float y2, int dash, int gap)
 {
     lv_draw_line_dsc_t d;
@@ -357,16 +353,37 @@ static void plot_draw(lv_event_t *e)
             }
         }
     }
-    for (int i = 0; i <= 3; i++) {
-        float v = s_w.ystep * (float)i;
+    for (float v = 0.0f; v <= s_w.ymax + 0.01f; v += s_w.ystep) {
         float y = plot_y(v);
         d_line(layer, th->grid, 1, (float)(ox + PL), (float)oy + y, (float)(ox + PL + iw), (float)oy + y, 0, 0);
         snprintf(b, sizeof b, "%.0f", (double)v);
         d_text(layer, &nd_ui_12, th->dim, LV_TEXT_ALIGN_RIGHT, ox, (int)(oy + y) - 8, PL - 6, b);
     }
-    for (uint32_t t = s_w.t0; t < t_end; t += 6u * 3600u) {
-        snprintf(b, sizeof b, "%02d", local_hour(t));
-        d_text(layer, &nd_ui_12, th->dim, LV_TEXT_ALIGN_CENTER, ox + (int)plot_x(t) - 20, oy + PLOT_H - 17, 40, b);
+    /* time axis (mockup v0.8): whole local clock hours every 2 h (24 h view) / 4 h (48 h view), a faint grid line at
+     * each; local midnight shows the weekday in the normal text colour. */
+    static const char *const WDAY[7] = { "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat" };
+    const int xstep = s_w.span_h <= 24 ? 2 : 4;
+    for (uint32_t t = (s_w.t0 + 3599u) / 3600u * 3600u; t <= t_end; t += 3600u) {
+        time_t tt = (time_t)t;
+        struct tm l;
+        localtime_r(&tt, &l);
+        if (l.tm_min != 0 || l.tm_hour % xstep != 0) {
+            continue;
+        }
+        const bool mid = l.tm_hour == 0;
+        float x = plot_x(t);
+        if (x < (float)(PL + 8)) {
+            continue;                           /* would sit on the y-axis labels */
+        }
+        d_line(layer, mid ? lv_color_mix(th->dim, th->grid, 110) : th->grid, 1, (float)ox + x, (float)(oy + PT), (float)ox + x, (float)(oy + PT + ih), 0, 0);
+        if (mid) {
+            snprintf(b, sizeof b, "%s", WDAY[l.tm_wday % 7]);
+        } else {
+            snprintf(b, sizeof b, "%02d", l.tm_hour);
+        }
+        int bx = (int)x - 17;
+        if (bx > PLOT_W - 34) bx = PLOT_W - 34;   /* keep inside the draw object at the right edge */
+        d_text(layer, &nd_ui_12, mid ? th->tx : th->dim, LV_TEXT_ALIGN_CENTER, ox + bx, oy + PLOT_H - 17, 34, b);
     }
 
     /* gust band, gust line (dashed), forecast line */
@@ -507,7 +524,7 @@ static void arrow_draw(lv_event_t *e)
 static void prepare(void)
 {
     const uint32_t t_end = s_w.t0 + (uint32_t)s_w.span_h * 3600u;
-    float vmax = 5.0f;
+    float vmax = 0.0f;
     s_w.fc_last_t = 0;
     float pl = INFINITY, ph = -INFINITY, rmax = 3.0f;
     for (uint32_t t = s_w.t0; t <= t_end; t += 3600u) {
@@ -515,7 +532,7 @@ static void prepare(void)
         float g = wind_disp(fc(WX_FC_GUST, t));
         if (!isnan(f)) {
             s_w.fc_last_t = t;
-            if (f > vmax) vmax = f;
+            if (isnan(g) && f > vmax) vmax = f;     /* no gust value: the mean wind sets the scale */
         }
         if (!isnan(g) && g > vmax) vmax = g;
         float p = fc(WX_FC_PRES, t);
@@ -527,12 +544,12 @@ static void prepare(void)
         if (!isnan(r) && r > rmax) rmax = r;
     }
     for (int i = 0; i < s_w.nmeas; i++) {
-        if (!isnan(s_meas[i].avg)) {
+        if (!isnan(s_meas[i].avg) && (uint32_t)(s_meas[i].t_ms / 1000) >= s_w.t0) {
             float v = (float)ui_wind_disp(nm_kn_to_ms(s_meas[i].avg));
             if (v > vmax) vmax = v;
         }
     }
-    s_w.ymax = nice_top(vmax, &s_w.ystep);
+    s_w.ymax = wind_top(vmax, &s_w.ystep);
     s_w.rain_max = rmax;
     if (!isfinite(pl)) {
         pl = 1010.0f;
@@ -693,8 +710,25 @@ static void legend_apply(void)
 }
 
 /* ---- Content update ------------------------------------------------------------------------------------ */
+static void update_tile_labels(void)
+{
+    static const int OFF_H[4] = { 0, 3, 6, 12 };
+    uint32_t base = (s_w.now_s + 1800u) / 3600u * 3600u;
+    for (int i = 0; i < 4; i++) {
+        char hm[8], b[24];
+        hm_text(hm, sizeof hm, i == 0 ? s_w.now_s : base + (uint32_t)OFF_H[i] * 3600u);
+        if (i == 0) {
+            snprintf(b, sizeof b, "Now %s", hm);
+        } else {
+            snprintf(b, sizeof b, "%s", hm);
+        }
+        set_txt(s_w.t_lbl[i], b);
+    }
+}
+
 static void update_tiles(void)
 {
+    update_tile_labels();
     static const int OFF_H[4] = { 0, 3, 6, 12 };
     const bool metric = ui_units()->depth == SET_DEPTH_M;
     uint32_t base = (s_w.now_s + 1800u) / 3600u * 3600u;
@@ -703,6 +737,8 @@ static void update_tiles(void)
         float ws = wind_disp(fc(WX_FC_WIND, t)), g = wind_disp(fc(WX_FC_GUST, t));
         float d = fc(WX_FC_WDIR, t), h = wv(WX_WV_HEIGHT, t);
         char b[40];
+        s_w.t_dir[i] = d;
+        lv_obj_invalidate(s_w.tile[i]);
         if (isnan(ws)) {
             set_txt(s_w.t_val[i], UI_NODATA);
             set_txt(s_w.t_unit[i], "");
@@ -1144,6 +1180,32 @@ static void stn_cb(lv_event_t *e)
 }
 
 /* ---- Page ----------------------------------------------------------------------------------------------------- */
+/** Wind-direction arrow in a small ring at the top right of a forecast tile (points where the wind blows to). */
+static void tile_arrow_draw(lv_event_t *e)
+{
+    lv_obj_t *o = lv_event_get_target_obj(e);
+    for (int i = 0; i < 4; i++) {
+        if (o != s_w.tile[i] || isnan(s_w.t_dir[i])) {
+            continue;
+        }
+        lv_layer_t *layer = lv_event_get_layer(e);
+        const ui_theme_t *th = ui_theme();
+        lv_area_t a;
+        lv_obj_get_coords(o, &a);
+        const int cx = a.x2 - 24, cy = a.y1 + 24;
+        lv_draw_rect_dsc_t rd;
+        lv_draw_rect_dsc_init(&rd);
+        rd.bg_opa = LV_OPA_TRANSP;
+        rd.border_color = th->line;
+        rd.border_width = 2;
+        rd.border_opa = LV_OPA_COVER;
+        rd.radius = LV_RADIUS_CIRCLE;
+        lv_area_t ra = { cx - 18, cy - 18, cx + 17, cy + 17 };
+        lv_draw_rect(layer, &rd, &ra);
+        d_wind_arrow(layer, th->acc, (float)cx, (float)cy, s_w.t_dir[i], 12.0f, 9.0f, 7.0f);
+    }
+}
+
 static void create_left(lv_obj_t *m)
 {
     /* source line + 24/48 h */
@@ -1203,10 +1265,12 @@ static void create_left(lv_obj_t *m)
     lv_obj_add_event_cb(s_w.plot, plot_draw, LV_EVENT_DRAW_MAIN, NULL);
 
     /* tiles */
-    static const char *const NAME[4] = { "NOW", "+3 H", "+6 H", "+12 H" };
     for (int i = 0; i < 4; i++) {
         s_w.tile[i] = mk_panel(m, i * 171, 366, 160, 92);
-        lv_obj_t *t = ui_label(s_w.tile[i], &nd_ui_12, UI_TONE_DIM, NAME[i]);
+        s_w.t_dir[i] = NAN;
+        lv_obj_add_event_cb(s_w.tile[i], tile_arrow_draw, LV_EVENT_DRAW_POST, NULL);
+        lv_obj_t *t = ui_label(s_w.tile[i], &nd_ui_12, UI_TONE_DIM, "");
+        s_w.t_lbl[i] = t;
         lv_obj_add_style(t, ui_st()->lbl, 0);
         lv_obj_set_pos(t, 12, 8);
         lv_obj_t *row = ui_obj(s_w.tile[i]);
@@ -1383,6 +1447,10 @@ static void weather_update(const bd_snapshot_t *snap, nd_time_ms_t now)
     if (bucket != s_w.draw_bucket) {
         s_w.draw_bucket = bucket;
         s_w.dirty = true;
+    }
+    if (s_w.now_s / 60u != s_w.min_key) {
+        s_w.min_key = s_w.now_s / 60u;
+        update_tile_labels();
     }
     update_status_line();
     if (s_w.dirty) {

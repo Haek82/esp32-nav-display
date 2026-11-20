@@ -533,6 +533,7 @@ static void log_measurements(void)
              (unsigned)ps, (unsigned)in, (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL),
              (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL));
 
+#if CONFIG_ND_PERF   /* the status-bar benchmark overwrites the UTC label (00:00..00:39) for about a second: test builds only */
     /* Panel refresh rate from the real VSYNC interrupt. */
     uint32_t v0 = s_vsync_cnt;
     int64_t t0 = esp_timer_get_time();
@@ -563,6 +564,7 @@ static void log_measurements(void)
     ESP_LOGI(TAG, "PERF: panel refresh %.1f Hz (%u vsyncs/s); status-bar redraw: %.1f ms render+sync, %.1f ms waiting for the panel swap, "
              "%.1f ms total/redraw (worst %.1f ms) -> UI can do %.1f fps (panel-limited to %.1f)",
              hz, (unsigned)dv, work_ms, wait_ms, tot_ms, worst / 1000.0, 1000.0 / (work_ms > 1e-3 ? work_ms : 1e-3), hz);
+#endif
     ESP_LOGI(TAG, "UI task stack high-water mark: %u B free of %d",
              (unsigned)uxTaskGetStackHighWaterMark(NULL), UI_TASK_STACK);
 }
