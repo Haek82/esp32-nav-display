@@ -210,6 +210,9 @@ static void picker_create(lv_obj_t *parent)
     /* 4 x 5 cells, each about 242 x 70 px (touch target >= 64 px). */
     lv_obj_t *grid = ui_obj(p);
     lv_obj_set_size(grid, LV_PCT(100), LV_PCT(100));
+    /* The grid covers the whole overlay and lies above the Cancel button: it must not take presses itself
+     * (ui_obj keeps LVGL's default CLICKABLE), or a tap on Cancel lands on the grid and nothing happens. */
+    lv_obj_remove_flag(grid, LV_OBJ_FLAG_CLICKABLE);
     static const int32_t col[] = { LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST };
     static const int32_t row[] = { LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST };
     lv_obj_set_layout(grid, LV_LAYOUT_GRID);
