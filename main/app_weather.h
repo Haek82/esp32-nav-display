@@ -118,7 +118,7 @@ void app_weather_perf_demo(bool on);
 
 /** TEST HOOKS: compiled only in the Wi-Fi test image (CONFIG_ND_WIFI_TEST, console) and the replay build
  *  (CONFIG_ND_PERF, "PERF WXPOS ..."). Never in the normal image. */
-#if CONFIG_ND_WIFI_TEST || CONFIG_ND_PERF
+#if CONFIG_ND_WIFI_TEST || CONFIG_ND_PERF || CONFIG_ND_WX_DESK_TEST
 #define AW_TESTHOOKS 1
 /** "wx pos <lat> <lon> <unix-utc>": the app's UTC clock (app_utc_now, so also the weather service and the UI) runs on
  *  from utc_s, and the weather service sees (lat, lon) as the BEST position (it is also written to the boat data

@@ -755,10 +755,10 @@ void app_update_logs_selftest(void)
                               write_pattern(LOG_ROOT "/" TEST_DAY "/engine.csv", 0));
 
     /* 1. listing */
-    char *txt = malloc(16384);
+    char *txt = malloc(65536);   /* listing incl. weather files of several days */
     acc_t a = {0};
     a.keep = txt;
-    a.keep_cap = 16384;
+    a.keep_cap = 65536;
     bool chunked = false;
     int st = http_get("/api/logs", &a, &chunked);
     if (txt) {
@@ -877,6 +877,66 @@ void app_update_logs_selftest(void)
                  rz.n / 1024.0 / (secs > 0 ? secs : 1), (unsigned)rc);
         check("zip of the newest real day: 200, size = predicted from the card",
               st == 200 && rz.n == zip_expected_size(rc, rn, rs));
+    }
+
+    /* 3b. weather files (wave 6): newest day folder under /sdcard/weather: one file and the day's ZIP */
+    {
+        char wday[DAY_MAX] = "";
+        DIR *wd = opendir(WX_ROOT);
+        struct dirent *we;
+        while (wd && (we = readdir(wd)) != NULL) {
+            if (strlen(we->d_name) < DAY_MAX && wx_day_parse(we->d_name, NULL) && strcmp(we->d_name, wday) > 0) {
+                snprintf(wday, sizeof wday, "%s", we->d_name);
+            }
+        }
+        if (wd) {
+            closedir(wd);
+        }
+        char (*wxn)[WXNAME_MAX] = wday[0] ? malloc(MAX_WX_FILES * WXNAME_MAX) : NULL;
+        size_t nw = wxn ? collect_wx(wday, wxn, MAX_WX_FILES) : 0;
+        if (nw == 0) {
+            ESP_LOGI(TAG, "no weather files on the card: weather checks skipped");
+        } else {
+            char p[PATH_MAX_LOG], url[PATH_MAX_LOG];
+            unsigned long long sz = 0;
+            snprintf(p, sizeof p, WX_ROOT "/%s/%s", wday, wxn[0]);
+            snprintf(url, sizeof url, "/api/logs/%s/" WX_PREFIX "%s", wday, wxn[0]);
+            acc_t wf = {0};
+            st = http_get(url, &wf, &chunked);
+            ESP_LOGI(TAG, "weather day %s: %u file(s); %s = %u bytes", wday, (unsigned)nw, wxn[0], (unsigned)wf.n);
+            check("weather file: 200 and the byte count equals the card", st == 200 && card_size(p, &sz) && wf.n == sz);
+            const char **zn = malloc((N_FILES + nw) * sizeof *zn);
+            uint64_t *zs = malloc((N_FILES + nw) * sizeof *zs);
+            char (*zb)[WXNAME_MAX + 8] = malloc(nw * sizeof *zb);
+            size_t zc = 0;
+            for (size_t k = 0; zn && zs && k < N_FILES; k++) {
+                snprintf(p, sizeof p, LOG_ROOT "/%s/%s", wday, k_files[k]);
+                if (card_size(p, &sz)) {
+                    zn[zc] = k_files[k];
+                    zs[zc++] = sz;
+                }
+            }
+            for (size_t k = 0; zn && zs && zb && k < nw; k++) {
+                snprintf(p, sizeof p, WX_ROOT "/%s/%s", wday, wxn[k]);
+                snprintf(zb[k], sizeof zb[k], "weather/%s", wxn[k]);
+                if (card_size(p, &sz)) {
+                    zn[zc] = zb[k];
+                    zs[zc++] = sz;
+                }
+            }
+            snprintf(url, sizeof url, "/api/logs/%s.zip", wday);
+            acc_t wz = {0};
+            int64_t t0 = esp_timer_get_time();
+            st = (zn && zs && zb) ? http_get(url, &wz, &chunked) : 0;
+            ESP_LOGI(TAG, "weather day zip %s: %u bytes in %.1f s, %u entries", url, (unsigned)wz.n,
+                     (esp_timer_get_time() - t0) / 1e6, (unsigned)zc);
+            check("zip of the newest weather day: 200, size = predicted from the card (log + weather files)",
+                  st == 200 && wz.n == zip_expected_size(zc, zn, zs));
+            free(zn);
+            free(zs);
+            free(zb);
+        }
+        free(wxn);
     }
 
     /* 4. rejects */

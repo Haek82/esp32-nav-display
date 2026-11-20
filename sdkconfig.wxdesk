@@ -1,0 +1,5 @@
+# W7 desk test image: normal image + fixed test position/UTC, 10 min interval, one "Update now" after 55 min.
+# No console (keeps the heap of the normal image). Build with:
+#   idf.py -B build-wxdesk -D SDKCONFIG=build-wxdesk/sdkconfig -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.wxdesk" build
+# Set CONFIG_ND_WX_DESK_UTC to the current Unix time first. Never flash it to the boat.
+CONFIG_ND_WX_DESK_TEST=y

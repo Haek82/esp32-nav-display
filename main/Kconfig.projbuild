@@ -32,3 +32,34 @@ menu "nav_display Wi-Fi client (W3)"
             Settings page exists (docs/BUILD.md "Testing the Wi-Fi client"). Not combined with
             CONFIG_ND_UPDATE_TEST (both read UART0). Never set this in sdkconfig.defaults.
 endmenu
+
+menu "nav_display weather desk test (W7)"
+    config ND_WX_DESK_TEST
+        bool "Test only: fixed position/UTC for the weather service, no console (normal-image RAM)"
+        default n
+        help
+            Desk test of repeated weather fetches with the heap of the NORMAL image (the console of
+            ND_WIFI_TEST costs about 15 KB of internal RAM, which is more than the fetch can spare).
+            Sets the fetch interval and a test position and UTC at start-up and triggers one "Update now"
+            after 55 minutes. Use sdkconfig.wxdesk (docs/BUILD.md 3g). Never set this in sdkconfig.defaults.
+
+    config ND_WX_DESK_LAT_UDEG
+        int "Test position latitude (micro-degrees)"
+        default 60100000
+        depends on ND_WX_DESK_TEST
+
+    config ND_WX_DESK_LON_UDEG
+        int "Test position longitude (micro-degrees)"
+        default 24980000
+        depends on ND_WX_DESK_TEST
+
+    config ND_WX_DESK_UTC
+        int "Test UTC at start-up (Unix seconds); set to the current time when building"
+        default 1795172000
+        depends on ND_WX_DESK_TEST
+
+    config ND_WX_DESK_INT_MIN
+        int "Fetch interval stored at start-up (minutes)"
+        default 10
+        depends on ND_WX_DESK_TEST
+endmenu

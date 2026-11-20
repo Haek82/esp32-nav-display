@@ -902,8 +902,19 @@ static void weather_task(void *arg)
 {
     (void)arg;
     uint32_t boot_s = (uint32_t)(esp_timer_get_time() / 1000000);
+#if CONFIG_ND_WX_DESK_TEST      /* W7 desk test image only (sdkconfig.wxdesk), see Kconfig */
+    app_weather_test_inject(CONFIG_ND_WX_DESK_LAT_UDEG / 1e6, CONFIG_ND_WX_DESK_LON_UDEG / 1e6, CONFIG_ND_WX_DESK_UTC);
+    set_put_i(SET_WX_INTERVAL_MIN, CONFIG_ND_WX_DESK_INT_MIN);
+    bool desk_manual_done = false;
+#endif
     for (;;) {
         ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(1000));
+#if CONFIG_ND_WX_DESK_TEST
+        if (!desk_manual_done && esp_timer_get_time() > 55LL * 60 * 1000000) {
+            desk_manual_done = true;
+            ESP_LOGW(TAG, "DESK TEST: Update now: %s", app_weather_update_now() ? "requested" : "not possible");
+        }
+#endif
         bool manual = s_manual;
         s_manual = false;
 #if AW_TESTHOOKS
