@@ -63,3 +63,19 @@ menu "nav_display weather desk test (W7)"
         default 10
         depends on ND_WX_DESK_TEST
 endmenu
+
+menu "nav_display live simulation (replay + weather)"
+    config ND_SIM_WX_SETUP
+        bool "Test only: switch the weather service on and set the fetch interval at start-up"
+        default n
+        depends on ND_REPLAY
+        help
+            For the live desk simulation (sdkconfig.replaywx, tools/serial_replay/run_helsinki.ps1): the
+            replayed GNSS time and position drive the weather service as on the boat. The router
+            credentials stay as they are in NVS. Never set this in sdkconfig.defaults.
+
+    config ND_SIM_WX_INT_MIN
+        int "Fetch interval stored at start-up (minutes)"
+        default 30
+        depends on ND_SIM_WX_SETUP
+endmenu

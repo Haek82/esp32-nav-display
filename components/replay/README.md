@@ -13,7 +13,7 @@ On-board scenario replay: the PC streams a recorded candump (`tools/scenarios/ou
 .\tools\serial_replay\run.ps1 ais_geometries -Duration 600 -Quiet
 ```
 
-`run.ps1` options: `-Port COM8`, `-Speed 1..` (default 1), `-Duration <scenario s>`, `-Baud 921600`, `-Quiet` (only replay lines, warnings, errors from the board), `-NoReset`. To return to the normal firmware: `.\tools\build.ps1 -Flash -Port COM8`.
+`run.ps1` options: `-Port COM8`, `-Speed 1..` (default 1), `-Duration <scenario s>`, `-Baud 921600`, `-Quiet` (only replay lines, warnings, errors from the board), `-NoReset`. `-TimeNow` (with `-Speed 1`) rebases all absolute times in the frames to the current UTC (`tools/serial_replay/timerebase.py`); `-Loop N` then continues the time from pass to pass. The live simulation with real weather (`run_helsinki.ps1`, image `sdkconfig.replaywx` without the PERF instrumentation, so the weather fetch has the RAM it needs) is described in docs/BUILD.md 3h. To return to the normal firmware: `.\tools\build.ps1 -Flash -Port COM8`.
 
 ## Performance instrumentation (T41)
 

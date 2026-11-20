@@ -910,6 +910,10 @@ static void weather_task(void *arg)
     set_put_i(SET_WX_INTERVAL_MIN, CONFIG_ND_WX_DESK_INT_MIN);
     bool desk_manual_done = false;
 #endif
+#if CONFIG_ND_SIM_WX_SETUP    /* live simulation image only (sdkconfig.replaywx): weather on, fixed interval */
+    set_put_b(SET_WX_ENABLE, true);
+    set_put_i(SET_WX_INTERVAL_MIN, CONFIG_ND_SIM_WX_INT_MIN);
+#endif
     for (;;) {
         ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(1000));
 #if CONFIG_ND_WX_DESK_TEST

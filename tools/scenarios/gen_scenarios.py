@@ -179,7 +179,7 @@ def light_traffic(sim):
 
 class Scenario:
     def __init__(self, name, duration, desc, gnss=None, orca=None, paddle=None, gnss2=None,
-                 targets=None, events=None, expect=None, route=None, start_gnss2=300.0, seed=28, extra=None):
+                 targets=None, events=None, expect=None, route=None, start_gnss2=300.0, seed=28, extra=None, cfg=None, optional=False):
         self.name, self.duration, self.desc = name, duration, desc
         self.gseg, self.oseg, self.pseg = gnss or [], orca or [], paddle or []
         self.g2 = gnss2
@@ -187,6 +187,8 @@ class Scenario:
         self.events, self.expect = events or [], expect or []
         self.route, self.seed, self.extra = route, seed, extra or {}
         self.start_gnss2 = start_gnss2
+        self.cfg = cfg or {}           # extra boatsim.SimConfig fields (wind, depth, ...)
+        self.optional = optional       # only generated when named with --only
 
 
 def active(segs, t, kind=None):
@@ -197,7 +199,7 @@ def active(segs, t, kind=None):
 
 
 def build(sc, outdir):
-    cfg = bs.SimConfig(seed=sc.seed)
+    cfg = bs.SimConfig(seed=sc.seed, **sc.cfg)
     if sc.route:
         cfg.route = sc.route
     sim = bs.Sim(sc.duration, cfg)
@@ -647,7 +649,7 @@ def r_reaches(limit_m, t_gnss_lost, t_hdg_lost, s=3.1):
     return t
 
 
-def scenarios(normal_dur):
+def scenarios(normal_dur, with_helsinki=False):
     DRAG_LO, DRAG_HI = drag_deadlines()
     R_AIS = r_reaches(0.5 * NM, 600, 720)
     S = []
@@ -754,7 +756,115 @@ def scenarios(normal_dur):
                               ev("A4", 600, "ais_spoof_jump", "target 230777001 reports jump 3 NM"),
                               ev("A5", 1500, "ais_spoof_flipflop", "target alternates true/false positions")],
                       expect=[], extra={"alarm_rules": "per target expected_alarm_timeline (SPEC 7 F-AIS-7/8, 6.8); tolerance +-30 s"}))
+    if with_helsinki:
+        S.append(helsinki_scenario())
     return S
+
+
+# ---------------------------------------------------------------------------
+# helsinki_sail: live desk simulation (tools/serial_replay/run_helsinki.ps1)
+# ---------------------------------------------------------------------------
+# Closed loop of about 23 NM in the open Gulf of Finland south of Helsinki (lat 59.94-60.01 N, lon 24.84-25.04 E:
+# at least 5 NM from Harmaja (60.105 N 24.975 E) and Suomenlinna (60.145 N 24.988 E), the Porkkala coast is
+# west of 24.45 E).  SW wind: the boat reaches east, runs north, tacks (277/177 deg, 50 deg to the wind)
+# back west and bears away onto the first leg.  The route starts in the middle of the first leg and the
+# run ends where it started, with the same heading, so the file can be streamed in a loop without a visible seam.
+HEL_START = (59.965, 24.85)
+HEL_TWD = 227.0
+
+
+def helsinki_route():
+    def d(h):
+        h = math.radians(h)
+        return math.sin(h), math.cos(h)
+    p = HEL_START
+    pts = [p]
+    for hdg, nm in [(105, 6.0), (355, 4.0), (277, 2.5), (177, 1.4), (277, 2.5), (177, 1.4)]:
+        p = offset(p[0], p[1], *vec(nm * NM, math.radians(hdg)))
+        pts.append(p)
+    # last tack leg (277) and the run back onto the first leg (105) close the loop exactly
+    e, n = delta(p[0], p[1], *HEL_START)
+    e, n = e / NM, n / NM
+    u, v = d(277), d(105)
+    det = u[0] * v[1] - u[1] * v[0]
+    a3 = (e * v[1] - n * v[0]) / det
+    pts.append(offset(p[0], p[1], *vec(a3 * NM, math.radians(277))))
+    s0 = ((pts[0][0] + pts[1][0]) / 2, (pts[0][1] + pts[1][1]) / 2)      # start in the middle of leg 1
+    return [s0] + pts[1:] + [pts[0], s0]
+
+
+def helsinki_cfg():
+    return dict(twd0_deg=HEL_TWD, tws0_kn=12.0, current_kn=0.3, current_set_deg=250.0,
+                depth_mean=38.0, depth_a1=12.0, depth_a2=5.0)
+
+
+def helsinki_duration():
+    """Time (s) when the boat is closest to the start point again after the last waypoint."""
+    route = helsinki_route()
+    cfg = bs.SimConfig(seed=28, route=route, **helsinki_cfg())
+    sim = bs.Sim(6 * 3600.0, cfg)
+    i0 = next(i for i in range(int(1800 / sim.dt), sim.n) if bs.dist_m(sim.lat[i], sim.lon[i], *route[0]) < 0.12 * NM)
+    i1 = i0 + int(120 / sim.dt)
+    # arrival at the last waypoint: take the closest point within the next 2 minutes
+    t_best = min(range(i0, i1), key=lambda i: bs.dist_m(sim.lat[i], sim.lon[i], *route[0])) * sim.dt
+    return round(t_best, 1)
+
+
+def cpa_nm(sim, tg, t0, t1):
+    best = 1e18
+    t = t0
+    while t < t1:
+        la, lo = tg.true_pos(t)
+        pl, po = sim.pos(t)
+        best = min(best, bs.dist_m(la, lo, pl, po))
+        t += 10.0
+    return best / NM
+
+
+def helsinki_targets(sim):
+    """Helsinki-Tallinn ferries (about 22 kn, 170/350 deg, crossing 60.00 N near 24.96 E), a westbound cargo ship
+    far to the south and a sailing yacht.  Every ferry crossing is placed so that the closest approach to the own
+    boat stays at least 1.1 NM (the nominal crossing longitude is shifted when needed)."""
+    T = (sim.n - 1) * sim.dt
+    out = []
+    ferries = [("GULF EXPRESS", 230991010, 170), ("NORDIC SHUTTLE", 230991020, 350), ("BALTIC LINK", 276001030, 170),
+               ("STAR OF HELSINKI", 230991040, 350)]
+    k = 0
+    tc = 900.0
+    while tc < T + 1500:
+        name, mmsi, hdg = ferries[k % len(ferries)]
+        v = vec(22.0 * KN, math.radians(hdg))
+        pick = None
+        for dl in [0.0, 0.01, -0.01, 0.02, -0.02, 0.03, -0.03, 0.04, -0.04, 0.05, 0.06, 0.07]:
+            lat0, lon0 = offset(60.0, 24.96 + dl, -v[0] * tc, -v[1] * tc)
+            tg = Target(mmsi + 1000000 * 0 + 100 * (k // len(ferries)), "A", name, lat0, lon0, v, math.radians(hdg), 0, 60, 212, 31,
+                        call="OHF%03d" % (k + 1), t_on=max(0.0, tc - 2400.0), t_off=tc + 2400.0)
+            if cpa_nm(sim, tg, max(0.0, tc - 2400.0), min(T, tc + 2400.0)) >= 1.1:
+                pick = tg
+                break
+        if pick is None:
+            raise RuntimeError("no ferry crossing found for tc=%d" % tc)
+        out.append(pick)
+        k += 1
+        tc += 1800.0 * 1.0 + (900.0 if k % 2 == 0 else 0.0)
+    # cargo ship westbound at 12 kn along 59.86 N (outside the loop), present all the time
+    v = vec(12.0 * KN, math.radians(262))
+    lat0, lon0 = offset(59.88, 25.35, 0.0, 0.0)
+    out.append(Target(230612340, "A", "NORDIC CARGO", lat0, lon0, v, math.radians(262), 0, 70, 148, 22, call="OJCG"))
+    # sailing yacht (class B) on the same side of the loop, about 1.5 NM clear at the closest point
+    c = own_cog_mean(sim, 7000)
+    vt = vec(5.2 * KN, c + 0.6)
+    la, lo = place_target(sim, 7000, vt, 1.5 * NM, 1)
+    out.append(Target(230555777, "B", "KAJSA", la, lo, vt, c + 0.6, None, 37, 10.5, 3.4, "OF5521"))
+    return out
+
+
+def helsinki_scenario():
+    dur = helsinki_duration()
+    return Scenario("helsinki_sail", dur,
+                    "Live desk simulation: closed 23 NM sail south of Helsinki, SW wind 12 kn, GNSS trusted, Helsinki-Tallinn ferries.",
+                    route=helsinki_route(), cfg=helsinki_cfg(), targets=helsinki_targets, optional=True,
+                    expect=[ex(None, ["TRUSTED"], 75, dur, note="no alarms expected")])
 
 
 def ais_targets(sim):
@@ -799,8 +909,8 @@ def main():
                     help="seconds for normal_sail (7200 gives about 35 MB)")
     a = ap.parse_args()
     only = set(x for x in a.only.split(",") if x)
-    for sc in scenarios(a.normal_duration):
-        if not only or sc.name in only:
+    for sc in scenarios(a.normal_duration, with_helsinki="helsinki_sail" in only):
+        if sc.name in only or (not only and not sc.optional):
             build(sc, a.out)
 
 

@@ -223,6 +223,23 @@ Screen dumps (replay image): `python tools\serial_replay\shot.py COM8 <dir> "q:P
 
 Update-mode checks with the weather files on the card: `update 2` (full upload of the running image over 127.0.0.1) and `update 5` (log download self-test; since W7 it also fetches one weather file and the ZIP of the newest weather day and compares sizes with the card).
 
+### 3h. Live simulation on the desk display: Helsinki sail with real weather
+
+`tools\serial_replay\run_helsinki.ps1` makes the board sail a closed 23 NM loop in the open Gulf of Finland south of Helsinki (SW wind 12 kn with gusts, depth 21-55 m, GNSS trusted, ferries Helsinki-Tallinn on the AIS page) at real time, with the clock at the actual UTC and with the weather service fetching real FMI data for the simulated position. One pass takes 4.35 h and ends where it began (same heading), so the passes join without a jump; the AIS targets restart with every pass.
+
+```powershell
+.\tools\serial_replay\run_helsinki.ps1              # build + flash the replaywx image to COM8, then stream 3 passes (13 h)
+.\tools\serial_replay\run_helsinki.ps1 -NoFlash -Loop 6 -Log C:\temp\sim.log
+# stop: Ctrl+C (the board returns to the text console after 5 s; the N2K data goes stale); from another window: .\tools\serial_replay\stop_helsinki.ps1
+# back to the normal firmware: .\tools\build.ps1 -Flash -Port COM8
+```
+
+* **Image** `sdkconfig.replaywx` (`build-replaywx\`, layered on `sdkconfig.defaults` only; `build.ps1 -Wx [-Flash]`): `CONFIG_ND_REPLAY=y`, but no PERF instrumentation (`ND_PERF` off: no run-time stats, trace facility, perf task) and the UART ISR not in IRAM (with it the UART driver puts its ring buffer and event queue into internal RAM, about 13 KB; at real time the stream is 2 KB/s, so the 128-byte FIFO survives a flash-write stall). Internal free after boot 85.4 KB and about 90 KB at idle (the `sdkconfig.replay` image: 72.5 KB at the same point; the normal image about 97 KB), so the fetch start guard (72 KB) and floor (48 KB) in `components/netsta` are met without touching them. `CONFIG_ND_SIM_WX_SETUP=y` switches the weather service on and stores a 30 min interval at start-up; the router credentials stay as they are in NVS and are never printed. Without PERF this image has no `PERF ...` commands, so no screen dumps from it (see the last point).
+* **Time = now**: `stream.py --time-now` (`run.ps1 -TimeNow`) rebases every absolute time in the frames when the stream starts, so scenario t=0 is the current UTC: system time 126992, GNSS position 129029, AIS base-station report 129793, log distance 128275, the date in 127258 and the AIS "UTC second" of 129038/129039 (`tools\serial_replay\timerebase.py`; CAN frames carry no checksum, fast-packet messages are reassembled, patched and split again). The clock starts about 3 s ahead of the first frame and needs `-Speed 1` (refused otherwise). With `-Loop` each pass continues the time of the one before. The weather service takes UTC and BEST position from the replayed GNSS data like on the boat (first fetch about 30 s after boot, then every 30 min).
+* **Scenario** `helsinki_sail` is not part of the default `gen_scenarios.py` run (72 MB; `check.ps1` and `tools\replay\run_all.ps1` skip it). Generate it with `python tools\scenarios\gen_scenarios.py --only helsinki_sail` (`run_helsinki.ps1` does it when the file is missing). Route: reach east along 59.95 N, run north to 60.01 N, tack back west (277/177 deg), at least 5 NM from Harmaja and Suomenlinna.
+* The board has no boat draft in NVS, so the banner "Set boat draft for the shallow alarm" is shown over the top of the pages (normal behaviour, not touched by the simulation). The fetch needs the router saved in the board to be in reach of the display (2.4 GHz); if it is off, the log says `router not reached` and the service retries (60 s, 300 s, ...).
+* Screen dumps of the simulation need the PERF image: flash `sdkconfig.replay` (`.\tools\serial_replay\build.ps1 -Flash`), run `run.ps1 helsinki_sail -TimeNow -Duration 120`, and straight afterwards `$env:SHOT_NORESET=1; python tools\serial_replay\shot.py COM8 <dir> "q:PERF PAGE 6" "shot:weather"`. The Weather page shows the data restored from the SD card, so let the replaywx image make one fetch first.
+
 ## 4. Host tests
 
 The host tests run the pure C logic on the PC. They do not need the board.

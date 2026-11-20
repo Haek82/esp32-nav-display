@@ -123,6 +123,9 @@ class SimConfig:
         self.compass_dev_deg = 0.8     # hidden: Orca heading error (not sent as deviation)
         self.log_factor = 0.99         # hidden: paddlewheel reads 1 % low
         self.gnss_sigma_m = 1.5        # correlated GNSS error per axis
+        self.depth_mean = 18.0         # depth = mean + a1*sin(900 s) + a2*sin(230 s), at least 4 m
+        self.depth_a1 = 8.0
+        self.depth_a2 = 4.0
         self.dt = 0.1
         self.__dict__.update(kw)
 
@@ -208,8 +211,8 @@ class Sim:
             self.roll[i] = roll_mean
             self.pitch[i] = math.radians(1.5)
             self.rot[i] = rot
-            self.depth[i] = max(4.0, 18 + 8 * math.sin(2 * math.pi * t / 900 + 1)
-                                + 4 * math.sin(2 * math.pi * t / 230))
+            self.depth[i] = max(4.0, c.depth_mean + c.depth_a1 * math.sin(2 * math.pi * t / 900 + 1)
+                                + c.depth_a2 * math.sin(2 * math.pi * t / 230))
             ge += -ge * dt / 30.0 + sig * math.sqrt(2 * dt / 30.0) * rng.gauss(0, 1)
             gn += -gn * dt / 30.0 + sig * math.sqrt(2 * dt / 30.0) * rng.gauss(0, 1)
             self.ge[i], self.gn[i] = ge, gn

@@ -1,0 +1,15 @@
+# Live-simulation image (tools/serial_replay/run_helsinki.ps1): serial replay WITHOUT the T41 performance
+# instrumentation, so the internal RAM left after boot is enough for the weather fetch (start >= 72 KB,
+# floor 48 KB; the netsta guards are not touched). The weather service takes UTC and position from the
+# replayed GNSS data like on the boat (no test position, no CONFIG_ND_WX_DESK_TEST).
+# Build: .\tools\serial_replay\build.ps1 -Wx [-Flash]   (build dir build-replaywx\, own sdkconfig)
+# Layered on sdkconfig.defaults only (not on sdkconfig.replay).
+CONFIG_ND_REPLAY=y
+CONFIG_ND_REPLAY_BAUD=921600
+# no "PERF" blocks, run-time stats or trace facility (CONFIG_ND_PERF depends on ND_REPLAY, default y)
+# CONFIG_ND_PERF is not set
+# UART ISR NOT in IRAM (unlike sdkconfig.replay): with it the driver puts its buffers into internal RAM (about 10 KB).
+# At real-time speed the stream is about 2 KB/s, so a 128-byte FIFO survives a flash-write stall of ~60 ms.
+# CONFIG_UART_ISR_IN_IRAM is not set
+CONFIG_ND_SIM_WX_SETUP=y
+CONFIG_ND_SIM_WX_INT_MIN=30

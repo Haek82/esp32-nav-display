@@ -6,6 +6,10 @@
 Needs pyserial (in the ESP-IDF venv python). The board must run the CONFIG_ND_REPLAY build.
 Protocol: see components/replay/include/replay.h. Board log lines are printed with the scenario
 time of the frame being sent ("[scn  123.4s]") so events can be compared with the truth file.
+
+--time-now rebases every absolute time in the frames (GNSS/system time, AIS UTC, see timerebase.py) so that
+scenario t=0 is the current UTC when the stream starts. Needs --speed 1; with --loop every pass continues
+the time of the previous one.
 """
 import argparse
 import struct
@@ -14,6 +18,8 @@ import threading
 import time
 
 import serial
+
+import timerebase
 
 SYNC = 0xA5
 T_END = 0x80
@@ -46,7 +52,7 @@ def pack(can_id, typ, data, dt_ms):
 
 
 def load(path, max_s=None):
-    """Return list of (t_ms, id, data) from a candump -L file."""
+    """Return (list of (t_ms, id, data), t0) from a candump -L file; t0 = Unix time of the first frame."""
     out = []
     t0 = None
     with open(path, "r") as f:
@@ -64,7 +70,7 @@ def load(path, max_s=None):
             if max_s is not None and t_ms > max_s * 1000:
                 break
             out.append((t_ms, int(cid, 16), bytes.fromhex(dat)))
-    return out
+    return out, t0
 
 
 class Reader(threading.Thread):
@@ -131,11 +137,16 @@ def main():
     ap.add_argument("--reset", action="store_true", help="reset the board (RTS pulse) first so every run starts from a clean state")
     ap.add_argument("--quiet", action="store_true", help="only print replay lines, warnings, errors and PERF lines from the board")
     ap.add_argument("--loop", type=int, default=1, help="send the scenario this many times back to back (soak tests)")
+    ap.add_argument("--time-now", action="store_true",
+                    help="rebase all absolute times (GNSS/system time, AIS UTC) so scenario t=0 is the current UTC; needs --speed 1")
     ap.add_argument("--cmd", action="append", default=[], help='text command sent before the handshake, e.g. "PERF RAW 1" (repeatable)')
     args = ap.parse_args()
 
+    if args.time_now and abs(args.speed - 1.0) > 1e-9:
+        print("--time-now needs --speed 1 (real time), refused at speed %g" % args.speed, file=sys.stderr)
+        return 2
     print("loading %s ..." % args.candump, flush=True)
-    frames = load(args.candump, args.duration)
+    frames, t0_file = load(args.candump, args.duration)
     if not frames:
         print("no frames", file=sys.stderr)
         return 2
@@ -143,6 +154,10 @@ def main():
     period_ms = frames[-1][0] + 1000          # scenario time of one pass (+1 s gap between passes)
     print("%d frames x %d, %.1f s scenario, speed %.1fx -> %.1f s wall" %
           (len(frames), loops, period_ms * loops / 1000.0, args.speed, period_ms * loops / 1000.0 / args.speed), flush=True)
+
+    msgs = timerebase.find_time_messages(frames) if args.time_now else []
+    if args.time_now:
+        print("time-now: %d messages carry an absolute time" % len(msgs), flush=True)
 
     state = {"scn": 0.0}
     ser = open_port(args.port, 115200)
@@ -180,9 +195,24 @@ def main():
     if not rd.wait_for("REPLAY-BINARY", 3.0):
         print("no REPLAY-BINARY confirmation at %d baud (continuing anyway)" % args.baud, flush=True)
 
-    start = time.perf_counter()
     nf = len(frames)
     n = nf * loops
+    cache = {0: frames}                       # pass number -> frames of that pass (times rebased with --time-now)
+    lead = 0.0
+    start_wall = time.time()
+    if args.time_now:
+        lead = 3.0                            # time to rebase pass 0 before the first frame goes out
+        start_wall = time.time() + lead
+        cache[0] = timerebase.rebase(frames, msgs, start_wall - t0_file)
+        print("time-now: scenario t=0 is %s UTC (Unix %.3f); the board gets it in %.1f s" %
+              (time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(start_wall)), start_wall, lead), flush=True)
+        if time.time() > start_wall - 0.2:
+            print("WARNING: rebasing took too long, the first frames are late", flush=True)
+    start = time.perf_counter() + (start_wall - time.time())    # perf_counter() value that belongs to start_wall
+    base_delta = start_wall - t0_file
+
+    def prefetch(j):                          # pass j rebased in the background
+        cache[j] = timerebase.rebase(frames, msgs, base_delta + j * period_ms / 1000.0)
 
     def ft(j):                                # scenario time of the j-th frame sent
         return frames[j % nf][0] + (j // nf) * period_ms
@@ -202,7 +232,10 @@ def main():
             batch = bytearray()
             lag_here = 0.0
             while i < n and ft(i) / 1000.0 / sp <= horizon:
-                _, cid, data = frames[i % nf]
+                fp = cache.get(i // nf) if args.time_now else frames
+                if fp is None:
+                    break                     # next pass not rebased yet (it takes about 2 s, started at 25 % of the pass)
+                _, cid, data = fp[i % nf]
                 t_ms = ft(i)
                 batch += pack(cid, len(data), data, t_ms - prev_ms)
                 lag_here = max(lag_here, now - t_ms / 1000.0 / sp)
@@ -218,6 +251,12 @@ def main():
             else:
                 nxt = ft(i) / 1000.0 / sp - now
                 time.sleep(min(max(nxt - 0.001, 0.0005), 0.05))
+            if args.time_now and loops > 1 and (i % nf) > nf // 4:      # rebase the next pass in the background
+                j = i // nf
+                if j + 1 < loops and (j + 1) not in cache:
+                    cache[j + 1] = None
+                    threading.Thread(target=prefetch, args=(j + 1,), daemon=True).start()
+                cache.pop(j - 1, None)
             t = time.perf_counter()
             if t - last_prog >= 5.0:
                 print("[scn %7.1fs] sent %d/%d frames, %.0f frames/s over last %.1fs, lag now %.0f ms (max %.0f ms)" %

@@ -47,6 +47,7 @@ All devices send 60928 at t=0 and 126996 at t=0.5 s. Class A positions every 10 
 | File | Duration | Timeline |
 |---|---|---|
 | `normal_sail` | 3600 | Good GNSS, 3 AIS targets passing at 0.9 to 2.4 NM. No alarms. (1 h to stay under 20 MB.) |
+| `helsinki_sail` | 15676 | Live desk simulation, **only generated with `--only helsinki_sail`** (72 MB, skipped by `check.ps1` and `tools\replay\run_all.ps1`): closed 23 NM loop in the Gulf of Finland south of Helsinki, SW wind 12 kn, depth 21-55 m, Helsinki-Tallinn ferries, GNSS trusted. Streamed by `tools\serial_replay\run_helsinki.ps1` with the times rebased to now (docs/BUILD.md 3h). |
 | `gnss_dropout_30min` | 3600 | (a) 900: 129025/6/29 and 126992 stop, 129540 shows 3 weak sats. 2700: positions return. |
 | `gnss_dropout_nofix` | 2400 | (a2) 900-1500: receiver sends method 0, NA positions, 3 weak untracked sats. |
 | `gnss_jump_20nm` | 2400 | (b) 600-1500: position +20 NM at bearing 010 (inland), altitude 650 m, GNSS time +12 s, all SNR 47 dB (G10). Track keeps its shape. At 1500 the true position returns. |

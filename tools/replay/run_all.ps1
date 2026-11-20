@@ -18,7 +18,7 @@ if (-not (Test-Path "$Dir\normal_sail.candump")) {
 }
 & "$PSScriptRoot\build.ps1"
 
-$names = Get-ChildItem "$Dir\*.candump" | ForEach-Object { $_.BaseName }
+$names = Get-ChildItem "$Dir\*.candump" | ForEach-Object { $_.BaseName } | Where-Object { $_ -ne "helsinki_sail" }   # live desk simulation, not a test
 if ($Scenario) { $names = $names | Where-Object { $_ -eq $Scenario } }
 $rows = @(); $anyFail = $false
 function Run-One($name, $extra, $label) {

@@ -15,7 +15,8 @@ $src = @("$root\components\n2k\codec\src\n2k_frame.c", "$root\components\n2k\cod
     "$PSScriptRoot\check_decode.c" $src -lm -o $exe
 if ($LASTEXITCODE -ne 0) { throw "compile failed" }
 $fail = 0
-foreach ($f in Get-ChildItem "$Dir\*.candump") {
+# helsinki_sail is the live desk simulation (tools\serial_replay\run_helsinki.ps1), 70+ MB by design: not part of the checks
+foreach ($f in Get-ChildItem "$Dir\*.candump" | Where-Object { $_.BaseName -ne "helsinki_sail" }) {
     $name = $f.BaseName
     $csv = "$Dir\$name.samples.csv"
     Write-Host "=== $name ($([math]::Round($f.Length/1MB,1)) MB)"
