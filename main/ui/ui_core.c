@@ -20,6 +20,7 @@
 #include "esp_log.h"
 #include "esp_task_wdt.h"
 #include "esp_timer.h"
+#include "driver/uart.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
 #include "freertos/semphr.h"
@@ -29,6 +30,7 @@
 #include "brd.h"
 #include "nd_port.h"
 #include "ui_priv.h"
+#include "ui_settings.h"
 #if CONFIG_ND_REPLAY
 #include "replay.h"
 #endif
@@ -166,7 +168,73 @@ void ui_perf_take(ui_perf_t *out)
 }
 
 void ui_exercise_enable(bool on) { s_exer_on = on; }
+static volatile bool s_shot_req;
+void ui_perf_shot(void) { s_shot_req = true; }
+
+/* Runs in the UI task (ui_lock held): the task watchdog is fed between lines. */
+static void shot_do(void)
+{
+    static const char B64[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    if (!s_disp) {
+        return;
+    }
+    lv_draw_buf_t *db = lv_display_get_buf_active(s_disp);
+    const uint8_t *fb = db ? (const uint8_t *)db->data : NULL;
+    if (fb) {
+        printf("SHOT:BAUD 921600\n");
+        fflush(stdout);
+        uart_wait_tx_done(UART_NUM_0, pdMS_TO_TICKS(500));
+        uart_set_baudrate(UART_NUM_0, 921600);
+        vTaskDelay(pdMS_TO_TICKS(400));
+        printf("SHOT:BEGIN %d %d\n", UI_W, UI_H);
+        char line[128];
+        const int per = 72;
+        for (int off = 0, ln = 0; off < UI_W * UI_H * 2; off += per, ln++) {
+            int n = (UI_W * UI_H * 2 - off) < per ? (UI_W * UI_H * 2 - off) : per;
+            int o = snprintf(line, sizeof line, "SHOT:%05d:", ln);
+            for (int i = 0; i < n; i += 3) {
+                uint32_t v = (uint32_t)fb[off + i] << 16;
+                if (i + 1 < n) v |= (uint32_t)fb[off + i + 1] << 8;
+                if (i + 2 < n) v |= fb[off + i + 2];
+                line[o++] = B64[(v >> 18) & 63];
+                line[o++] = B64[(v >> 12) & 63];
+                line[o++] = (i + 1 < n) ? B64[(v >> 6) & 63] : '=';
+                line[o++] = (i + 2 < n) ? B64[v & 63] : '=';
+            }
+            line[o++] = '\n';
+            line[o] = '\0';
+            fputs(line, stdout);
+            if ((ln & 15) == 15) {
+                esp_task_wdt_reset();
+                vTaskDelay(2);   /* let the idle tasks run */
+            }
+        }
+        printf("SHOT:END\n");
+        fflush(stdout);
+        uart_wait_tx_done(UART_NUM_0, pdMS_TO_TICKS(500));
+        uart_set_baudrate(UART_NUM_0, 115200);
+    }
+}
+
 void ui_perf_page(int idx) { s_pf_page_req = idx; }
+
+void ui_perf_theme(int t)
+{
+    ui_lock();
+    ui_theme_set((set_theme_t)t, false);
+    ui_unlock();
+}
+
+void ui_perf_section(int sec, bool dialog)
+{
+    ui_lock();
+    ui_page_select(UI_PAGE_SETTINGS, false);
+    ui_settings_exercise_show(sec);
+    if (dialog) {
+        ui_wifi_entry_open();
+    }
+    ui_unlock();
+}
 
 /* UI exerciser (ui_lock held): Dash .. Graphs, then Settings with every section in turn. */
 static void exer_step(void)
@@ -604,6 +672,10 @@ static void ui_task(void *arg)
         if (s_pf_page_req >= 0) {
             ui_page_select(s_pf_page_req, false);
             s_pf_page_req = -1;
+        }
+        if (s_shot_req) {
+            s_shot_req = false;
+            shot_do();
         }
         if (s_exer_on && st - s_exer_t >= (nd_time_ms_t)CONFIG_ND_UI_EXERCISE_S * 1000) {
             s_exer_t = st;

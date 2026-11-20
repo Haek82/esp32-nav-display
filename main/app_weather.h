@@ -111,6 +111,11 @@ bool app_weather_get(aw_snapshot_t *out);
  */
 bool app_weather_update_now(void);
 
+#if CONFIG_ND_PERF
+/** Replay build only ("PERF WXDEMO 1"): app_weather_get() returns a synthetic snapshot (UI test aid). */
+void app_weather_perf_demo(bool on);
+#endif
+
 #if CONFIG_ND_WIFI_TEST
 /** TEST BUILD ONLY (console "wx pos <lat> <lon> <unix-utc>"): the weather service uses this position and a UTC clock
  *  that runs on from utc_s instead of GNSS/BEST, so a fetch can be tried on the desk. Not available in the normal image. */

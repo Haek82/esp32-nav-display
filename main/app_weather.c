@@ -966,8 +966,103 @@ static const char *state_text(aw_state_t s)
     return "?";
 }
 
+#if CONFIG_ND_PERF
+/* ---- T41 / W6b test aid (replay build only): synthetic snapshot for the Weather page ("PERF WXDEMO 1") ----------- */
+static bool s_demo;
+void app_weather_perf_demo(bool on) { s_demo = on; }
+
+static void demo_fill(aw_snapshot_t *o, uint32_t utc)
+{
+    memset(o, 0, sizeof *o);
+    o->state = AW_OK;
+    o->have_forecast = o->have_waves = o->have_obs = o->warn_known = o->have_pos = true;
+    o->lat = 59.973;
+    o->lon = 23.437;
+    uint32_t h0 = utc / 3600u * 3600u - 3u * 3600u;
+    wx_series_t *f = &o->forecast;
+    f->kind = WX_KIND_FORECAST;
+    f->ncols = 6;
+    static const uint16_t fs[6] = { 10, 10, 1, 10, 10, 10 };
+    memcpy(f->scale, fs, sizeof fs);
+    f->analysis_utc = utc / 21600u * 21600u;
+    f->n = 44;
+    for (int i = 0; i < f->n; i++) {
+        double base = 9.0 + 7.0 * sin((i - 6) / 9.0) + (i > 26 ? 5.0 * sin((i - 26) / 5.0) : 0.0);
+        if (base < 3.0) base = 3.0;
+        f->rows[i].t = h0 + (uint32_t)i * 3600u;
+        f->rows[i].v[0] = (int16_t)lround(base * 0.5144 * 10.0);
+        f->rows[i].v[1] = (int16_t)lround(base * 1.35 * 0.5144 * 10.0);
+        f->rows[i].v[2] = (int16_t)lround(fmod(210.0 + i * 2.2 + (i > 30 ? (i - 30) * 4.0 : 0.0), 360.0));
+        f->rows[i].v[3] = (int16_t)lround((1014.0 - i * 0.18 - (i > 28 ? (i - 28) * 0.55 : 0.0)) * 10.0);
+        f->rows[i].v[4] = (int16_t)lround((i > 30 && i < 40 ? 1.8 * sin((i - 30) / 3.0) + 0.4 : 0.0) * 10.0);
+        f->rows[i].v[5] = 60;
+    }
+    wx_series_t *w = &o->waves;
+    w->kind = WX_KIND_WAVES;
+    w->ncols = 3;
+    static const uint16_t ws[3] = { 100, 1, 10 };
+    memcpy(w->scale, ws, sizeof ws);
+    w->analysis_utc = f->analysis_utc;
+    w->n = 44;
+    for (int i = 0; i < w->n; i++) {
+        w->rows[i].t = h0 + (uint32_t)i * 3600u;
+        w->rows[i].v[0] = (int16_t)lround((0.4 + f->rows[i].v[0] / 10.0 / 0.5144 / 22.0) * 100.0);
+        w->rows[i].v[1] = 215;
+        w->rows[i].v[2] = 40;
+    }
+    o->forecast_fetch_utc = o->waves_fetch_utc = o->obs_fetch_utc = o->warn_fetch_utc = utc - 900u;
+    o->last_ok_utc = o->last_attempt_utc = utc - 900u;
+    o->next_fetch_utc = utc + 900u;
+    o->fetches = o->fetches_ok = 3;
+    o->bytes = 53000;
+    o->duration_ms = 11000;
+    o->rssi = -55;
+    o->n_req = o->n_req_ok = 10;
+    /* one nearest-area warning */
+    o->n_warn = 1;
+    o->n_sea_total = 2;
+    wx_cap_t *c = &o->warn[0];
+    c->sea = true;
+    c->nearest = true;
+    snprintf(c->headline, sizeof c->headline, "Gale · W Gulf of Finland · SW 15-20 m/s from 21:00");
+    c->onset_utc = utc - 20u * 60u;
+    c->expires_utc = utc + 36000u;
+    c->near_km = 5.7f;
+    snprintf(c->near_name, sizeof c->near_name, "West Gulf of Finland");
+    /* stations */
+    static const struct { const char *n; float d; uint16_t b; int ws, wg, wd, t, p; } S[] = {
+        { "Tv\xC3\xA4rminne", 10, 262, 53, 78, 205, 74, 10130 }, { "Jakobramsj\xC3\xB6", 16, 248, 62, 87, 95, 70, 10131 },
+        { "B\xC3\xA5gask\xC3\xA4r", 17, 253, 56, 82, 110, 71, 10128 }, { "Russar\xC3\xB6", 19, 260, 56, 82, 222, 75, 10127 },
+        { "Tulliniemi", 19, 266, 51, 77, 228, 69, 10129 }, { "Porla", 18, 250, 28, 56, 40, 66, 10126 },
+    };
+    wx_obs_t *ob = &o->obs;
+    ob->n = 6;
+    ob->n_total = 8;
+    ob->radius_nm = 25;
+    ob->obs_utc = utc - 17u * 60u;
+    for (int i = 0; i < 6; i++) {
+        wx_obs_station_t *st = &ob->st[i];
+        snprintf(st->name, sizeof st->name, "%s", S[i].n);
+        st->dist_nm = S[i].d;
+        st->bearing = S[i].b;
+        st->v[WX_OB_WS] = (int16_t)S[i].ws;
+        st->v[WX_OB_WG] = (int16_t)S[i].wg;
+        st->v[WX_OB_WD] = (int16_t)S[i].wd;
+        st->v[WX_OB_TEMP] = (int16_t)S[i].t;
+        st->v[WX_OB_PRES] = (int16_t)S[i].p;
+    }
+    snprintf(o->status, sizeof o->status, "OK");
+}
+#endif
+
 bool app_weather_get(aw_snapshot_t *out)
 {
+#if CONFIG_ND_PERF
+    if (s_demo) {
+        demo_fill(out, utc_s() ? utc_s() : 1795130000u);
+        return true;
+    }
+#endif
     uint32_t utc = utc_s();                     /* before the lock: app_utc_now takes app_lock */
     if (!s_mtx || xSemaphoreTake(s_mtx, pdMS_TO_TICKS(100)) != pdTRUE) {
         memset(out, 0, sizeof *out);

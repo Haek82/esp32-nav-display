@@ -29,7 +29,7 @@ The status bar is always at the top. The tab bar is always at the bottom.
 
 ### Tab bar
 
-Seven tabs: **Dash**, **Nav**, **Wind**, **AIS**, **Energy**, **Graphs** and **Settings**. A dot on a tab icon means that an alarm belongs to that page.
+Eight tabs: **Dash**, **Nav**, **Wind**, **AIS**, **Energy**, **Graphs**, **Weather** and **Settings**. A dot on a tab icon means that an alarm belongs to that page.
 
 The display remembers the last page you used, and opens it after a restart.
 
@@ -241,6 +241,23 @@ The graph shows the minimum and maximum of each period as a shaded band.
 
 The display keeps the last hour at 1-second resolution, the last 24 hours at 10-second resolution, and the last 7 days at 1-minute resolution. After a restart it reloads the history from the SD card, so the graphs survive a reboot. If there is no history yet, the page says `No history yet`.
 
+## Weather
+
+The Weather tab shows FMI (Finnish Meteorological Institute) weather for the boat's position. It is guidance only. The display fetches the data over the boat's router every 30 minutes, saves it to the SD card and shows the last good data with its age if the router is not there. Without an SD card the page says `SD card needed`.
+
+- **Top line.** Model run time, when the data was fetched (local time, with its age) and the position it is for. `(EP)` means the position is the estimated one because GNSS is rejected. The **24 h / 48 h** buttons change the time range of both charts. `OFFLINE` instead of `FORECAST` means the last fetch failed; the old data is still shown.
+- **FMI warning line.** The sea or gale warning for the position. `nearest area` means the position is in an inner bay or harbour outside FMI's sea areas, and the warning is the one for the nearest area within 15 km. When there is none it says `No FMI sea warning for this position`.
+- **Wind chart.** Forecast wind (blue line), gusts (dashed, shaded band) and your own measured true wind for the last hours (white line, from the display's own history), with `now` marked. The small arrows show where the wind blows to, every 3 hours. The shaded area on the right is `beyond forecast`: FMI's model reaches about 2.5 days ahead. The text above the chart compares measured wind with the forecast.
+- **Tiles.** Now, +3 h, +6 h and +12 h: wind, gust, direction and wave height.
+- **Pressure and rain.** Forecast pressure (line) and rain (bars), with the strongest 3-hour change ahead.
+- **Waves.** Wave height, period and direction now, and the highest wave in the chart range.
+- **Stations.** Observations from FMI coastal and lighthouse stations within the radius, nearest first: distance and bearing, where the wind blows from (arrow) and wind with gust, in your wind unit. The header shows when they were observed. Tap the box for all stations, with temperature and pressure.
+- **Update now** fetches at once. It says `Update requested` and the page changes when the data arrives (about 10 seconds).
+
+Times on the page are local time (the time zone of **Display & units**). Wind, temperature and wave height follow the units set there.
+
+If there is no forecast yet the page shows what it is waiting for: `Weather is off`, `No router network set`, `SD card needed`, `Waiting for GNSS time` (the clock comes from GNSS, there is no internet time), `Waiting for the first fetch`, `Fetching`, or `Fetch failed` with the reason.
+
 ## Alarms
 
 ### Priorities
@@ -294,7 +311,7 @@ Set the backlight for each theme under **Settings**, **Display & units**, **Back
 
 ## Settings
 
-Settings are in ten sections, shown in a list on the left of the page.
+Settings are in eleven sections, shown in a list on the left of the page.
 
 | Section | What it holds |
 |---|---|
@@ -303,11 +320,22 @@ Settings are in ten sections, shown in a list on the left of the page.
 | Data sources | Shows the source chosen for GNSS, heading, speed through water, depth and apparent wind. Read only. To pin a source, use **NMEA 2000 bus**. |
 | NMEA 2000 bus | Mode (listen-only or address claim), bus summary, device list, PGN monitor, raw recording to the SD card, and Request device info. |
 | Victron devices | Slots for BMV-712, Orion XS and IP22. Seen nearby devices. MAC address and key entry. |
+| Wi-Fi & weather | The router network and password, weather on or off, fetch interval (10 to 360 min, default 30), forecast range (about 2.5 days), the radius for observation stations (5 to 50 NM, default 25), how many days of weather are kept on the SD card (default 30), and the result of the last fetch with **Update now**. |
 | Display & units | Theme, backlight per theme, units (speed, distance, depth, temperature, wind speed), coordinates, heading shown (magnetic or true), time zone. |
 | DR calibration | Current DR leg, the error of past legs, and the median error. |
 | Logging | Raw N2K capture (off by default), write batch interval, flush to the card, and the free space to keep. |
 | Advanced | Every setting that no other section shows, in pages of 30 (for example Depth shown). Also Reset all settings, uptime, and memory. |
 | About | Firmware version, build date, the running and the other firmware slot, ESP-IDF version, uptime and free memory, and the **Firmware update...** button (see Firmware update). It also shows the safety statement. |
+
+### Wi-Fi & weather
+
+The display uses the boat's router (for example a 5G router) only for a few seconds per fetch. To set it up:
+
+1. Open **Settings**, **Wi-Fi & weather**. Tap **Change...** on the **Router network** row.
+2. Type the network name, tap **Next** (or the password box) and type the password. Tap **Save**. The password is never shown again; to change it, enter the name and password again. **Forget network** removes both.
+3. Turn on **Weather from FMI**.
+
+An SD card must be in the display, and the first fetch starts about 30 seconds after GNSS time and position are valid. The **Last fetch** row shows the time, the signal strength, the size and how long it took. The Weather tab has a button for the same **Update now**.
 
 ### Reset all settings
 

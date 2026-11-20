@@ -28,6 +28,7 @@
 
 #include "app_cfg.h"
 #include "app_ota.h"
+#include "app_weather.h"
 #include "app_update.h"
 #include "ui_priv.h"
 #include "ui_settings.h"
@@ -35,19 +36,20 @@
 #define PICK_MAX    12
 #define PICK_TZ     (-1)
 #define ELLIPSIS    "\xE2\x80\xA6"
+#define MIDDOT      "\xC2\xB7"
 #define DEG_SIGN    "\xC2\xB0"
 #define SUP2        "\xC2\xB2"
 #define SAFETY_TEXT "The display is an aid. It never replaces the chartplotter, paper chart, lookout or a watchkeeper's judgement."
 
 enum {
-    SEC_BOAT, SEC_ALARMS, SEC_SOURCES, SEC_N2K, SEC_VICTRON, SEC_DISPLAY, SEC_DR, SEC_LOGGING,
+    SEC_BOAT, SEC_ALARMS, SEC_SOURCES, SEC_N2K, SEC_VICTRON, SEC_WIFI, SEC_DISPLAY, SEC_DR, SEC_LOGGING,
     SEC_ADVANCED, SEC_ABOUT, SEC_COUNT
 };
 
 static const char *TAG = "ui_settings";
 
 static const char *const SEC_NAME[SEC_COUNT] = {
-    "Boat", "Alarms", "Data sources", "NMEA 2000 bus", "Victron devices", "Display & units",
+    "Boat", "Alarms", "Data sources", "NMEA 2000 bus", "Victron devices", "Wi-Fi & weather", "Display & units",
     "DR calibration", "Logging", "Advanced", "About",
 };
 
@@ -79,11 +81,15 @@ static const ui_set_section_t *const s_ext[SEC_COUNT] = {
 #define IT_GROUP (-1)   /* small caps heading, label = text */
 #define IT_NOTE  (-2)   /* dim paragraph, label = text */
 #define IT_WARN  (-3)   /* warn paragraph, shown while the draft is 0 */
+#define IT_WIFI_NET  (-4)   /* Wi-Fi & weather: router network + password row (custom) */
+#define IT_WIFI_LAST (-5)   /* Wi-Fi & weather: last fetch row (custom) */
 
 typedef struct {
     int         id;
     const char *label;
 } item_t;
+
+static const char *s_desc_ovr;   /* set by items_build around row_build */
 
 static const item_t IT_BOAT[] = {
     { IT_WARN,  "Set the draft: the shallow-water alarm needs it" },
@@ -172,6 +178,39 @@ static const item_t IT_DISPLAY[] = {
     { SET_TZ_NAME,         "Time zone" },
 };
 
+/* Mockup v0.7 "Wi-Fi & weather": the descriptions are the mockup's (replace the settings' short ones). */
+static const item_t IT_WIFI[] = {
+    { IT_WIFI_NET,          "Router network" },
+    { SET_WX_ENABLE,        "Weather from FMI" },
+    { SET_WX_INTERVAL_MIN,  "Fetch weather every" },
+    { SET_WX_RANGE_DAYS,    "Forecast range" },
+    { SET_WX_RADIUS_NM,     "Observation stations within" },
+    { SET_WX_HIST_DAYS,     "Keep weather on SD card" },
+    { IT_WIFI_LAST,         "Last fetch" },
+};
+
+static const struct { int id; const char *desc; } DESC_OVR[] = {
+    { IT_WIFI_NET, "Joined only for a few seconds per fetch. Password stored on the display, never shown again" },
+    { SET_WX_ENABLE, "Point forecast, wave forecast, sea warnings and station observations for the current "
+                     "position (EP while GNSS is rejected)" },
+    { SET_WX_INTERVAL_MIN, "Also once at start-up and on \"Update now\". Observations are only as fresh as the "
+                           "last fetch" },
+    { SET_WX_RANGE_DAYS, "FMI's model reaches about 2.5 days ahead; anything later is shown as \"beyond "
+                         "forecast\"" },
+    { SET_WX_RADIUS_NM, "FMI coastal and lighthouse stations, nearest first" },
+    { SET_WX_HIST_DAYS, "Every fetch is saved per day next to the logs (download from the maintenance page)" },
+};
+
+static const char *desc_ovr(int id)
+{
+    for (size_t i = 0; i < sizeof DESC_OVR / sizeof DESC_OVR[0]; i++) {
+        if (DESC_OVR[i].id == id) {
+            return DESC_OVR[i].desc;
+        }
+    }
+    return NULL;
+}
+
 static const item_t IT_LOGGING[] = {
     { IT_NOTE, "Raw N2K recording is started from Settings > NMEA 2000 bus > Record to SD (stops at 500 MB)." },
     { SET_LOG_FREE_MIN,   "Keep free space above" },
@@ -180,13 +219,14 @@ static const item_t IT_LOGGING[] = {
 };
 
 /* Settings listed by the tables above (Advanced shows every other one). */
-static const item_t *const ALL_TABLES[] = { IT_BOAT, IT_ALARMS, IT_SOURCES, IT_DISPLAY, IT_LOGGING };
+static const item_t *const ALL_TABLES[] = { IT_BOAT, IT_ALARMS, IT_SOURCES, IT_DISPLAY, IT_LOGGING, IT_WIFI };
 static const int ALL_COUNTS[] = {
     (int)(sizeof IT_BOAT / sizeof IT_BOAT[0]),
     (int)(sizeof IT_ALARMS / sizeof IT_ALARMS[0]),
     (int)(sizeof IT_SOURCES / sizeof IT_SOURCES[0]),
     (int)(sizeof IT_DISPLAY / sizeof IT_DISPLAY[0]),
     (int)(sizeof IT_LOGGING / sizeof IT_LOGGING[0]),
+    (int)(sizeof IT_WIFI / sizeof IT_WIFI[0]),
 };
 
 /* ---- Enum labels and time zones --------------------------------------------------------- */
@@ -271,6 +311,7 @@ static const struct { int id; double step; } STEP_OVR[] = {
     { SET_AIS_HARBOUR_S, 5.0 }, { SET_DRLEG_S, 5.0 },
     { SET_LOG_FSYNC_S, 10.0 },
     { SET_ENG_SVC_HOURS, 10.0 },
+    { SET_WX_INTERVAL_MIN, 10.0 }, { SET_WX_RADIUS_NM, 5.0 }, { SET_WX_HIST_DAYS, 10.0 },
 };
 
 static int decs_of(double step)
@@ -544,7 +585,16 @@ static void row_refresh(row_t *r)
         disp_t dp;
         get_disp(r->id, d, &dp);
         double si = (d->type == SET_T_FLOAT) ? set_get_f((set_id_t)r->id) : (double)set_get_i((set_id_t)r->id);
-        if (r->id == SET_AIS_HARBOUR_S && si == 0.0) {
+        if (r->id == SET_WX_RANGE_DAYS) {   /* 3 = the model's limit of about 2.5 days (66 h) */
+            set_font(r->val, &nd_ui_18);
+            set_text(r->val, "");
+            set_font(r->unit, &nd_ui_18);
+            if (lv_obj_get_style_width(r->unit, LV_PART_MAIN) != 130) {   /* fixed box: a CLIP label kept its first width */
+                lv_obj_set_width(r->unit, 130);
+                lv_obj_set_style_text_align(r->unit, LV_TEXT_ALIGN_RIGHT, 0);
+            }
+            set_text(r->unit, si >= 3.0 ? "~2.5 days" : si >= 2.0 ? "2 days" : "1 day");
+        } else if (r->id == SET_AIS_HARBOUR_S && si == 0.0) {
             set_font(r->val, &nd_ui_18);
             set_text(r->val, "No timer");
             set_text(r->unit, "");
@@ -909,7 +959,7 @@ static void row_build(lv_obj_t *parent, int id, const char *label, row_t *r)
     lv_obj_set_width(nl, LV_PCT(100));
     lv_label_set_long_mode(nl, LV_LABEL_LONG_WRAP);
     if (d) {
-        lv_obj_t *dl = ui_label(tc, &nd_ui_14, UI_TONE_DIM, d->desc);
+        lv_obj_t *dl = ui_label(tc, &nd_ui_14, UI_TONE_DIM, s_desc_ovr ? s_desc_ovr : d->desc);
         lv_obj_set_width(dl, LV_PCT(100));
         lv_label_set_long_mode(dl, LV_LABEL_LONG_WRAP);
     }
@@ -957,6 +1007,196 @@ static void row_build(lv_obj_t *parent, int id, const char *label, row_t *r)
     row_refresh(r);
 }
 
+/* ---- Wi-Fi & weather: the two custom rows (router network, last fetch) ---------------------------- */
+static struct {
+    lv_obj_t *net_val, *net_btn;
+    lv_obj_t *last_val, *last_desc, *last_btn, *last_btn_lbl;
+    aw_snapshot_t *aw;          /* PSRAM copy, only while the section exists */
+    nd_time_ms_t   next_get;
+    nd_time_ms_t   fb_until;
+    const char    *fb_text;
+    char           ssid[SET_WIFI_SSID_MAX + 1];
+    bool           have_aw;
+} s_wf;
+
+static void wifi_change_cb(lv_event_t *e)
+{
+    (void)e;
+    ui_wifi_entry_open();
+}
+
+static void wifi_update_cb(lv_event_t *e)
+{
+    (void)e;
+    s_wf.fb_text = app_weather_update_now() ? "Requested" : "Not possible now";
+    s_wf.fb_until = now_ms() + 3500;
+    s_wf.next_get = 0;
+}
+
+/* Row frame like row_build(): name + description on the left, control on the right. */
+static void wifi_row_build(lv_obj_t *parent, int id, const char *label, const char *desc)
+{
+    lv_obj_t *box = ui_obj(parent);
+    lv_obj_set_width(box, LV_PCT(100));
+    lv_obj_set_height(box, LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(box, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(box, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_top(box, 6, 0);
+    lv_obj_set_style_pad_bottom(box, 6, 0);
+    lv_obj_set_style_pad_column(box, 12, 0);
+    lv_obj_add_style(box, &s_sep, 0);
+
+    lv_obj_t *tc = ui_obj(box);
+    lv_obj_set_width(tc, 0);
+    lv_obj_set_flex_grow(tc, 1);
+    lv_obj_set_height(tc, LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(tc, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_row(tc, 2, 0);
+    lv_obj_t *nl = ui_label(tc, &nd_ui_15, UI_TONE_TX, label);
+    lv_obj_set_width(nl, LV_PCT(100));
+    lv_label_set_long_mode(nl, LV_LABEL_LONG_WRAP);
+    lv_obj_t *dl = ui_label(tc, &nd_ui_14, UI_TONE_DIM, desc ? desc : "");
+    lv_obj_set_width(dl, LV_PCT(100));
+    lv_label_set_long_mode(dl, LV_LABEL_LONG_WRAP);
+
+    lv_obj_t *ctl = ui_obj(box);
+    lv_obj_set_size(ctl, 400, LV_SIZE_CONTENT);   /* fixed width: a content-sized group kept a stale width and clipped the value */
+    lv_obj_set_flex_flow(ctl, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(ctl, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(ctl, 8, 0);
+
+    lv_obj_t *val = ui_label(ctl, &nd_ui_18, UI_TONE_TX, "");
+    lv_obj_set_width(val, 250);
+    lv_label_set_long_mode(val, LV_LABEL_LONG_CLIP);
+    lv_obj_set_style_text_align(val, LV_TEXT_ALIGN_RIGHT, 0);
+    if (id == IT_WIFI_NET) {
+        s_wf.net_val = val;
+        s_wf.net_btn = mk_btn(ctl, 140, 44, "Change" ELLIPSIS, &nd_ui_15, wifi_change_cb, NULL);
+    } else {
+        s_wf.last_val = val;
+        s_wf.last_desc = dl;
+        s_wf.last_btn = mk_btn(ctl, 140, 44, "Update now", &nd_ui_15, wifi_update_cb, NULL);
+        s_wf.last_btn_lbl = lv_obj_get_child(s_wf.last_btn, 0);
+    }
+}
+
+static void wifi_age(char *b, size_t n, uint32_t s)
+{
+    if (s < 90) {
+        snprintf(b, n, "just now");
+    } else if (s < 5400) {
+        snprintf(b, n, "%u min ago", (unsigned)((s + 30) / 60));
+    } else if (s < 172800) {
+        snprintf(b, n, "%u h ago", (unsigned)((s + 1800) / 3600));
+    } else {
+        snprintf(b, n, "%u d ago", (unsigned)(s / 86400));
+    }
+}
+
+/* 1 Hz while the section is visible (called from own_refresh). */
+static void wifi_refresh(void)
+{
+    if (!s_wf.net_val) {
+        return;
+    }
+    char b[200];
+    if (set_wifi_is_set()) {
+        char pw[SET_WIFI_PW_MAX + 1];
+        if (set_get_wifi(s_wf.ssid, sizeof s_wf.ssid, pw, sizeof pw) != ND_OK) {
+            s_wf.ssid[0] = '\0';
+        }
+        memset(pw, 0, sizeof pw);   /* the password is never kept or shown */
+        char nm[28];                 /* long names: first 22 bytes (not inside a UTF-8 sequence) and an ellipsis */
+        size_t n = strlen(s_wf.ssid);
+        if (n > 22) {
+            n = 22;
+            while (n > 0 && ((unsigned char)s_wf.ssid[n] & 0xC0) == 0x80) {
+                n--;
+            }
+            snprintf(nm, sizeof nm, "%.*s" ELLIPSIS, (int)n, s_wf.ssid);
+        } else {
+            snprintf(nm, sizeof nm, "%s", s_wf.ssid);
+        }
+        snprintf(b, sizeof b, "%s " MIDDOT " pw set", nm);
+        set_text(s_wf.net_val, b);
+        ui_set_tone(s_wf.net_val, UI_TONE_TX);
+    } else {
+        s_wf.ssid[0] = '\0';
+        set_text(s_wf.net_val, "not set");
+        ui_set_tone(s_wf.net_val, UI_TONE_WARN);
+    }
+    if (!s_wf.last_val) {
+        return;
+    }
+    nd_time_ms_t now = now_ms();
+    if (!s_wf.aw) {
+        s_wf.aw = heap_caps_calloc(1, sizeof(aw_snapshot_t), MALLOC_CAP_SPIRAM);
+    }
+    if (s_wf.aw && (now >= s_wf.next_get || !s_wf.have_aw)) {
+        s_wf.next_get = now + 2000;
+        s_wf.have_aw = app_weather_get(s_wf.aw);
+    }
+    const aw_snapshot_t *a = s_wf.aw;
+    if (!a || !s_wf.have_aw) {
+        return;
+    }
+    char hm[12] = "--:--";
+    uint32_t t = a->last_attempt_utc;
+    if (t) {
+        time_t tt = (time_t)t;
+        struct tm l;
+        localtime_r(&tt, &l);
+        snprintf(hm, sizeof hm, "%02d:%02d", l.tm_hour, l.tm_min);
+    }
+    if (a->state == AW_FETCHING) {
+        snprintf(b, sizeof b, "fetching" ELLIPSIS);
+        ui_set_tone(s_wf.last_val, UI_TONE_ACC);
+    } else if (!t) {
+        snprintf(b, sizeof b, "%s", a->status);
+        ui_set_tone(s_wf.last_val, a->state == AW_FAILED ? UI_TONE_WARN : UI_TONE_DIM);
+    } else if (a->state == AW_FAILED || a->state == AW_LOW_RAM) {
+        snprintf(b, sizeof b, "%s failed", hm);
+        ui_set_tone(s_wf.last_val, UI_TONE_WARN);
+    } else {
+        snprintf(b, sizeof b, "%s %s", hm, a->status);
+        ui_set_tone(s_wf.last_val, UI_TONE_OK);
+    }
+    if (strlen(b) > 24) {            /* the value is content-sized and sits next to a button: keep it short */
+        size_t n = 23;
+        while (n > 0 && ((unsigned char)b[n] & 0xC0) == 0x80) {
+            n--;
+        }
+        snprintf(b + n, sizeof b - n, ELLIPSIS);
+    }
+    set_text(s_wf.last_val, b);
+    if (t) {
+        char ag[24], sig[28] = "no signal reading";
+        uint32_t u = (uint32_t)(ui_utc() / 1000);
+        wifi_age(ag, sizeof ag, u > t ? u - t : 0);
+        if (a->rssi) {
+            snprintf(sig, sizeof sig, "Signal %d dBm", (int)a->rssi);
+        }
+        snprintf(b, sizeof b, "%s " MIDDOT " %u KB saved to SD " MIDDOT " %u s incl. connecting " MIDDOT " %s%s%s", sig,
+                 (unsigned)((a->bytes + 512) / 1024), (unsigned)((a->duration_ms + 500) / 1000), ag,
+                 a->last_error[0] ? " " MIDDOT " " : "", a->last_error);
+    } else {
+        snprintf(b, sizeof b, "Nothing fetched since start-up");
+    }
+    set_text(s_wf.last_desc, b);
+    if (s_wf.fb_text && now < s_wf.fb_until) {
+        set_text(s_wf.last_btn_lbl, s_wf.fb_text);
+    } else {
+        set_text(s_wf.last_btn_lbl, a->state == AW_FETCHING ? "Fetching" ELLIPSIS : "Update now");
+    }
+}
+
+static void wifi_leave(void)
+{
+    ui_wifi_entry_close();
+    heap_caps_free(s_wf.aw);
+    memset(&s_wf, 0, sizeof s_wf);
+}
+
 /* Build a list of item rows (groups, notes and settings) into root. */
 static void items_build(lv_obj_t *root, const item_t *it, int n, sec_t *s)
 {
@@ -991,9 +1231,15 @@ static void items_build(lv_obj_t *root, const item_t *it, int n, sec_t *s)
             s_draft_warn = w;
             break;
         }
+        case IT_WIFI_NET:
+        case IT_WIFI_LAST:
+            wifi_row_build(root, it[i].id, it[i].label, desc_ovr(it[i].id));
+            break;
         default:
             if (s->rows && s->nrows < nrows) {
+                s_desc_ovr = desc_ovr(it[i].id);
                 row_build(root, it[i].id, it[i].label, &s->rows[s->nrows]);
+                s_desc_ovr = NULL;
                 s->nrows++;
             }
             break;
@@ -1199,6 +1445,9 @@ static void own_refresh(void)
     if (s_cur == SEC_ABOUT) {
         about_update();
     }
+    if (s_cur == SEC_WIFI) {
+        wifi_refresh();
+    }
 }
 
 static void build_section(int i)
@@ -1209,6 +1458,7 @@ static void build_section(int i)
     case SEC_ALARMS:   items_build(root, IT_ALARMS, (int)(sizeof IT_ALARMS / sizeof IT_ALARMS[0]), &s_sec[i]); break;
     case SEC_SOURCES:  items_build(root, IT_SOURCES, (int)(sizeof IT_SOURCES / sizeof IT_SOURCES[0]), &s_sec[i]); break;
     case SEC_DISPLAY:  items_build(root, IT_DISPLAY, (int)(sizeof IT_DISPLAY / sizeof IT_DISPLAY[0]), &s_sec[i]); break;
+    case SEC_WIFI:     items_build(root, IT_WIFI, (int)(sizeof IT_WIFI / sizeof IT_WIFI[0]), &s_sec[i]); break;
     case SEC_LOGGING:  items_build(root, IT_LOGGING, (int)(sizeof IT_LOGGING / sizeof IT_LOGGING[0]), &s_sec[i]); break;
     case SEC_ADVANCED: build_advanced(root, &s_sec[i]); break;
     case SEC_ABOUT:    build_about(root); break;
@@ -1244,6 +1494,9 @@ static void leave_section(void)
     int i = s_cur;
     pick_close();
     conf_close();
+    if (i == SEC_WIFI) {
+        wifi_leave();
+    }
     if (s_ext[i] && s_ext[i]->on_hide) {
         s_ext[i]->on_hide();
     }

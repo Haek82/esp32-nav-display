@@ -8,7 +8,7 @@
 #include "ui_priv.h"
 
 /* ---- Strings (centralised for later translation, SPEC 11.3) ----------------- */
-static const char *const TAB_NAMES[UI_PAGE_COUNT] = { "Dash", "Nav", "Wind", "AIS", "Energy", "Graphs", "Settings" };
+static const char *const TAB_NAMES[UI_PAGE_COUNT] = { "Dash", "Nav", "Wind", "AIS", "Energy", "Graphs", "Weather", "Settings" };
 
 static const char *alarm_title(nd_alarm_id_t id)
 {
@@ -298,6 +298,13 @@ static void draw_icon(icon_ctx_t *c, int page)
     case UI_PAGE_GRAPHS:
         ic_line(c, 3, 20, 21, 20);
         ic_line(c, 5, 16, 9, 11); ic_line(c, 9, 11, 13, 14); ic_line(c, 13, 14, 19, 6);
+        break;
+    case UI_PAGE_WEATHER: /* cloud: M7 17a4 4 0 1 1 1.2-7.8A5 5 0 0 1 18 10a3.5 3.5 0 0 1 0 7z, three rain strokes */
+        ic_line(c, 7, 17, 18, 17);
+        ic_arc(c, 7, 13, 4, 100, 290);
+        ic_arc(c, 12.5f, 10.5f, 5, 215, 355);
+        ic_arc(c, 18, 13.5f, 3.5f, 270, 90);
+        ic_line(c, 9, 20, 8, 22); ic_line(c, 13, 20, 12, 22); ic_line(c, 17, 20, 16, 22);
         break;
     default:            /* settings: sun-like cog */
         ic_arc(c, 12, 12, 3, 0, 360);

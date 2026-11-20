@@ -54,6 +54,10 @@ extern const ui_set_section_t ui_set_sec_n2k;
 extern const ui_set_section_t ui_set_sec_victron;
 extern const ui_set_section_t ui_set_sec_drcal;
 
+/* ui_page_settings_wifi.c (W6b): router network + password entry dialog (Settings > Wi-Fi & weather). */
+void ui_wifi_entry_open(void);
+void ui_wifi_entry_close(void);
+
 #ifdef __cplusplus
 }
 #endif

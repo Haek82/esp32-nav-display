@@ -44,12 +44,14 @@ PLACEHOLDER(ui_page_wind,     "Wind",     "T33")
 PLACEHOLDER(ui_page_ais,      "AIS",      "T34")
 PLACEHOLDER(ui_page_energy,   "Energy",   "T35")
 PLACEHOLDER(ui_page_graphs,   "Graphs",   "T36")
+PLACEHOLDER(ui_page_weather,  "Weather",  "W6b")
 PLACEHOLDER(ui_page_settings, "Settings", "T37")
 
 static const ui_page_t *page(int idx)
 {
     static const ui_page_t *const tbl[UI_PAGE_COUNT] = {
-        &ui_page_dash, &ui_page_nav, &ui_page_wind, &ui_page_ais, &ui_page_energy, &ui_page_graphs, &ui_page_settings,
+        &ui_page_dash, &ui_page_nav, &ui_page_wind, &ui_page_ais, &ui_page_energy, &ui_page_graphs, &ui_page_weather,
+        &ui_page_settings,
     };
     return (idx >= 0 && idx < UI_PAGE_COUNT) ? tbl[idx] : NULL;
 }

@@ -202,7 +202,7 @@ typedef enum { SET_VIC_BMV = 0, SET_VIC_ORION = 1, SET_VIC_IP22 = 2, SET_VIC_SLO
     E(COORD_FORMAT,    "coord_fmt",    SET_COORD_DDM, 3, "Coordinates: 0 DD MM.mmm, 1 DD.ddddd, 2 DD MM SS.s (F-POS-1)") \
     S(TZ_NAME,         "tz_name",      "Europe/Helsinki", 31, "Time zone name") \
     S(TZ_POSIX,        "tz_posix",     "EET-2EEST,M3.5.0/3,M10.5.0/4", 31, "POSIX TZ string used for local time (matches tz_name)") \
-    I(UI_PAGE,         "ui_page",      0, 0, 6, "", "Last page (0 Dash .. 6 Settings), remembered over reboot") \
+    I(UI_PAGE,         "ui_page",      0, 0, 7, "", "Last page (0 Dash .. 6 Weather, 7 Settings), remembered over reboot") \
     I(DASH_0,          "dash_0",       ND_F_BEST_SOG, 0, ND_F_COUNT - 1, "field", "Dash tile 1 quantity (nd_field_t)") \
     I(DASH_1,          "dash_1",       ND_F_STW, 0, ND_F_COUNT - 1, "field", "Dash tile 2") \
     I(DASH_2,          "dash_2",       ND_F_HDG_MAG, 0, ND_F_COUNT - 1, "field", "Dash tile 3") \

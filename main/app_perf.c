@@ -17,6 +17,7 @@
 
 #include "app.h"
 #include "app_perf.h"
+#include "app_weather.h"
 #include "log_sd.h"
 #include "n2k_twai.h"
 #include "replay.h"
@@ -113,6 +114,17 @@ void replay_text_cmd(const char *line)
         bool on = atoi(a + 5) != 0;
         ui_exercise_enable(on);
         ESP_LOGW(TAG, "UI exerciser %s", on ? "ON" : "OFF");
+    } else if (strncmp(a, "WXDEMO ", 7) == 0) {
+        app_weather_perf_demo(atoi(a + 7) != 0);
+        ESP_LOGW(TAG, "weather demo data %s", atoi(a + 7) != 0 ? "ON" : "OFF");
+    } else if (strncmp(a, "WXVIEW ", 7) == 0) {
+        ui_weather_perf_view(atoi(a + 7), strstr(a, "OV") != NULL);
+    } else if (strncmp(a, "THEME ", 6) == 0) {
+        ui_perf_theme(atoi(a + 6));
+    } else if (strncmp(a, "SEC ", 4) == 0) {
+        ui_perf_section(atoi(a + 4), strstr(a, "DLG") != NULL);
+    } else if (strncmp(a, "SHOT", 4) == 0) {
+        ui_perf_shot();
     } else if (strncmp(a, "PAGE ", 5) == 0) {
         ui_perf_page(atoi(a + 5));
     } else if (strncmp(a, "STAT", 4) == 0) {
