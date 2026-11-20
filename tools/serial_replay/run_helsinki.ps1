@@ -32,5 +32,5 @@ Write-Host ""
 Write-Host "Starting the simulation on $Port, $Loop pass(es) of helsinki_sail at 1x, time = now. Log: $Log"
 Write-Host "STOP: Ctrl+C.   RESTORE the normal firmware: .\tools\build.ps1 -Flash -Port $Port"
 Write-Host ""
-& (Join-Path $PSScriptRoot "run.ps1") helsinki_sail -Port $Port -Speed 1 -TimeNow -Loop $Loop *>&1 | Tee-Object -FilePath $Log
+& (Join-Path $PSScriptRoot "run.ps1") helsinki_sail -Port $Port -Speed 1 -TimeNow -Loop $Loop *>&1 | ForEach-Object { $t = "$_"; $t; Add-Content -Path $Log -Value $t -Encoding UTF8 }   # UTF-8 log (Tee-Object would write UTF-16)
 exit $LASTEXITCODE
