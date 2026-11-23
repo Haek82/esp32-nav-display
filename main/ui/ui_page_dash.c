@@ -69,6 +69,7 @@ typedef struct {
     bool       extra_col_set;
     uint32_t   press_t0;
     bool       long_fired;
+    bool       depth_surface;          /**< DEPTH tile currently shows depth below surface */
     char       unit_buf[8];
 } tile_t;
 
@@ -336,12 +337,26 @@ static void tile_update(tile_t *t, int idx, const bd_snapshot_t *snap, nd_time_m
     }
     const quantity_t *Q = &QTY[q];
 
+    /* Depth: below keel or below surface per Settings > Boat > "Depth shown" (mockup v0.9). The shallow alarm
+     * always uses depth below keel (monitor), whatever is shown here. */
+    nd_field_t depth_f = ND_F_DEPTH_KEEL;
+    bool depth_surface = false;
+    if (Q->field == ND_F_DEPTH_KEEL && set_get_i(SET_DEPTH_REF) == SET_DEPTH_SURFACE) {
+        depth_f = ND_F_DEPTH_SURFACE;
+        depth_surface = true;
+    }
+    if (depth_surface != t->depth_surface) {       /* other quantity: restart the sparkline window */
+        t->depth_surface = depth_surface;
+        lv_chart_set_all_values(t->chart, t->ser, LV_CHART_POINT_NONE);
+        t->sample_due = true;
+    }
+
     /* Main value, through the ui_fmt helpers (stale -> "---", units from settings). */
     char buf[24];
     bool fresh;
     switch (Q->kind) {
     case K_SPEED:   fresh = ui_fmt_speed(buf, sizeof buf, snap, Q->field, now); break;
-    case K_DEPTH:   fresh = ui_fmt_depth(buf, sizeof buf, snap, Q->field, now); break;
+    case K_DEPTH:   fresh = ui_fmt_depth(buf, sizeof buf, snap, Q->field == ND_F_DEPTH_KEEL ? depth_f : Q->field, now); break;
     case K_TEMP:    fresh = ui_fmt_temp(buf, sizeof buf, snap, Q->field, now); break;
     case K_BEARING: fresh = ui_fmt_angle(buf, sizeof buf, snap, Q->field, now); break;
     case K_SIGNED:  fresh = ui_fmt_rel_angle(buf, sizeof buf, snap, Q->field, now); break;
@@ -440,6 +455,9 @@ static void tile_update(tile_t *t, int idx, const bd_snapshot_t *snap, nd_time_m
 
     /* Source: EP while GNSS is rejected or lost, for SOG/COG. */
     const char *src = Q->src;
+    if (Q->field == ND_F_DEPTH_KEEL) {
+        src = depth_surface ? "GDT 43 \xC2\xB7 surface" : "GDT 43 \xC2\xB7 keel";
+    }
     if (Q->field == ND_F_BEST_SOG || Q->field == ND_F_BEST_COG) {
         double iv;
         if (ui_get(snap, ND_F_INTEGRITY_STATE, now, &iv)) {

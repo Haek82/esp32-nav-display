@@ -97,6 +97,7 @@ static const item_t IT_BOAT[] = {
     { SET_BOAT_DRAFT,       "Draft" },
     { SET_BOAT_XDCR_DEPTH,  "Transducer depth" },
     { SET_BOAT_KEEL_OFFSET, "Keel offset" },
+    { SET_DEPTH_REF,        "Depth shown" },
     { IT_GROUP, "Compass deviation" },
     { SET_BOAT_DEV_ENABLE,  "Apply deviation table" },
     { SET_BOAT_DEV0, "Deviation at 000" },
@@ -199,6 +200,8 @@ static const struct { int id; const char *desc; } DESC_OVR[] = {
                          "forecast\"" },
     { SET_WX_RADIUS_NM, "FMI coastal and lighthouse stations, nearest first" },
     { SET_WX_HIST_DAYS, "Every fetch is saved per day next to the logs (download from the maintenance page)" },
+    { SET_DEPTH_REF, "On the Dash depth tile (its label says keel or surface). The shallow-water alarm always "
+                     "uses depth below keel" },
 };
 
 static const char *desc_ovr(int id)
