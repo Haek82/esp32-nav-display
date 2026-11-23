@@ -150,7 +150,7 @@ svg text{font-family:var(--f-num)}
 
 <div class="wrap">
   <header>
-    <h1>Chart Table Display — UI mockup v0.8 (time axis every 2 h / 4 h)</h1>
+    <h1>Chart Table Display — UI mockup v0.9</h1>
     <p>Mockup of the 7-inch 1024×600 screen (Waveshare ESP32-S3-Touch-LCD-7B) for review against SPEC.md before any firmware is written. All values are example data. Tap the tabs on the screen; use the controls below to switch the screen's light theme and play the alarm scenarios.</p>
   </header>
   <div class="controls">
@@ -469,6 +469,15 @@ function pSettings(){
       <div class="srow"><div><div style="font-weight:600">Observation stations within</div><div class="d">FMI coastal and lighthouse stations, nearest first</div></div><div class="val">25 NM</div><div class="stepper"><button>−</button><button>+</button></div></div>
       <div class="srow"><div><div style="font-weight:600">Keep weather on SD card</div><div class="d">Every fetch is saved per day next to the logs (download from the maintenance page). Now: 1 290 fetches, 48 MB</div></div><div class="val">30 days</div><div class="stepper"><button>−</button><button>+</button></div></div>
       <div class="srow" style="border:0"><div><div style="font-weight:600">Last fetch</div><div class="d">Signal −55 dBm · 52 KB saved to SD · 11 s incl. connecting</div></div><div class="val" style="font-size:20px;color:var(--ok)">10:32 OK</div><button class="btn" style="height:44px">Update now</button></div>`
+    :setSec==='boat'?`
+      <div class="lbl" style="padding:10px 0 2px">Depth</div>
+      <div class="srow"><div><div style="font-weight:600">Draft</div><div class="d">Keel below the waterline</div></div><div class="val">1.80 m</div><div class="stepper"><button>−</button><button>+</button></div></div>
+      <div class="srow"><div><div style="font-weight:600">Transducer depth</div><div class="d">Transducer below the waterline</div></div><div class="val">0.40 m</div><div class="stepper"><button>−</button><button>+</button></div></div>
+      <div class="srow"><div><div style="font-weight:600">Keel offset</div><div class="d">Extra correction to depth below keel</div></div><div class="val">0.00 m</div><div class="stepper"><button>−</button><button>+</button></div></div>
+      <div class="srow" style="grid-template-columns:1fr auto"><div><div style="font-weight:600">Depth shown</div><div class="d">On the Dash depth tile (its label says keel or surface). The shallow-water alarm always uses depth below keel</div></div>
+       <div class="seg"><button aria-pressed="true">Below keel</button><button aria-pressed="false">Below surface</button></div></div>
+      <div class="lbl" style="padding:14px 0 2px">Compass deviation · Heading, wind and drift · Engine</div>
+      <div class="srow" style="border:0;color:var(--dim)"><div>… unchanged rows below (scroll)</div><div></div><div></div></div>`
     :setSec==='about'?`<div class="kv" style="padding:14px 0;max-width:560px">
         <span class="k">Firmware</span><span class="v">v1.0.3</span>
         <span class="k">Built</span><span class="v">2026-11-17 14:02</span>
