@@ -2,6 +2,10 @@
 
 A chart-table display for a sailing yacht. It runs on a Waveshare ESP32-S3-Touch-LCD-7B (7 inch, 1024 x 600, touch) and shows data from the boat's NMEA 2000 network and from the Victron batteries and chargers.
 
+![Dash page: nine tiles with SOG, STW, heading, COG, true wind speed, apparent wind angle, depth, heel and battery, each with a trend line](docs/images/dash.png)
+
+*The Dash page at the panel's native 1024 x 600, rendered from the approved UI mockup ([docs/mockup/ui-mockup.html](docs/mockup/ui-mockup.html)) with demo data.*
+
 The display is an aid. It never replaces the chartplotter, the paper chart, the lookout or the watchkeeper's judgement.
 
 ## What it does
