@@ -147,7 +147,7 @@ Requirements: [SPEC.md §18](SPEC.md). Mockup v0.12 (approved). The board is not
 | R1 | Mockup and spec, iterated with the owner | — | orchestrator | **Done**: approved 2026-12-30 |
 | R2 | `components/ruuvi`: parser for format 5, tag table (pure C) | R1 | Haiku | Host tests with Ruuvi's official test vectors (valid, max, min, invalid) and truncated data . **Done 2026-12-30**: 37 tests; tables 1.8 KB in PSRAM |
 | R3 | Scanner passes Ruuvi packets to the new component; settings for 8 tags; nearby list with "moved"; new cabin field added at the END of `nd_field_t` (Dash tiles are stored by field number); BLE status counts tags | R2 | Sonnet | The owner's tags are received on the desk next to Victron scanning; internal RAM within 2 KB of today . **Written and built 2026-12-30** (+144 B static RAM), reception not tested yet |
-| R4 | 5-min history in PSRAM, `climate.csv`, reload after restart, 3-h pressure trend | R3 | Sonnet | Host tests; history survives a restart; file appears in the log download |
-| R5 | Alarms: per-tag limits, falling pressure, silent tag, low battery | R3 | Haiku | Host tests incl. hysteresis and delays |
+| R4 | 5-min history in PSRAM, `climate.csv`, reload after restart, 3-h pressure trend | R3 | Sonnet | Host tests; history survives a restart; file appears in the log download. **Written and built 2026-12-30**, also records without GPS time; not board-tested |
+| R5 | Alarms: per-tag limits, falling pressure, silent tag, low battery | R3 | Haiku | Host tests incl. hysteresis and delays. **Done 2026-12-30** |
 | R6 | UI per mockup: Weather → On board, tag graph, measured pressure in Forecast, Settings → RuuviTags, Dash quantities | R4, R5 | Sonnet | Matches the mockup on the board; PSRAM minimum in the exerciser stays above 150 KB |
 | R7 | Tests with the owner's tags (range, a fetch while scanning, a tag removed and returned), docs | R6 | Sonnet + owner | All pass; USER_GUIDE updated |

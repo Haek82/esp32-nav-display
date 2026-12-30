@@ -54,12 +54,12 @@ static const struct { const char *name; alm_prio_t prio; alm_page_t page; bool d
     [ND_ALARM_HEADING_LOST]       = { "heading_lost",      ALM_PRIO_MEDIUM, ALM_PAGE_NAV,    true },
     [ND_ALARM_DR_NOT_POSSIBLE]    = { "dr_not_possible",   ALM_PRIO_HIGH,   ALM_PAGE_NAV,    true },
     [ND_ALARM_AIS_UNRELIABLE]     = { "ais_unreliable",    ALM_PRIO_MEDIUM, ALM_PAGE_AIS,    true },
-    [ND_ALARM_TAG_TEMP_LOW]       = { "tag_temp_low",      ALM_PRIO_MEDIUM, ALM_PAGE_DASH,   true },
-    [ND_ALARM_TAG_TEMP_HIGH]      = { "tag_temp_high",     ALM_PRIO_MEDIUM, ALM_PAGE_DASH,   true },
-    [ND_ALARM_TAG_HUMID_HIGH]     = { "tag_humid_high",    ALM_PRIO_MEDIUM, ALM_PAGE_DASH,   true },
-    [ND_ALARM_TAG_SILENT]         = { "tag_silent",        ALM_PRIO_LOW,    ALM_PAGE_DASH,   true },
-    [ND_ALARM_TAG_BATT_LOW]       = { "tag_batt_low",      ALM_PRIO_LOW,    ALM_PAGE_DASH,   true },
-    [ND_ALARM_PRESSURE_FALLING]   = { "pressure_falling",  ALM_PRIO_MEDIUM, ALM_PAGE_DASH,   true },
+    [ND_ALARM_TAG_TEMP_LOW]       = { "tag_temp_low",      ALM_PRIO_MEDIUM, ALM_PAGE_WEATHER,true },
+    [ND_ALARM_TAG_TEMP_HIGH]      = { "tag_temp_high",     ALM_PRIO_MEDIUM, ALM_PAGE_WEATHER,true },
+    [ND_ALARM_TAG_HUMID_HIGH]     = { "tag_humid_high",    ALM_PRIO_MEDIUM, ALM_PAGE_WEATHER,true },
+    [ND_ALARM_TAG_SILENT]         = { "tag_silent",        ALM_PRIO_LOW,    ALM_PAGE_WEATHER,true },
+    [ND_ALARM_TAG_BATT_LOW]       = { "tag_batt_low",      ALM_PRIO_LOW,    ALM_PAGE_WEATHER,true },
+    [ND_ALARM_PRESSURE_FALLING]   = { "pressure_falling",  ALM_PRIO_MEDIUM, ALM_PAGE_WEATHER,true },
 };
 
 static bool valid_id(nd_alarm_id_t id) { return id > ND_ALARM_NONE && id < ND_ALARM_COUNT; }

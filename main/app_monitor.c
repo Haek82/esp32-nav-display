@@ -54,8 +54,7 @@ static void ruu_inputs(nd_time_ms_t now)
 
         t->used = true;
         memcpy(t->mac, r.cfg.mac, sizeof t->mac);
-        strncpy(t->name, r.cfg.name, sizeof t->name - 1);
-        t->name[sizeof t->name - 1] = '\0';
+        strlcpy(t->name, r.cfg.name, sizeof t->name);
         t->lo_en = r.cfg.lo_en;  t->lo_c = r.cfg.lo_c;
         t->hi_en = r.cfg.hi_en;  t->hi_c = r.cfg.hi_c;
         t->rh_en = r.cfg.rh_en;  t->rh_limit_pct = r.cfg.rh_pct;

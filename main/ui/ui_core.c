@@ -474,6 +474,7 @@ static int page_for_jump(alm_page_t p)
     case ALM_PAGE_NAV:    return UI_PAGE_NAV;
     case ALM_PAGE_DASH:   return UI_PAGE_DASH;
     case ALM_PAGE_ENERGY: return UI_PAGE_ENERGY;
+    case ALM_PAGE_WEATHER: return UI_PAGE_WEATHER;
     default:              return -1;
     }
 }

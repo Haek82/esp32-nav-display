@@ -53,7 +53,7 @@ typedef enum {
 
 typedef enum { ALM_PRIO_LOW = 0, ALM_PRIO_MEDIUM = 1, ALM_PRIO_HIGH = 2 } alm_prio_t;
 
-typedef enum { ALM_PAGE_NONE = 0, ALM_PAGE_AIS, ALM_PAGE_NAV, ALM_PAGE_DASH, ALM_PAGE_ENERGY } alm_page_t;
+typedef enum { ALM_PAGE_NONE = 0, ALM_PAGE_AIS, ALM_PAGE_NAV, ALM_PAGE_DASH, ALM_PAGE_ENERGY, ALM_PAGE_WEATHER } alm_page_t;
 
 typedef enum {
     ALM_BUZZER_NONE = 0,
