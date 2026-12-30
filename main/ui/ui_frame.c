@@ -5,6 +5,7 @@
 #include <string.h>
 #include <time.h>
 
+#include "app_ruuvi.h"
 #include "ui_priv.h"
 
 /* ---- Strings (centralised for later translation, SPEC 11.3) ----------------- */
@@ -712,11 +713,15 @@ static void update_leds(const ui_tick_t *t)
     for (unsigned m = ble_mask; m; m &= m - 1) {
         ble_n++;
     }
+    /* BLE n/m: Victron devices plus added RuuviTags, n = heard recently. */
+    int tags_heard = 0, tags_added = 0;
+    app_ruuvi_count(t->now, &tags_heard, &tags_added);
+    ble_n += tags_heard;
     set_led(0, !t->n2k_ok ? LED_BAD : n2k_alive ? LED_ON : LED_OFF);
     set_led(1, !t->ble_ok ? LED_BAD : ble_n > 0 ? LED_ON : LED_OFF);
     set_led(2, t->sd_ok ? LED_ON : LED_OFF);
-    char b[16];
-    snprintf(b, sizeof b, "BLE %d/%d", ble_n, SET_VIC_SLOTS);
+    char b[32];
+    snprintf(b, sizeof b, "BLE %d/%d", ble_n, SET_VIC_SLOTS + tags_added);
     set_text(s_led_lbl[1], b);
 }
 

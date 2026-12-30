@@ -1,6 +1,6 @@
 # ruuvi
 
-RuuviTag support (SPEC section 18, wave 7 R2). Pure C, host-tested. Nothing in `main/` uses it yet.
+RuuviTag support (SPEC section 18, wave 7 R2). Pure C, host-tested; used by `main/app_ruuvi.c` (R3). Not yet tested on the board.
 
 ## Format
 
@@ -22,6 +22,12 @@ counter, sequence and MAC are decoded; acceleration is skipped. Not supported: f
 - 8 configured tags (slots) and 16 nearby tags heard but not configured.
 - `ruu_tab_set_slot(slot, mac)` (NULL empties the slot), `ruu_tab_feed(mac, rssi, &data, now)`,
   `ruu_tab_get(slot, &tag)`, `ruu_tab_nearby(list, max, now)`, `ruu_fresh(t, now)`.
+
+## Service (`include/ruu_svc.h`, R3)
+
+`ruu_svc_init/step/adv/add/update/remove/info/count`: applies the saved tags (`set_ruuvi`) to the table and
+writes boat data. Outside air tag: `ND_F_AIR_TEMP` + `ND_F_AIR_RH`; cabin tag: `ND_F_CABIN_TEMP` +
+`ND_F_CABIN_RH`; barometer: `ND_F_PRESSURE` with its correction. Tests: `test/host/test_ruu_svc.c`.
 
 ## Units and limits
 

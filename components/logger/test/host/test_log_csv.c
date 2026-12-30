@@ -75,23 +75,23 @@ void test_nav_row_golden(void)
 {
     bd_snapshot_t s;
     memset(&s, 0, sizeof s);
-    set(&s, ND_F_BEST_LAT, 60.1699, 99000);
-    set(&s, ND_F_BEST_LON, 24.9384, 99000);
-    set(&s, ND_F_BEST_SOG, 3.0, 99000);
-    set(&s, ND_F_BEST_COG, ND_DEG2RAD(90.0), 99000);
-    set(&s, ND_F_STW, 2.5, 99000);
-    set(&s, ND_F_ROLL, -0.1, 99000);
-    set(&s, ND_F_WATER_TEMP, 288.15, 99000);
-    set(&s, ND_F_PRESSURE, 101325.0, 99000);
-    set(&s, ND_F_ENGINE_STATE, 2, 99000);
-    set(&s, ND_F_AIR_TEMP, 280.0, 1000);     /* stale (30 s) -> empty */
+    set(&s, ND_F_BEST_LAT, 60.1699, 299000);
+    set(&s, ND_F_BEST_LON, 24.9384, 299000);
+    set(&s, ND_F_BEST_SOG, 3.0, 299000);
+    set(&s, ND_F_BEST_COG, ND_DEG2RAD(90.0), 299000);
+    set(&s, ND_F_STW, 2.5, 299000);
+    set(&s, ND_F_ROLL, -0.1, 299000);
+    set(&s, ND_F_WATER_TEMP, 288.15, 299000);
+    set(&s, ND_F_PRESSURE, 101325.0, 299000);
+    set(&s, ND_F_ENGINE_STATE, 2, 299000);
+    set(&s, ND_F_AIR_TEMP, 280.0, 1000);     /* stale (180 s) -> empty */
     char b[600];
     log_row_meta_t m = meta(T_2026_11_14_123456_789, 100000, LOG_POS_GNSS);
-    size_t n = log_csv_row_snapshot(LOG_FILE_NAV, &m, &s, 100000, b, sizeof b);
+    size_t n = log_csv_row_snapshot(LOG_FILE_NAV, &m, &s, 300000, b, sizeof b);
     TEST_ASSERT_EQUAL(strlen(b), n);
     TEST_ASSERT_EQUAL_STRING("2026-11-14T12:34:56.789Z,100000,gnss,60.1699000,24.9384000,,,,,"
                              "5.83,90.0,,,4.86,,,-5.7,,,,15.00,,1013.25,,,,,,,,2,,\n", b);
-    TEST_ASSERT_EQUAL(0, log_csv_row_snapshot(LOG_FILE_NAV, &m, &s, 100000, b, 50));
+    TEST_ASSERT_EQUAL(0, log_csv_row_snapshot(LOG_FILE_NAV, &m, &s, 300000, b, 50));
 }
 
 void test_wind_and_energy_row_golden(void)

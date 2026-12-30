@@ -25,6 +25,8 @@
 #include "n2k_twai.h"
 #include "set.h"
 #include "set_nvs.h"
+#include "set_ruuvi.h"
+#include "app_ruuvi.h"
 #include "vic_ble.h"
 #include "vic_map.h"
 #include "log_sd.h"
@@ -102,6 +104,7 @@ static void init_settings(void)
     if (e == ESP_OK && set_nvs_backend_init(&be) == ND_OK) {
         set_set_backend(&be);
         set_load();
+        set_ruuvi_load(&be);
     } else {
         ESP_LOGE(TAG, "NVS unavailable, running on defaults");
     }
@@ -257,6 +260,7 @@ void app_main(void)
 
     init_n2k();
     vic_map_init();
+    app_ruuvi_init();   /* saved RuuviTags; registers with the BLE scan below */
     /* The BLE controller crashes (instead of returning an error) when internal RAM
      * runs out during init: seen when the SD logger still used internal buffers.
      * Refuse to start it rather than boot-loop. */

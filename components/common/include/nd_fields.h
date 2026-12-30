@@ -114,6 +114,12 @@ typedef enum {
     ND_F_ENGINE_STATE,      /**< nd_engine_state_t */
     ND_F_ENGINE_RUN_S,      /**< s, current run */
 
+    /* ---- RuuviTags (SPEC 18). New fields go at the END: Dash tiles are stored by number. */
+    ND_F_AIR_RH,            /**< 0..1, outside air */
+    ND_F_CABIN_TEMP,        /**< K */
+    ND_F_CABIN_RH,          /**< 0..1 */
+    ND_F_PRESSURE_3H,       /**< Pa, change of ND_F_PRESSURE over the last 3 h (negative = falling); only written when 3 h of history exist */
+
     ND_F_COUNT
 } nd_field_t;
 

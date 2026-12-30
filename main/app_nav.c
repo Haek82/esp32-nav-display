@@ -14,6 +14,7 @@
 
 #include "app.h"
 #include "app_perf.h"
+#include "app_ruuvi.h"
 #include "bd.h"
 #include "log_csv.h"
 #include "log_sd.h"
@@ -186,6 +187,7 @@ static void nav_task(void *arg)
         }
 
         /* Settings: batched NVS writes, at most once a minute (NF-4). */
+        app_ruuvi_step(now);
         set_flush(now, false);
 
         if (tick % 600 == 0) {

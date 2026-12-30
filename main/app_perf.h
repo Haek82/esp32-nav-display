@@ -6,7 +6,7 @@
  * stack high-water marks, heap (internal / PSRAM free, minimum, largest block), nav-loop period
  * jitter, event-queue and N2K RX-queue high-water marks and drops, LVGL frames/s and render
  * time, frame->display latency, SD logger counters. Commands (UART0 text, see replay.h):
- * "PERF RAW 1|0", "PERF EXER 1|0", "PERF PAGE <n>", "PERF STAT".
+ * "PERF RAW 1|0", "PERF EXER 1|0", "PERF PAGE <n>", "PERF STAT", "PERF RUUDEMO 1|0" (demo RuuviTags, app_ruuvi.h).
  * In other builds every function here is an empty inline.
  */
 #pragma once

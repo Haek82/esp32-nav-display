@@ -16,6 +16,8 @@
 #pragma once
 
 #include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 
 #include "esp_err.h"
 
@@ -37,6 +39,16 @@ esp_err_t vic_ble_stop(void);
 esp_err_t vic_ble_reconfigure(void);
 
 bool vic_ble_is_running(void);
+
+/**
+ * Manufacturer data of one other company (not Victron), received by the same
+ * passive scan. Called in the NimBLE host task (small stack, keep it short).
+ * mac is in text order; data starts with the company id (little endian).
+ */
+typedef void (*vic_ble_mfg_cb_t)(const uint8_t mac[6], int8_t rssi, const uint8_t *data, size_t len);
+
+/** Register the handler for one company id (one handler; NULL removes it). Call before vic_ble_start(). */
+void vic_ble_set_mfg_handler(uint16_t company, vic_ble_mfg_cb_t cb);
 
 #ifdef __cplusplus
 }

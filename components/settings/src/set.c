@@ -1,4 +1,5 @@
 #include "set.h"
+#include "set_ruuvi.h"
 #include "nd_port.h"
 
 #include <math.h>
@@ -388,6 +389,7 @@ void set_reset_all(void)
     for (int i = 0; i < (int)SET_COUNT; i++) {
         set_reset((set_id_t)i);
     }
+    set_ruuvi_clear_all();
 }
 
 bool set_dirty(void)
@@ -395,7 +397,7 @@ bool set_dirty(void)
     nd_mutex_lock(s_mx);
     bool d = s_ndirty != 0;
     nd_mutex_unlock(s_mx);
-    return d;
+    return d || set_ruuvi_dirty();
 }
 
 uint32_t set_generation(void)
@@ -407,7 +409,7 @@ uint32_t set_generation(void)
 }
 
 /* ---- Flush ------------------------------------------------------------------------ */
-nd_err_t set_flush(nd_time_ms_t now, bool force)
+static nd_err_t flush_table(nd_time_ms_t now, bool force)
 {
     set_backend_t be;
 
@@ -469,6 +471,14 @@ nd_err_t set_flush(nd_time_ms_t now, bool force)
         nd_mutex_unlock(s_mx);
     }
     return failed ? ND_ERR_IO : ND_OK;
+}
+
+/* The saved RuuviTags share every flush point of the table (set_ruuvi.h). */
+nd_err_t set_flush(nd_time_ms_t now, bool force)
+{
+    nd_err_t a = flush_table(now, force);
+    nd_err_t b = set_ruuvi_flush(now, force);
+    return a != ND_OK ? a : b;
 }
 
 /* ---- Dump (secrets masked) ---------------------------------------------------------- */

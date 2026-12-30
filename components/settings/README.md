@@ -17,6 +17,16 @@ Boot sequence: `nvs_flash_init()`; `set_init()`; `set_nvs_backend_init(&be)`; `s
 
 Storage: every setting is one NVS blob under its key in namespace `nd_set` (bool 1 byte, int/enum int32, float double, string with NUL, blob raw bytes). A stored value that is out of range or has the wrong size is ignored and the default is used.
 
+## Saved RuuviTags (`set_ruuvi.h`, SPEC 18)
+
+8 slots, one 40-byte versioned record per slot (NVS keys `ruu0`..`ruu7`, same namespace), not part of the table below. Record: MAC, name (UTF-8, 23 bytes, cut at a character boundary), use (none / outside air / cabin), barometer, pressure correction (-20..+20 hPa, 0.1), low/high temperature alarm (on + degC) and high humidity alarm (on + %). New tag: alarms off, 3 degC, 30 degC, 80 %, correction 0.
+
+- `set_ruuvi_load(&be)` after `set_load()`; `get`, `put`, `clear`, `find`, `first_free`, `generation`.
+- `put` keeps a MAC in one slot and at most one tag per use and one barometer (taken from the other slot, reported in `others`); a tag added when there is no barometer becomes it.
+- Missing, corrupt or unknown-version records read as empty. An empty slot is stored as a record with no "used" flag.
+- Deferred writes: `set_flush()` flushes the tags too (60 s limit unless forced), `set_dirty()` includes them, `set_reset_all()` clears them.
+- `set_ruuvi_put_transient()`: a slot that is never stored (demo tags).
+
 ## config.json (SD card)
 
 ```json

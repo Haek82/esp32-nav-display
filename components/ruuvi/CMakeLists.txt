@@ -1,7 +1,7 @@
-# RuuviTag data format 5 decoder and tag table (wave 7, R2; SPEC 18). Pure C.
+# RuuviTag decoder, tag table (R2) and service logic (R3); SPEC 18. Pure C.
 # The host build (test/host) uses host_sources.cmake instead.
 idf_component_register(
-    SRCS "src/ruu_parse.c" "src/ruu_tab.c"
+    SRCS "src/ruu_parse.c" "src/ruu_tab.c" "src/ruu_svc.c"
     INCLUDE_DIRS "include"
-    REQUIRES common
+    REQUIRES common boatdata settings
 )

@@ -17,6 +17,7 @@
 
 #include "app.h"
 #include "app_perf.h"
+#include "app_ruuvi.h"
 #include "app_weather.h"
 #include "log_sd.h"
 #include "n2k_twai.h"
@@ -130,6 +131,8 @@ void replay_text_cmd(const char *line)
     } else if (strncmp(a, "WXDEMO ", 7) == 0) {
         app_weather_perf_demo(atoi(a + 7) != 0);
         ESP_LOGW(TAG, "weather demo data %s", atoi(a + 7) != 0 ? "ON" : "OFF");
+    } else if (strncmp(a, "RUUDEMO ", 8) == 0) {
+        app_ruuvi_perf_demo(atoi(a + 8) != 0);
     } else if (strncmp(a, "WXVIEW ", 7) == 0) {
         ui_weather_perf_view(atoi(a + 7), strstr(a, "OV") != NULL);
     } else if (strncmp(a, "THEME ", 6) == 0) {

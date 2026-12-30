@@ -5,6 +5,7 @@
 #define ENV  30000u
 #define VIC  60000u
 #define SLOW 300000u
+#define TAG  180000u   /* RuuviTags are heard only every few seconds, and weakly (F-RUU-7) */
 
 static const nd_field_info_t s_info[ND_F_COUNT] = {
     [ND_F_GNSS_LAT]            = {"gnss_lat", "deg", NAV},
@@ -35,8 +36,8 @@ static const nd_field_info_t s_info[ND_F_COUNT] = {
     [ND_F_DEPTH_TRANSDUCER]    = {"depth_xdcr", "m", NAV},
     [ND_F_DEPTH_OFFSET_SENSOR] = {"depth_offset", "m", ENV},
     [ND_F_WATER_TEMP]          = {"water_temp", "K", ENV},
-    [ND_F_AIR_TEMP]            = {"air_temp", "K", ENV},
-    [ND_F_PRESSURE]            = {"pressure", "Pa", ENV},
+    [ND_F_AIR_TEMP]            = {"air_temp", "K", TAG},
+    [ND_F_PRESSURE]            = {"pressure", "Pa", TAG},
 
     [ND_F_AWA]                 = {"awa", "rad", NAV},
     [ND_F_AWS]                 = {"aws", "m/s", NAV},
@@ -94,6 +95,11 @@ static const nd_field_info_t s_info[ND_F_COUNT] = {
 
     [ND_F_ENGINE_STATE]        = {"engine", "", VIC},
     [ND_F_ENGINE_RUN_S]        = {"engine_run", "s", VIC},
+
+    [ND_F_AIR_RH]              = {"air_rh", "", TAG},
+    [ND_F_CABIN_TEMP]          = {"cabin_temp", "K", TAG},
+    [ND_F_CABIN_RH]            = {"cabin_rh", "", TAG},
+    [ND_F_PRESSURE_3H]         = {"pressure_3h", "Pa", SLOW},
 };
 
 static const nd_field_info_t s_unknown = {"?", "", NAV};

@@ -44,6 +44,8 @@ static volatile bool s_init;       /* nimble_port_init done */
 static volatile bool s_synced;     /* host synced with controller */
 static volatile bool s_run;        /* scanning requested */
 static uint8_t       s_own_addr_type;
+static uint16_t      s_mfg_company;                /* the one other company passed on */
+static volatile vic_ble_mfg_cb_t s_mfg_cb;
 
 static bool all_zero(const uint8_t *p, size_t n)
 {
@@ -78,6 +80,13 @@ esp_err_t vic_ble_reconfigure(void)
     return ESP_OK;
 }
 
+void vic_ble_set_mfg_handler(uint16_t company, vic_ble_mfg_cb_t cb)
+{
+    s_mfg_cb = NULL;
+    s_mfg_company = company;
+    s_mfg_cb = cb;
+}
+
 /* NimBLE addr.val is LSB first; settings hold the MAC in text order. */
 static bool mac_equal(const uint8_t text_order[6], const uint8_t nimble_val[6])
 {
@@ -91,8 +100,17 @@ static void handle_disc(const struct ble_gap_disc_desc *d)
 {
     struct ble_hs_adv_fields f;
     if (ble_hs_adv_parse_fields(&f, d->data, d->length_data) != 0) return;
-    if (f.mfg_data == NULL || f.mfg_data_len < 10) return;
-    if (f.mfg_data[0] != (VIC_COMPANY_ID & 0xFF) || f.mfg_data[1] != (VIC_COMPANY_ID >> 8)) return;
+    if (f.mfg_data == NULL || f.mfg_data_len < 2) return;
+    if (f.mfg_data[0] != (VIC_COMPANY_ID & 0xFF) || f.mfg_data[1] != (VIC_COMPANY_ID >> 8)) {
+        const vic_ble_mfg_cb_t cb = s_mfg_cb;
+        if (cb && (uint16_t)(f.mfg_data[0] | (f.mfg_data[1] << 8)) == s_mfg_company) {
+            uint8_t mac[6];
+            for (int i = 0; i < 6; i++) mac[i] = d->addr.val[5 - i];
+            cb(mac, d->rssi, f.mfg_data, f.mfg_data_len);
+        }
+        return;
+    }
+    if (f.mfg_data_len < 10) return;
 
     const nd_time_ms_t now = nd_now_ms();
     uint8_t key[16];
