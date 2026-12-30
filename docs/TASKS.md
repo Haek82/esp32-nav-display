@@ -137,3 +137,17 @@ Open points for W2: whether FMI publishes wave forecasts as open data; how a pos
 Leftovers from wave 5:
 - docs/BUILD.md §3d lists update-test scenarios 1–4; scenario 5 (log download self-test) is missing.
 - ~~The `LOG_RAW` setting had no effect~~: removed 2026-11-19 (owner decision), together with the unused `LOG_RAW_MAX_MB`. Raw capture is started only from Settings → NMEA 2000 bus → "Record to SD" (stops at 500 MB).
+
+## Wave 7 — RuuviTags (approved 2026-12-30)
+
+Requirements: [SPEC.md §18](SPEC.md). Mockup v0.12 (approved). The board is not connected at the start: R2, R4, R5 and the build of R3 and R6 are done without it; reception, RAM and screens are checked when it is.
+
+| ID | Task | Depends on | Model | Acceptance criteria |
+|---|---|---|---|---|
+| R1 | Mockup and spec, iterated with the owner | — | orchestrator | **Done**: approved 2026-12-30 |
+| R2 | `components/ruuvi`: parser for format 5, tag table (pure C) | R1 | Haiku | Host tests with Ruuvi's official test vectors (valid, max, min, invalid) and truncated data |
+| R3 | Scanner passes Ruuvi packets to the new component; settings for 8 tags; nearby list with "moved"; new cabin field added at the END of `nd_field_t` (Dash tiles are stored by field number); BLE status counts tags | R2 | Sonnet | The owner's tags are received on the desk next to Victron scanning; internal RAM within 2 KB of today |
+| R4 | 5-min history in PSRAM, `climate.csv`, reload after restart, 3-h pressure trend | R3 | Sonnet | Host tests; history survives a restart; file appears in the log download |
+| R5 | Alarms: per-tag limits, falling pressure, silent tag, low battery | R3 | Haiku | Host tests incl. hysteresis and delays |
+| R6 | UI per mockup: Weather → On board, tag graph, measured pressure in Forecast, Settings → RuuviTags, Dash quantities | R4, R5 | Sonnet | Matches the mockup on the board; PSRAM minimum in the exerciser stays above 150 KB |
+| R7 | Tests with the owner's tags (range, a fetch while scanning, a tag removed and returned), docs | R6 | Sonnet + owner | All pass; USER_GUIDE updated |

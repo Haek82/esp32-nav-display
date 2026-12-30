@@ -131,7 +131,8 @@ svg text{font-family:var(--f-num)}
 .socbar{height:18px;border-radius:4px;background:var(--panel2);overflow:hidden;border:1px solid var(--line)}
 .socbar i{display:block;height:100%;background:var(--ok)}
 /* settings */
-.slist{display:flex;flex-direction:column;gap:4px}
+.slist{display:flex;flex-direction:column;gap:4px;overflow-y:auto;min-height:0}
+.slist button{flex-shrink:0}
 .slist button{height:52px;text-align:left;padding:0 14px;border-radius:6px;border:0;background:none;color:var(--tx);font:500 15px var(--f-ui);cursor:pointer}
 .slist button[aria-pressed="true"]{background:var(--panel2);color:var(--acc);box-shadow:inset 3px 0 0 var(--acc)}
 .srow{display:grid;grid-template-columns:1fr 150px 110px;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
@@ -150,7 +151,7 @@ svg text{font-family:var(--f-num)}
 
 <div class="wrap">
   <header>
-    <h1>Chart Table Display — UI mockup v0.9</h1>
+    <h1>Chart Table Display — UI mockup v0.12</h1>
     <p>Mockup of the 7-inch 1024×600 screen (Waveshare ESP32-S3-Touch-LCD-7B) for review against SPEC.md before any firmware is written. All values are example data. Tap the tabs on the screen; use the controls below to switch the screen's light theme and play the alarm scenarios.</p>
   </header>
   <div class="controls">
@@ -164,6 +165,7 @@ svg text{font-family:var(--f-num)}
       <button id="sc-gnss" data-v="gnss" aria-pressed="false">GNSS jump (spoofing)</button>
       <button id="sc-ais" data-v="ais" aria-pressed="false">AIS collision alarm</button>
       <button id="sc-harbour" data-v="harbour" aria-pressed="false">Harbour mode on</button>
+      <button id="sc-ruuvi" data-v="ruuvi" aria-pressed="false">Fridge too warm (RuuviTag)</button>
       <button id="sc-update" data-v="update" aria-pressed="false">Firmware update mode</button>
     </div>
   </div>
@@ -187,6 +189,7 @@ svg text{font-family:var(--f-num)}
     <p><b>Alarms are visual only in v1.0</b> because there is no buzzer yet. A high-priority alarm flashes the banner, turns the backlight to full (even in Night theme) and jumps to the relevant page.</p>
     <p><b>Mockup:</b> open Settings → About and tap "Firmware update…", or press the "Firmware update mode" scenario. "Demo: next state" steps through waiting, uploading and done. The laptop's web page is shown below the display.</p>
     <p><b>Weather</b> (8th tab, wave 6) shows FMI data fetched every 30 minutes over the boat's 5G router: the point forecast (about 2.5 days ahead), the wave forecast, sea and gale warnings, and the latest observations from FMI coastal and lighthouse stations within 25 NM, nearest first. Outside FMI's sea areas (inner bays, harbours) the warnings of the nearest area within 15 km are shown and marked "nearest area". It has wind with gusts and direction, measured wind against forecast, pressure with rain, and waves. Wi-Fi is only on for about 10 seconds per fetch. The router and fetch interval are set in Settings → Wi-Fi & weather. Each FMI download is saved to the SD card and parsed from there. That keeps RAM use low, the forecast survives restarts and coverage gaps, and a history of forecasts and warnings is kept for 30 days by default.</p>
+    <p><b>RuuviTags</b> (wave 7) are in the Weather tab under "On board": a barometer with its 3-hour trend and FMI's forecast pressure, and one card per tag. Tap a card for its graph. With more than three tags the cards become smaller, two rows. On the Dash, Pressure, Outside temp and Cabin temp can be chosen for any tile (in this mockup: click a tile; on the display: long-press). To add a tag: "+ Add tag" (or Settings → RuuviTags), tap Add next to the new tag, choose where it is, done. No key or pairing; shaking a tag marks it in the list. Try it here: adding and removing work in the mockup. Weather → Forecast also gets the measured pressure next to the forecast.</p>
     <p><b>Firmware update</b> starts from Settings → About. The display restarts into update mode and opens its own Wi-Fi network with a new password every time. Navigation is off until the update ends or is cancelled. After 10 minutes without an upload it returns to normal.</p>
     <p><b>Touch targets</b> are at least 44 px, and 56 px or more for main actions, because the boat moves. Colour always comes with a text label, so the red-only night theme still works.</p>
   </div>
@@ -260,11 +263,11 @@ function lineGraph(o){ // {w,h,series:[{d,color,band}],ymin,ymax,yticks,xlabels,
 /* ---- status bar ---- */
 function renderSB(){
   const b= scen==='gnss' ? '<span class="badge b-al">EP ±0.2 NM</span><span class="lbl c-al">GNSS rejected</span>' : '<span class="badge b-ok">GPS</span><span class="lbl">12 sats · HDOP 0.8</span>';
-  const al= scen==='ais'&&!ack ? '<span class="badge b-al">1 ALARM</span>' : scen==='gnss'&&!ack ? '<span class="badge b-al">1 ALARM</span>' : '<span class="lbl">No alarms</span>';
+  const al= scen==='ais'&&!ack ? '<span class="badge b-al">1 ALARM</span>' : scen==='gnss'&&!ack ? '<span class="badge b-al">1 ALARM</span>' : scen==='ruuvi'&&!ack ? '<span class="badge b-warn">1 ALARM</span>' : '<span class="lbl">No alarms</span>';
   $('#sb').innerHTML=`<span class="time">12:47 UTC<small>14:47 EET</small></span>${b}<span class="grow"></span>${al}
    ${scen==='harbour'?'<span class="badge b-warn">AIS MUTED</span>':''}
    <span class="badge b-warn">ENGINE 0:38</span>
-   <span class="leds"><span><i></i>N2K</span><span><i></i>BLE 3/3</span><span><i></i>SD</span></span>
+   <span class="leds"><span><i></i>N2K</span><span><i></i>BLE ${3+tags.length}/${3+tags.length}</span><span><i></i>SD</span></span>
    <button class="sbbtn" id="sbTheme" aria-label="Change theme">${theme==='day'?'DAY':theme==='dusk'?'DUSK':'NIGHT'}</button>`;
   $('#sbTheme').onclick=()=>setTheme(theme==='day'?'dusk':theme==='dusk'?'night':'day');
 }
@@ -276,26 +279,37 @@ const icons={dash:'<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" wi
  graphs:'<path d="M3 20h18M5 16l4-5 4 3 6-8"/>',weather:'<path d="M7 17a4 4 0 1 1 1.2-7.8A5 5 0 0 1 18 10a3.5 3.5 0 0 1 0 7z"/><path d="M9 20l-1 2M13 20l-1 2M17 20l-1 2"/>',settings:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>'};
 const names={dash:'Dash',nav:'Nav',wind:'Wind',ais:'AIS',energy:'Energy',graphs:'Graphs',weather:'Weather',settings:'Settings'};
 function renderTabs(){
-  $('#tabs').innerHTML=Object.keys(names).map(k=>{const dot=(k==='ais'&&scen==='ais'&&!ack)||(k==='nav'&&scen==='gnss'&&!ack);
+  $('#tabs').innerHTML=Object.keys(names).map(k=>{const dot=(k==='ais'&&scen==='ais'&&!ack)||(k==='nav'&&scen==='gnss'&&!ack)||(k==='weather'&&scen==='ruuvi'&&!ack);
     return `<button role="tab" id="tab-${k}" aria-selected="${k===tab}"><span class="${dot?'dot':''}"><svg viewBox="0 0 24 24">${icons[k]}</svg></span>${names[k]}</button>`}).join('');
   Object.keys(names).forEach(k=>$('#tab-'+k).onclick=()=>{tab=k;render()});
 }
 
 /* ---- pages ---- */
 function tile(l,v,u,src,s,extra=''){return `<div class="tile"><span class="lbl">${l}</span><span class="src">${src}</span><div class="v"><b>${v}</b><u>${u}</u>${extra}</div>${s?spark(s,'var(--acc)'):''}</div>`}
+let dashSel=['SOG','STW','HEADING','COG','TWS','AWA','DEPTH','HEEL','BATTERY'], dashPick=-1;
+const S24={p:series(60,1011,.4,81,-.09),o:series(60,5.4,.8,82),c:series(60,18,.9,83,.03)};
+function dashQ(){const g=scen==='gnss';return {
+   SOG:()=>tile('SOG',g?'6.2':'6.4','kn',g?'EP':'Orca GPS',S.sog),
+   STW:()=>tile('STW','6.1','kn','GST 43',S.stw),
+   HEADING:()=>tile('Heading','247','°M','Orca',S.hdg,'<em class="c-dim">257°T</em>'),
+   COG:()=>tile('COG',g?'259':'251','°T',g?'EP':'Orca GPS',S.cog),
+   TWS:()=>tile('TWS','14.2','kn','Calc',S.tws,'<em class="c-dim">Bf 4</em>'),
+   AWA:()=>tile('AWA','38','°','GND 10',S.awa,'<em class="c-ok">STBD</em>'),
+   DEPTH:()=>tile('Depth','18.4','m','GDT 43 · keel',S.dep),
+   HEEL:()=>tile('Heel','14','°','Orca',S.heel,'<em class="c-al">PORT</em>'),
+   BATTERY:()=>tile('Battery','87','%','BMV-712',S.soc,'<em class="c-dim">13.72 V</em>'),
+   'WATER TEMP':()=>tile('Water temp','8.4','°C','GDT 43',S.dep),VMG:()=>tile('VMG','3.8','kn','Calc',S.stw),TWD:()=>tile('TWD','223','°T','Calc',S.cog),
+   TWA:()=>tile('TWA','52','°','Calc',S.awa,'<em class="c-ok">STBD</em>'),AWS:()=>tile('AWS','19.6','kn','GND 10',S.tws),PITCH:()=>tile('Pitch','+2','°','Orca',S.heel),
+   'STARTER V':()=>tile('Starter V','13.62','V','BMV-712',S.soc),'ENGINE RUN':()=>tile('Engine run','0:38','','Calc',null),
+   PRESSURE:()=>tile('Pressure','1008.4','hPa','Ruuvi · 24 h',S24.p,'<em class="c-warn" style="position:absolute;right:14px;top:30px;white-space:nowrap">▼ 2.8 / 3 h</em>').replace('class="sp"','class="sp" preserveAspectRatio="none" style="width:84px;height:26px"'),
+   'OUTSIDE TEMP':()=>tile('Outside temp','5.2','°C','Ruuvi · 24 h',S24.o,'<em class="c-dim">88 %</em>'),
+   'CABIN TEMP':()=>tile('Cabin temp','19.4','°C','Ruuvi · 24 h',S24.c,'<em class="c-dim">52 %</em>')}}
+const dashNew=['PRESSURE','OUTSIDE TEMP','CABIN TEMP'];
 function pDash(){
-  const g=scen==='gnss';
-  return `<div class="page"><div class="grid3">
-   ${tile('SOG',g?'6.2':'6.4','kn',g?'EP':'Orca GPS',S.sog)}
-   ${tile('STW','6.1','kn','GST 43',S.stw)}
-   ${tile('Heading','247','°M','Orca',S.hdg,'<em class="c-dim">257°T</em>')}
-   ${tile('COG',g?'259':'251','°T',g?'EP':'Orca GPS',S.cog)}
-   ${tile('TWS','14.2','kn','Calc',S.tws,'<em class="c-dim">Bf 4</em>')}
-   ${tile('AWA','38','°','GND 10',S.awa,'<em class="c-ok">STBD</em>')}
-   ${tile('Depth','18.4','m','GDT 43 · keel',S.dep)}
-   ${tile('Heel','14','°','Orca',S.heel,'<em class="c-al">PORT</em>')}
-   ${tile('Battery','87','%','BMV-712',S.soc,'<em class="c-dim">13.72 V</em>')}
-  </div></div>`}
+  const q=dashQ();
+  if(dashPick>=0)return `<div class="page" style="display:flex;flex-direction:column;gap:10px"><div style="display:flex;align-items:center;gap:12px"><b style="font-size:18px;flex:1">Dash tile ${dashPick+1}: choose quantity</b><button class="btn" id="dp-cancel" style="width:150px">Cancel</button></div>
+    <div style="flex:1;min-height:0;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(5,1fr);gap:10px">${Object.keys(q).map((k,i)=>`<button class="btn" id="dq-${i}" style="height:auto;font-size:17px;${dashSel[dashPick]===k?'border-color:var(--acc);color:var(--acc)':''}">${k}${dashNew.includes(k)?'<span class="pill c-ok">NEW</span>':''}</button>`).join('')}</div></div>`;
+  return `<div class="page"><div class="grid3">${dashSel.map((k,i)=>q[k]().replace('<div class="tile">',`<div class="tile" id="dt-${i}" style="cursor:pointer">`)).join('')}</div></div>`}
 
 function navPlot(){
   const w=470,h=440,cx=w/2,cy=h/2,sc=56; // px per NM
@@ -452,15 +466,16 @@ function pGraphs(){
    </div></div>`}
 
 function pSettings(){
-  const secs={boat:'Boat',alarms:'Alarms',sources:'Data sources',n2k:'NMEA 2000 bus',victron:'Victron devices',wifi:'Wi-Fi & weather',display:'Display & units',dr:'DR calibration',log:'Logging',about:'About'};
+  const secs={boat:'Boat',alarms:'Alarms',sources:'Data sources',n2k:'NMEA 2000 bus',victron:'Victron devices',ruuvi:'RuuviTags',wifi:'Wi-Fi & weather',display:'Display & units',dr:'DR calibration',log:'Logging',about:'About'};
   if(setSec==='n2k') return pN2K(secs);
-  const rows=[['AIS danger CPA','Alarm below this CPA when TCPA is in range','0.50 NM'],['AIS danger TCPA','','12 min'],['AIS warning CPA','Amber warning','1.00 NM'],['Proximity range','Any moving target closer than this','0.25 NM'],['Shallow water','Below keel, 0.3 m hysteresis','2.5 m'],['House SOC low','LiFePO4','20 %'],['House voltage low','LiFePO4','12.8 V']];
+  const rows=[['AIS danger CPA','Alarm below this CPA when TCPA is in range','0.50 NM'],['AIS danger TCPA','','12 min'],['AIS warning CPA','Amber warning','1.00 NM'],['Proximity range','Any moving target closer than this','0.25 NM'],['Shallow water','Below keel, 0.3 m hysteresis','2.5 m'],['House SOC low','LiFePO4','20 %'],['Pressure falling','From the RuuviTag barometer','4 hPa / 3 h'],['House voltage low','LiFePO4','12.8 V']];
   return `<div class="page" style="display:grid;grid-template-columns:240px 1fr;gap:12px">
    <div class="panel slist">${Object.entries(secs).map(([k,v])=>`<button id="ss-${k}" aria-pressed="${k===setSec}">${v}</button>`).join('')}</div>
-   <div class="panel" style="padding:4px 18px;overflow:hidden">
+   <div class="panel" style="padding:4px 18px;overflow-y:auto">
     ${setSec==='alarms'?rows.map(r=>`<div class="srow"><div><div style="font-weight:600">${r[0]}</div>${r[1]?`<div class="d">${r[1]}</div>`:''}</div><div class="val">${r[2]}</div><div class="stepper"><button>−</button><button>+</button></div></div>`).join('')+
      `<div class="srow"><div><div style="font-weight:600">GNSS integrity alarm</div><div class="d">Sounds when GNSS is rejected or lost</div></div><div></div><div class="toggle"></div></div>
       <div class="srow" style="border:0"><div><div style="font-weight:600">Night mute</div><div class="d">Mutes medium and low alarms 22–07</div></div><div></div><div class="toggle off"></div></div>`
+    :setSec==='ruuvi'?setRuuvi()
     :setSec==='wifi'?`
       <div class="srow"><div><div style="font-weight:600">Router network</div><div class="d">Joined only for a few seconds per fetch. Password stored on the display, never shown again</div></div><div class="val" style="font-size:20px">Ilmatar-5G · pw set</div><button class="btn" style="height:44px">Change…</button></div>
       <div class="srow"><div><div style="font-weight:600">Weather from FMI</div><div class="d">Point forecast, wave forecast, sea warnings and station observations for the current position (EP while GNSS is rejected)</div></div><div></div><div class="toggle"></div></div>
@@ -537,12 +552,121 @@ function banner(){
   if(ack) return '';
   if(scen==='ais') return `<div class="banner al"><div><div class="bt">AIS danger</div><div class="bm">BALTIC TRADER · CPA 0.31 NM in 8 min · brg 262° · 2.8 NM</div></div><button id="ackBtn">ACK</button></div>`;
   if(scen==='gnss') return `<div class="banner al"><div><div class="bt">GNSS rejected</div><div class="bm">Position jumped 23.4 NM. Using EP since 12:31 UTC (±0.20 NM)</div></div><button id="ackBtn">ACK</button></div>`;
+  if(scen==='ruuvi') return `<div class="banner wa"><div><div class="bt">Temperature high</div><div class="bm">Fridge 11.2 °C · above 8.0 °C for 10 min</div></div><button id="ackBtn">ACK</button></div>`;
   return '';
 }
+
+/* ---- On board: RuuviTags (wave 7) ---- */
+let wxView='forecast', rvSpan='24 h', rvSel=-1, rvEdit=-1;
+const tags=[
+ {n:'Cabin',use:'Cabin · barometer',id:'884F',t:19.4,h:52,lo:14.1,hi:21.0,v:2.96,rssi:-58,s:71,amp:1.4},
+ {n:'Outside',use:'Outside air',id:'21C0',t:5.2,h:88,lo:3.1,hi:7.9,v:2.81,rssi:-74,s:72,amp:.9},
+ {n:'Fridge',use:'',id:'A3D7',t:5.6,h:61,lo:4.2,hi:7.1,v:2.88,rssi:-79,s:73,amp:.7,max:8}];
+const near=[{id:'7D31',t:20.1,h:47,lo:19.2,hi:21.4,v:3.01,rssi:-44,s:77,amp:.8,moved:1},{id:'E805',t:-17.6,h:58,lo:-19.1,hi:-15.8,v:2.79,rssi:-67,s:78,amp:.6}];
+let rvAdd=-1,rvName='',rvUse='';
+const baro=()=>tags.find(a=>a.use.includes('barometer'));
+const dew=(t,h)=>{const g=Math.log(h/100)+17.62*t/(243.12+t);return 243.12*g/(17.62-g)};
+const tagNow=k=>{const a=tags[k];return scen==='ruuvi'&&a.n==='Fridge'?{...a,t:11.2,h:70,hi:11.2,alarm:!ack,over:true}:a};
+const wxSwitch=()=>`<div class="seg" style="flex-shrink:0"><button id="wv-f" aria-pressed="${wxView==='forecast'}">Forecast</button><button id="wv-o" aria-pressed="${wxView==='onboard'}">On board</button></div>`;
+const rvSpans=()=>`<div class="seg" style="flex-shrink:0">${['24 h','7 d'].map((s,i)=>`<button id="rs-${i}" aria-pressed="${s===rvSpan}">${s}</button>`).join('')}</div>`;
+const xl=()=>rvSpan==='24 h'?['11:00','15:00','19:00','23:00','03:00','07:00','now']:['Fri','Sat','Sun','Mon','Tue','Wed','Thu','now'];
+const useTxt=a=>a.use.replace(a.n+' · ','');
+const dimTxt='text-transform:none;letter-spacing:0;font-weight:500';
+function tagSeries(a){const n=96,d=series(n,(a.lo+a.hi)/2,a.amp,a.s);const mn=Math.min(...d),mx=Math.max(...d);const o=d.map(v=>a.lo+(v-mn)/(mx-mn)*(a.hi-a.lo));
+  for(let i=0;i<8;i++){const w=(i+1)/8;o[n-8+i]=o[n-8+i]*(1-w)+a.t*w}return o}
+function baroChart(w,h){
+  const day=rvSpan==='24 h',nH=day?48:168,now=day?24:168;                 /* 24 h back + 24 h FMI forecast, or 7 d back */
+  const r=rng(day?91:92),P=i=>day?1013.9-(i>12?(i-12)*.12:0)-(i>19?(i-19)*.8:0)+(i>32?(i-32)*.85:0):1006+8*Math.sin(i/22+.6)+3*Math.sin(i/9)-(i>156?(i-156)*.375:0);
+  const m=[],f=[];for(let i=0;i<=nH;i++){if(i<=now)m.push([i,P(i)+(r()-.5)*.25]);if(day&&i>=now-6)f.push([i,P(i)+.35])}
+  const all=m.concat(f).map(p=>p[1]),lo=Math.floor((Math.min(...all)-1)/4)*4,hi=Math.ceil((Math.max(...all)+1)/4)*4;
+  const L=46,R=10,T=8,B=20,iw=w-L-R,ih=h-T-B,X=i=>L+i/nH*iw,Y=v=>T+ih-(v-lo)/(hi-lo)*ih;let g='';
+  const step=(hi-lo)>12?8:4;for(let v=lo;v<=hi;v+=step)g+=`<line x1="${L}" x2="${w-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--grid)"/><text x="${L-7}" y="${Y(v)+4}" text-anchor="end" font-size="13" fill="var(--dim)">${v}</text>`;
+  for(let i=0;i<=nH;i++){let s='';if(day){const hh=(10+i+48-24)%24;if(hh%4===0)s=hh===0?['Fri','Sat'][i<24?0:1]:String(hh).padStart(2,'0')}else if(i%24===13)s=['Fri','Sat','Sun','Mon','Tue','Wed','Thu'][Math.floor(i/24)];
+    if(s)g+=`<line x1="${X(i)}" x2="${X(i)}" y1="${T}" y2="${T+ih}" stroke="var(--grid)" opacity=".6"/><text x="${X(i)}" y="${h-4}" text-anchor="middle" font-size="13" fill="var(--dim)">${s}</text>`}
+  const pl=(a,c,x)=>`<polyline points="${a.map(p=>`${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join(' ')}" fill="none" stroke="${c}" ${x}/>`;
+  if(f.length)g+=pl(f,'var(--acc)','stroke-width="2" stroke-dasharray="6 4"');g+=pl(m,'var(--tx)','stroke-width="2.5"');
+  if(day)g+=`<line x1="${X(now)}" x2="${X(now)}" y1="${T}" y2="${T+ih}" stroke="var(--tx)" stroke-dasharray="3 3" opacity=".6"/><text x="${X(now)+5}" y="${T+12}" font-size="13" fill="var(--tx)">now</text>`;
+  return `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" style="display:block">${g}</svg>`}
+function tagCard(k){
+  const a=tagNow(k),d=tagSeries(a),mn=Math.min(...d),mx=Math.max(...d);
+  const sp=d.map((v,i)=>`${(i/(d.length-1)*96).toFixed(1)},${(31-(v-mn)/(mx-mn||1)*28).toFixed(1)}`).join(' ');
+  const st=a.over?`<span class="pill c-warn" style="margin:0">HIGH</span>`:a.bat?`<span class="pill c-warn" style="margin:0">BATTERY</span>`:`<span class="lbl" style="${dimTxt}">${useTxt(a)}</span>`;
+  if(tags.length<=3){const W=300,H=54,p=d.map((v,i)=>`${(i/(d.length-1)*W).toFixed(1)},${(H-4-(v-mn)/(mx-mn||1)*(H-8)).toFixed(1)}`).join(' ');
+   return `<button id="tg-${k}" class="panel" style="padding:9px 12px;text-align:left;color:var(--tx);font-family:var(--f-ui);cursor:pointer;min-width:0;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;${a.over?'border-color:var(--warn)':''}">
+    <span style="display:flex;align-items:center;gap:8px;white-space:nowrap"><b style="font-size:17px;font-weight:600">${a.n}</b><span style="flex:1"></span>${st}</span>
+    <span style="display:flex;align-items:baseline;white-space:nowrap"><span class="num ${a.over?'c-warn':''}" style="font-size:62px;font-weight:600;line-height:1">${a.t.toFixed(1)}<span style="font-size:20px;color:var(--dim)"> °C</span></span><span style="flex:1"></span>
+     <span class="num" style="font-size:36px;font-weight:600;line-height:1">${a.h}<span style="font-size:18px;color:var(--dim)"> %</span></span></span>
+    <svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="display:block"><polyline points="${p}" fill="none" stroke="${a.over?'var(--warn)':'var(--acc)'}" stroke-width="2"/></svg>
+    <span class="num" style="font-size:16px;color:var(--dim);white-space:nowrap">${rvSpan}: ${a.lo.toFixed(1)} … ${a.hi.toFixed(1)} · dew point ${dew(a.t,a.h).toFixed(1)}</span></button>`}
+  return `<button id="tg-${k}" class="panel" style="padding:7px 12px;text-align:left;color:var(--tx);font-family:var(--f-ui);cursor:pointer;min-width:0;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;${a.over?'border-color:var(--warn)':''}">
+    <span style="display:flex;align-items:center;gap:8px;white-space:nowrap"><b style="font-size:15px;font-weight:600">${a.n}</b><span style="flex:1"></span>${st}</span>
+    <span style="display:flex;align-items:center;gap:14px"><span class="num ${a.over?'c-warn':''}" style="font-size:42px;font-weight:600;line-height:1;white-space:nowrap">${a.t.toFixed(1)}<span style="font-size:17px;color:var(--dim)"> °C</span></span>
+     <span class="num" style="font-size:26px;font-weight:600;line-height:1;white-space:nowrap">${a.h}<span style="font-size:15px;color:var(--dim)"> %</span></span><span style="flex:1"></span>
+     <svg viewBox="0 0 96 34" width="96" height="34"><polyline points="${sp}" fill="none" stroke="${a.over?'var(--warn)':'var(--acc)'}" stroke-width="1.6"/></svg></span>
+    <span class="num" style="font-size:15px;color:var(--dim);white-space:nowrap">${rvSpan}: ${a.lo.toFixed(1)} … ${a.hi.toFixed(1)} · dew point ${dew(a.t,a.h).toFixed(1)}</span></button>`}
+function pOnboard(){
+  return `<div class="page" style="display:flex;flex-direction:column;gap:10px">
+   <div style="display:flex;gap:12px;align-items:center">${wxSwitch()}
+    <span class="lbl" style="${dimTxt};flex:1">${tags.length} RuuviTags · all heard in the last 10 s</span><button class="btn" id="wv-add" style="height:44px">+ Add tag</button>${rvSpans()}</div>
+   ${!baro()?`<div class="panel" style="padding:14px 16px;color:var(--dim)">${tags.length?'No barometer. Choose a tag for it in Settings → RuuviTags → Edit.':'No tags yet. Switch a RuuviTag on near the display and tap "+ Add tag".'}</div>`:`<div class="panel" style="padding:8px 12px;display:grid;grid-template-columns:206px 1fr;gap:10px;height:${tags.length>3?170:208}px">
+    <div style="display:flex;flex-direction:column;justify-content:space-between"><div class="lbl">Barometer · ${baro().n}</div>
+     <div class="num" style="font-size:50px;font-weight:600;line-height:1">1008.4<span style="font-size:18px;color:var(--dim)"> hPa</span></div>
+     <div class="c-warn" style="font-size:15px;font-weight:600">▼ 2.8 hPa / 3 h · falling</div>
+     <div class="lbl" style="${dimTxt}">FMI Tvärminne 1008.9 at 10:30</div></div>
+    <div style="min-width:0"><div style="display:flex;gap:16px;font-size:13px;height:18px"><span>━ measured</span>${rvSpan==='24 h'?'<span class="c-acc">┅ FMI forecast</span>':''}</div>${baroChart(746,tags.length>3?132:170)}</div></div>`}
+   <div style="flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(${tags.length>3?2:1},1fr);gap:10px">${tags.map((_,k)=>tagCard(k)).join('')}</div></div>`}
+function pTag(){
+  const a=tagNow(rvSel),d=tagSeries(a),hum=series(96,a.h,2.2,a.s+20);
+  const span=Math.max(4,a.hi-a.lo),st=span>30?20:span>12?10:span>6?4:2,lo=Math.floor((a.lo-.5)/st)*st,hi=Math.ceil((a.hi+.5)/st)*st,yt=[];for(let v=lo;v<=hi;v+=st)yt.push(v);
+  const HL=20,hy=v=>lo+(v-HL)/(100-HL)*(hi-lo),w=716,h=372;
+  let g=lineGraph({w,h,ymin:lo,ymax:hi,yticks:yt,xlabels:xl(),right:44,series:[{d:hum.map(hy),color:'var(--warn)',sw:1.6},{d,color:'var(--acc)',sw:2.4}]});
+  const T=10,ih=h-T-26,ax=[20,40,60,80,100].map(v=>`<text x="${w-38}" y="${T+ih-(v-HL)/(100-HL)*ih+5}" font-size="14" fill="var(--warn)">${v}</text>`).join('');
+  const lim=a.max&&a.max<=hi?`<line x1="44" x2="${w-44}" y1="${T+ih-(a.max-lo)/(hi-lo)*ih}" y2="${T+ih-(a.max-lo)/(hi-lo)*ih}" stroke="var(--al)" stroke-dasharray="8 5"/><text x="50" y="${T+ih-(a.max-lo)/(hi-lo)*ih-6}" font-size="13" fill="var(--al)">alarm ${a.max.toFixed(1)} °C</text>`:'';
+  g=g.replace('</svg>',ax+lim+'</svg>');
+  return `<div class="page" style="display:flex;flex-direction:column;gap:10px">
+   <div style="display:flex;gap:12px;align-items:center"><button class="btn" id="tg-back" style="height:44px">‹ All tags</button><b style="font-size:20px">${a.n}</b>
+    <span class="lbl" style="${dimTxt};flex:1">${useTxt(a)}</span>${rvSpans()}<button class="btn" id="tg-set" style="height:44px">Settings…</button></div>
+   <div style="flex:1;min-height:0;display:grid;grid-template-columns:740px 1fr;gap:12px">
+    <div class="panel" style="padding:8px 10px"><div style="display:flex;gap:16px;font-size:13px;height:20px"><span class="c-acc">━ temperature °C</span><span class="c-warn">━ humidity % (right axis)</span></div>${g}</div>
+    <div class="panel" style="display:flex;flex-direction:column;gap:6px;padding:10px 14px">
+     <div class="lbl">Now</div><div class="num ${a.over?'c-warn':''}" style="font-size:52px;font-weight:600;line-height:1">${a.t.toFixed(1)}<span style="font-size:18px;color:var(--dim)"> °C</span></div>
+     <div class="num" style="font-size:34px;font-weight:600;line-height:1">${a.h}<span style="font-size:17px;color:var(--dim)"> % RH</span></div>
+     <div class="kv" style="margin-top:8px"><span class="k">Dew point</span><span class="v">${dew(a.t,a.h).toFixed(1)} °C</span><span class="k">Lowest</span><span class="v">${a.lo.toFixed(1)} °C</span><span class="k">Highest</span><span class="v">${a.hi.toFixed(1)} °C</span><span class="k">Pressure</span><span class="v">1008.4</span>
+      <span class="k">Alarm</span><span class="v">${a.max?(a.min!=null?a.min+' … ':'over ')+a.max+' °C':'off'}</span><span class="k">Battery</span><span class="v ${a.bat?'c-warn':''}">${a.v.toFixed(2)} V</span></div>
+     <div class="lbl" style="margin-top:auto;${dimTxt}">seen 3 s ago · ${a.rssi} dBm</div></div></div></div>`}
+function setRuuvi(){
+  if(rvAdd>=0)return setRuuviAdd();
+  if(rvEdit>=0){const a=tags[rvEdit];const row=(n,d,val,on,b)=>`<div class="srow" style="grid-template-columns:1fr 100px 110px 64px;padding:7px 0;${b?'border:0':''}"><div><div style="font-weight:600">${n}</div>${d?`<div class="d">${d}</div>`:''}</div><div class="val" style="${on?'':'color:var(--dim)'}">${val}</div><div class="stepper"><button>−</button><button>+</button></div><div class="toggle ${on?'':'off'}"></div></div>`;
+   return `<div class="srow" style="grid-template-columns:auto 1fr auto auto"><button class="btn" id="rv-done" style="height:44px">‹ Tags</button><b style="font-size:19px">${a.n}</b><span class="lbl" style="${dimTxt}">Ruuvi ${a.id} · ${a.t.toFixed(1)} °C · ${a.rssi} dBm</span><button class="btn" style="height:44px">Rename…</button></div>
+    <div class="srow" style="grid-template-columns:1fr auto;padding:7px 0"><div><div style="font-weight:600">Used as</div><div class="d">For the Dash tiles; outside air also in Graphs and nav.csv. One tag for each</div></div><div class="seg">${['Nothing','Outside air','Cabin'].map((s,i)=>`<button aria-pressed="${(a.use.startsWith('Outside')?1:a.use.startsWith('Cabin')?2:0)===i}">${s}</button>`).join('')}</div></div>
+    ${row('Barometer','This tag gives the boat\'s air pressure. Correction −0.5 hPa against a known barometer','−0.5',a.use.includes('barometer'))}
+    ${row('Low temperature alarm','Below the limit for 10 min',(a.min??3)+' °C',a.min!=null)}
+    ${row('High temperature alarm','Above the limit for 10 min',(a.max??30)+' °C',!!a.max)}
+    ${row('High humidity alarm','Above the limit for 60 min','80 %',false)}
+    <div style="display:flex;gap:12px;padding-top:10px"><button class="btn dng" id="rv-rm" style="height:48px">Remove this tag</button></div>`}
+  const g='display:grid;grid-template-columns:1fr 172px 176px 78px;gap:12px;align-items:center;border-bottom:1px solid var(--line)';
+  return `<div class="lbl" style="padding:8px 0 2px">Your tags · ${tags.length} of 8</div>
+   ${tags.map((a,k)=>`<div style="${g};height:46px"><div style="white-space:nowrap"><b style="font-weight:600">${a.n}</b> <span class="d" style="font-size:12px;color:var(--dim)">${useTxt(a)||'Ruuvi '+a.id}</span></div>
+     <div class="num" style="font-size:20px;font-weight:600">${a.t.toFixed(1)} °C · ${a.h} %</div><div style="font-size:12px;color:var(--dim)">3 s ago · ${a.rssi} dBm<br><span class="${a.bat?'c-warn':''}">battery ${a.v.toFixed(2)} V${a.bat?' low':''}</span></div>
+     <button class="btn" id="re-${k}" style="height:40px;padding:0">Edit…</button></div>`).join('')}
+   <div style="display:flex;align-items:baseline;padding:12px 0 2px"><span class="lbl">Found nearby, not added</span><span style="flex:1"></span><span style="font-size:12px;color:var(--dim)">Shake a tag to see which one it is</span></div>
+   ${near.length?near.map((a,k)=>`<div style="${g};height:46px"><div><b style="font-weight:600">Ruuvi ${a.id}</b>${a.moved?'<span class="pill c-ok">MOVED JUST NOW</span>':''}</div><div class="num" style="font-size:20px">${a.t.toFixed(1)} °C · ${a.h} %</div><div style="font-size:12px;color:var(--dim)">${a.rssi} dBm · ${a.rssi>-55?'very close':'nearby'}</div><button class="btn pri" id="ra-${k}" style="height:40px;padding:0">Add</button></div>`).join(''):'<div style="padding:10px 0;color:var(--dim)">No other tags heard. A new tag appears here by itself within about 10 seconds.</div>'}
+   <div style="font-size:12px;color:var(--dim);padding-top:8px;line-height:1.45">Strongest signal first. Tags from other boats can show up here too; they are ignored unless you add them. Up to 8 tags.</div>`}
+/* step 2 of adding: name and use */
+const tagNames=['Cabin','Outside','Fridge','Freezer','Engine room','Battery locker','Forepeak','Aft cabin','Bilge'];
+function setRuuviAdd(){const a=near[rvAdd];if(rvUse&&tags.some(x=>x.use.startsWith(rvUse)))rvUse='';
+  return `<div class="srow" style="grid-template-columns:auto 1fr auto"><button class="btn" id="rv-done" style="height:44px">‹ Tags</button><b style="font-size:19px">Add Ruuvi ${a.id}</b><span class="lbl" style="${dimTxt}">${a.t.toFixed(1)} °C · ${a.h} % · ${a.rssi} dBm</span></div>
+   <div class="lbl" style="padding:14px 0 8px">1 · Where is it?</div>
+   <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:8px">${tagNames.map((n,i)=>{const u=tags.some(x=>x.n===n);return `<button class="btn" id="rn-${i}" ${u?'disabled':''} style="height:52px;padding:0;${u?'opacity:.35':n===rvName?'border-color:var(--acc);color:var(--acc)':''}">${n}</button>`}).join('')}<button class="btn" style="height:52px;padding:0">Other name…</button></div>
+   <div class="lbl" style="padding:18px 0 8px">2 · Use it on the Dash as (optional)</div>
+   <div style="display:flex;gap:12px;align-items:center"><div class="seg">${[['','Nothing'],['Outside','Outside air'],['Cabin','Cabin']].map(([v,s],i)=>{const u=v&&tags.some(x=>x.use.startsWith(v));return `<button id="ru-${i}" ${u?'disabled style="opacity:.4"':''} aria-pressed="${v===rvUse}">${s}</button>`}).join('')}</div><span style="font-size:12px;color:var(--dim)">Greyed out: another tag already has this use</span></div>
+   <button class="btn pri" id="rv-add" ${rvName?'':'disabled'} style="height:56px;width:240px;margin-top:22px;font-size:17px;${rvName?'':'opacity:.4'}">Add tag</button>
+   <div style="font-size:12.5px;color:var(--dim);padding-top:10px">It then appears in Weather → On board. Alarms and barometer can be set afterwards with Edit.</div>`}
 
 /* ---- Weather (forecast over the router's Wi-Fi, wave 6 idea) ---- */
 let wxSpan=48;
 function pWeather(){
+  if(wxView==='onboard') return rvSel>=0?pTag():pOnboard();
   const H=48, nowI=8;                                  /* 8 h of history (measured), 40 h forecast */
   const r=rng(77);
   const fc=[],gust=[],dir=[],pres=[],rain=[],wave=[],meas=[];
@@ -585,7 +709,8 @@ function pWeather(){
   let pg='';
   [1000,1008,1016].forEach(t=>{pg+=`<line x1="${pl}" x2="${pw-pr}" y1="${PY(t)}" y2="${PY(t)}" stroke="var(--grid)"/><text x="${pl-6}" y="${PY(t)+4}" text-anchor="end" font-size="12" fill="var(--dim)">${t}</text>`});
   cut(rain).forEach((v,i)=>{if(v>0.05){const bh=v/3*pih;pg+=`<rect x="${PX(i)-2}" y="${pt+pih-bh}" width="4" height="${bh}" fill="var(--acc)" opacity=".45"/>`}});
-  pg+=`<polyline points="${cut(pres).map((v,i)=>`${PX(i)},${PY(v)}`).join(' ')}" fill="none" stroke="var(--tx)" stroke-width="2"/>`;
+  pg+=`<polyline points="${cut(pres).map((v,i)=>`${PX(i)},${PY(v)}`).join(' ')}" fill="none" stroke="var(--acc)" stroke-width="2"/>`;
+  pg+=`<polyline points="${pres.slice(0,nowI+1).map((v,i)=>`${PX(i)},${PY(v+0.5-i*0.12)}`).join(' ')}" fill="none" stroke="var(--tx)" stroke-width="2.5"/>`;
   const presSvg=`<svg viewBox="0 0 ${pw} ${ph}" width="${pw}" height="${ph}" style="display:block">${pg}</svg>`;
   /* FMI station observations within 25 NM (example: Tammisaari harbour), nearest first */
   const stn=[['Tvärminne',10,205,262,15,17,5.9],['Jakobramsjö',16,95,248,17,23,6.2],['Bågaskär',17,110,253,13,18,6.1],
@@ -604,8 +729,8 @@ function pWeather(){
   return `<div class="page" style="display:grid;grid-template-columns:1fr 316px;gap:12px">
    <div style="display:flex;flex-direction:column;gap:10px;min-width:0">
     <div style="display:flex;gap:12px;align-items:center">
-     <span class="badge b-ok">FORECAST</span>
-     <span class="lbl" style="text-transform:none;letter-spacing:0;font-weight:500;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">MEPS run 06 UTC · fetched 10:32 (15 min ago) · 59.97 N 23.44 E${scen==='gnss'?' <span class="c-al">(EP)</span>':''}</span>
+     ${wxSwitch()}
+     <span class="lbl" style="text-transform:none;letter-spacing:0;font-weight:500;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">MEPS 06 UTC · fetched 10:32 (15 min ago)${scen==='gnss'?' · <span class="c-al">EP</span>':''}</span>
      <div class="seg" style="flex-shrink:0"><button id="wx-24" aria-pressed="${wxSpan===24}">24 h</button><button id="wx-48" aria-pressed="${wxSpan===48}">48 h</button></div>
     </div>
     <div class="panel" style="padding:8px 14px;display:flex;gap:12px;align-items:center;border-color:var(--warn)">
@@ -623,7 +748,7 @@ function pWeather(){
     <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px">${tile('Now 10:47',nowI)}${tile('13:00',nowI+3)}${tile('16:00',nowI+6)}${tile('22:00',nowI+12)}</div>
    </div>
    <div style="display:flex;flex-direction:column;gap:10px">
-    <div class="panel" style="padding:8px 8px 4px"><div class="lbl" style="padding:0 4px">Pressure hPa · rain</div>${presSvg}
+    <div class="panel" style="padding:8px 8px 4px"><div style="display:flex;gap:10px;align-items:baseline;padding:0 4px"><span class="lbl">Pressure hPa · rain</span><span style="flex:1"></span><span style="font-size:12px;color:var(--tx)">━ measured</span></div>${presSvg}
      <div class="c-warn" style="font-size:14px;font-weight:600;padding:2px 4px">Falling 4.2 hPa / 3 h from 20:00</div></div>
     <div class="panel" style="padding:6px 12px;display:flex;align-items:baseline;gap:8px"><span class="lbl">Waves</span>
      <span class="num" style="font-size:24px;font-weight:600">0.8<span style="font-size:14px;color:var(--dim)"> m · 4 s · 215°</span></span>
@@ -676,7 +801,7 @@ function render(){
     $('#content').innerHTML=pUpdate();
     $('#upd-next').onclick=()=>{updState=updState==='wait'?'upload':updState==='upload'?'done':'wait';render()};
     const c=$('#upd-cancel');if(c)c.onclick=()=>{scen='normal';updState='wait';tab='settings';setSec='about';render()};
-    ['normal','gnss','ais','harbour','update'].forEach(s=>$('#sc-'+s).setAttribute('aria-pressed',s===scen));
+    ['normal','gnss','ais','harbour','ruuvi','update'].forEach(s=>$('#sc-'+s).setAttribute('aria-pressed',s===scen));
     ['day','dusk','night'].forEach(t=>$('#th-'+t).setAttribute('aria-pressed',t===theme));
     return;
   }
@@ -684,20 +809,37 @@ function render(){
   $('#content').innerHTML=pages[tab]()+banner();
   const fu=$('#fw-update');if(fu)fu.onclick=()=>{scen='update';updState='wait';render()};
   const w24=$('#wx-24'),w48=$('#wx-48');if(w24){w24.onclick=()=>{wxSpan=24;render()};w48.onclick=()=>{wxSpan=48;render()}}
+  document.querySelectorAll('[id^="dt-"]').forEach(b=>b.onclick=()=>{dashPick=+b.id.slice(3);render()});
+  document.querySelectorAll('[id^="dq-"]').forEach(b=>b.onclick=()=>{dashSel[dashPick]=Object.keys(dashQ())[+b.id.slice(3)];dashPick=-1;render()});
+  const dc=$('#dp-cancel');if(dc)dc.onclick=()=>{dashPick=-1;render()};
+  const wf=$('#wv-f');if(wf){wf.onclick=()=>{wxView='forecast';render()};$('#wv-o').onclick=()=>{wxView='onboard';rvSel=-1;render()}}
+  ['24 h','7 d'].forEach((s,i)=>{const b=$('#rs-'+i);if(b)b.onclick=()=>{rvSpan=s;render()}});
+  document.querySelectorAll('[id^="tg-"]').forEach(b=>b.onclick=()=>{const k=b.id.slice(3);if(k==='back')rvSel=-1;else if(k==='set'){tab='settings';setSec='ruuvi';rvEdit=rvSel}else rvSel=+k;render()});
+  const go=(id,f)=>{const b=$('#'+id);if(b)b.onclick=()=>{f();render()}};
+  go('wv-add',()=>{tab='settings';setSec='ruuvi';rvEdit=-1;rvAdd=-1});
+  near.forEach((_,k)=>go('ra-'+k,()=>{rvAdd=k;rvName='';rvUse=''}));
+  tagNames.forEach((n,i)=>go('rn-'+i,()=>{rvName=n;if(n==='Outside'||n==='Cabin')rvUse=n}));
+  ['','Outside','Cabin'].forEach((v,i)=>go('ru-'+i,()=>{rvUse=v}));
+  go('rv-add',()=>{const a=near.splice(rvAdd,1)[0];delete a.moved;tags.push({...a,n:rvName,use:rvUse==='Outside'?'Outside air':rvUse});rvAdd=-1});
+  go('rv-rm',()=>{const a=tags.splice(rvEdit,1)[0];near.push(a);rvEdit=-1;rvSel=-1});
+  document.querySelectorAll('[id^="re-"]').forEach(b=>b.onclick=()=>{rvEdit=+b.id.slice(3);render()});
+  const rd=$('#rv-done');if(rd)rd.onclick=()=>{rvEdit=-1;rvAdd=-1;render()};
   const a=$('#ackBtn');if(a)a.onclick=()=>{ack=true;render()};
   const l=$('#av-list'),p=$('#av-plot');if(l){l.onclick=()=>{aisView='list';render()};p.onclick=()=>{aisView='plot';render()}}
-  document.querySelectorAll('[id^="ss-"]').forEach(b=>b.onclick=()=>{setSec=b.id.slice(3);render()});
+  document.querySelectorAll('[id^="ss-"]').forEach(b=>b.onclick=()=>{setSec=b.id.slice(3);rvEdit=-1;rvAdd=-1;render()});
   const nd=$('#nv-dev'),np=$('#nv-pgn');if(nd){nd.onclick=()=>{n2kView='dev';render()};np.onclick=()=>{n2kView='pgn';render()}}
   ['day','dusk','night'].forEach(t=>$('#th-'+t).setAttribute('aria-pressed',t===theme));
-  ['normal','gnss','ais','harbour','update'].forEach(s=>$('#sc-'+s).setAttribute('aria-pressed',s===scen));
+  ['normal','gnss','ais','harbour','ruuvi','update'].forEach(s=>$('#sc-'+s).setAttribute('aria-pressed',s===scen));
 }
 function setTheme(t){theme=t;try{localStorage.setItem('ctd-theme',t)}catch(e){}render()}
 document.querySelectorAll('#ctlTheme button').forEach(b=>b.onclick=()=>setTheme(b.dataset.v));
-document.querySelectorAll('#ctlScen button').forEach(b=>b.onclick=()=>{scen=b.dataset.v;ack=false;updState='wait';if(scen==='gnss')tab='nav';if(scen==='ais')tab='ais';render()});
+document.querySelectorAll('#ctlScen button').forEach(b=>b.onclick=()=>{scen=b.dataset.v;ack=false;updState='wait';if(scen==='gnss')tab='nav';if(scen==='ais')tab='ais';if(scen==='ruuvi'){tab='weather';wxView='onboard';rvSel=-1}render()});
 try{const t=localStorage.getItem('ctd-theme');if(t&&['day','dusk','night'].includes(t))theme=t}catch(e){}
 
 function fit(){const st=$('#stage'),bz=$('#bezel');const W=1024+28,H=600+28;const s=Math.min(1,st.clientWidth/W);bz.style.transform=`scale(${s})`;st.style.height=(H*s)+'px'}
 window.addEventListener('resize',fit);
+{const q=new URLSearchParams(location.search);   /* direct links for checking, e.g. ?tab=weather&view=onboard */
+ if(names[q.get('tab')])tab=q.get('tab');if(q.get('view')==='onboard')wxView='onboard';if(q.has('tag'))rvSel=+q.get('tag');if(q.has('sec'))setSec=q.get('sec');if(q.has('add')){rvAdd=+q.get('add');rvName=q.get('name')||''}if(q.has('n'))while(tags.length<+q.get('n')&&near.length)tags.push({...near.shift(),n:tagNames[tags.length],use:''});if(q.has('pick'))dashPick=+q.get('pick');if(q.has('dash'))dashSel=q.get('dash').split(',');if(q.has('edit'))rvEdit=+q.get('edit');if(q.get('scen')==='ruuvi')scen='ruuvi';if(q.get('span')==='7d')rvSpan='7 d';if(['day','dusk','night'].includes(q.get('theme')))theme=q.get('theme')}
 render();fit();
 })();
 </script>

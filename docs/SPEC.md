@@ -650,3 +650,18 @@ Decided 2026-11-18. The boat has a 5G router; the display fetches forecasts over
 - F-WX-6 Settings → Wi-Fi & weather (mockup v0.7): router network and password in one row (password never shown again), weather on/off, fetch interval (default 30 min), forecast range (default and maximum "~2.5 days"), observation station radius (default 25 NM), history days (default 30), last-fetch status with "Update now".
 - F-WX-7 No internet time (NTP) is used (owner decision 2026-11-18); the clock stays GNSS / AIS base-station based (§6.8).
 - F-WX-8 Forecasts are guidance only; the page says so. Without an SD card the Weather page shows "SD card needed".
+
+## 18. RuuviTags: temperature, humidity and air pressure (wave 7, approved 2026-12-30)
+
+Bluetooth sensors placed around the boat. UI: mockup v0.12.
+
+- F-RUU-1 **Reception:** RuuviTags broadcast openly (manufacturer ID `0x0499`, no key, no pairing). They are received by the passive BLE scan that already runs for Victron (30 % duty), so there is no extra radio time. Data format 5 (RAWv2, current firmware). A tag sends about every 1.3 s; expected to be heard about every 4 s. Not included: old tag firmware (format 3; the owner's tags are up to date), Ruuvi Air (formats 6/E1), pairing, reading the tag's own stored history.
+- F-RUU-2 **Up to 8 tags**, each with a name. Settings → RuuviTags lists the added tags and those found nearby; "+ Add tag" in the On board view opens the same list. Adding: tap Add, choose a place from a list (or type another name), optionally choose its use, done; no key, no pairing, no restart. Tags of other boats can appear in the nearby list (strongest first, 5 rows) and are ignored unless added. Removing a tag keeps its rows in climate.csv. A tag whose movement counter just changed is marked "moved just now" (shake it to find it). The owner starts with three: Cabin, Outside, Fridge.
+- F-RUU-3 **Uses:** one tag can be "Outside air", one "Cabin", one the barometer (any tag, also one of the other two). Outside air and barometer feed the existing air temperature and pressure values, so Dash, Graphs and nav.csv get them. The barometer has a correction in hPa. **Dash:** Pressure (hPa, with the 3-h change), Outside temp and Cabin temp (with humidity) can be chosen for any tile; the default tiles do not change. Their small graph covers 24 h, not 60 s, because these values change slowly.
+- F-RUU-4 **Weather → On board:** barometer with 3-h trend and graph (24 h with FMI's forecast pressure, or 7 d); one card per tag with temperature, humidity, lowest/highest and dew point. Tap a card for its graph. Up to 3 tags: one row of large cards; 4 to 6: two rows; more: scroll. Weather → Forecast also shows the measured pressure.
+- F-RUU-5 **History and log:** own 5-min history for 7 days (8 tags x 3 values = about 97 KB PSRAM; the general history rings would cost about 50 KB per value and do not fit). `climate.csv` on the SD card, one row per 5 min; reloaded after a restart; included in the log download.
+- F-RUU-6 **Alarms:** per tag low temperature, high temperature (10 min) and high humidity (60 min), all off until switched on; barometer falling (default on, 4 hPa in 3 h, medium). Tag silent for 15 min or battery low: low priority. Limits have hysteresis so an alarm does not chatter.
+- F-RUU-7 A value older than 3 min is shown as "---" with the time the tag was last heard.
+- F-RUU-8 Internal RAM: the weather fetch still needs its margin (section 17), so tag tables and history live in PSRAM. Target: less than 2 KB more internal RAM.
+
+To check with the owner's tags: reception from the fridge and outside; the battery-low limit (coin cells drop in the cold).
