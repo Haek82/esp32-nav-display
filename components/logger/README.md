@@ -115,6 +115,10 @@ All rows start with `utc_iso,uptime_ms,pos_source`; `utc_iso` is `2026-11-14T12:
 - `energy.csv` (10 s): meta + channels 34..47.
 - `events.csv`: meta + `event,a,b,c,u,f,g,lat,lon` (lat/lon only for `manual_fix`; event names in `log_csv.c`).
 - `engine.csv` (daily): meta + `date,runs,hours,nm_engine,nm_sail,ah_alternator`.
+- `climate.csv` (RuuviTags, one row per tag every 5 min, fresh values only; no meta columns):
+  `utc_iso,mac,name,temp_c,rh_pct,pressure_hpa,batt_v,rssi_dbm,corr_hpa`. The name is quoted (CSV rules,
+  control characters become spaces). `pressure_hpa` includes the barometer correction; raw =
+  `pressure_hpa - corr_hpa` (to 0.1 hPa). Reloaded by `log_sd_refill_climate` / `log_refill_climate`.
 - `n2k.candump` (raw capture, default off): `(1699999999.123456) can0 1CFF0123#0011223344556677`
   (8-digit id = extended, 3-digit = standard). Stops at 500 MB per capture.
 - `ais.csv` is not produced by this component.

@@ -22,8 +22,26 @@ extern "C" {
 
 /** Load the saved tags into the table and register with the BLE scan. After bd_init() and settings. */
 void app_ruuvi_init(void);
-/** 1 Hz (nav loop): apply changes made directly in the settings (Reset all). */
-void app_ruuvi_step(nd_time_ms_t now);
+/**
+ * 1 Hz (nav loop; utc <= 0 while unknown): settings changed directly (Reset
+ * all), history, the 3-h pressure change and one climate.csv row per tag every
+ * 5 min.
+ */
+void app_ruuvi_step(nd_time_ms_t now, nd_utc_ms_t utc);
+/** UTC became known: start the history (before app_ruuvi_refill). */
+void app_ruuvi_clock(nd_utc_ms_t utc, nd_time_ms_t now);
+/** Reload the history from the climate.csv files. Slow (SD); low priority task only. */
+void app_ruuvi_refill(nd_utc_ms_t now_utc);
+
+/**
+ * History for the graphs: the last span_ms (RUU_SPAN_24H_MS, RUU_SPAN_7D_MS) of
+ * a slot, oldest first, at most `max` points, the newest holding the open
+ * 5-min bucket. Temperature K, humidity 0..1, pressure Pa with the correction;
+ * NAN = no data. 0 points while UTC is unknown. Quick; any task.
+ */
+size_t app_ruuvi_series(int slot, ruu_q_t q, int64_t span_ms, ruu_hist_point_t *out, size_t max);
+/** Lowest and highest 5-min average of the span, same units. false = no data. */
+bool app_ruuvi_range(int slot, ruu_q_t q, int64_t span_ms, double *lo, double *hi);
 
 /**
  * Add a tag (name may be NULL or "": "Ruuvi XXXX"). The use is taken from any

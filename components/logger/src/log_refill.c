@@ -73,3 +73,24 @@ nd_err_t log_refill(log_rings_t *r, const log_line_src_t src[LOG_FILE_SAMPLED_CO
     }
     return ND_OK;
 }
+
+void log_refill_climate(const log_line_src_t *src, int64_t oldest_ms, int64_t t_now_ms,
+                        log_climate_fn fn, void *ctx, log_refill_stats_t *stats)
+{
+    if (!src || !src->next || !fn || !stats) {
+        return;
+    }
+    char line[LOG_REFILL_LINE_MAX];
+    log_climate_t row;
+    while (src->next(src->ctx, line, sizeof line)) {
+        nd_err_t e = log_csv_parse_climate(line, strlen(line), &row);
+        if (e == ND_ERR_FORMAT) {
+            stats->bad++;
+        } else if (e != ND_OK || row.utc_ms > t_now_ms || row.utc_ms < oldest_ms) {
+            stats->skipped++;
+        } else {
+            fn(ctx, &row);
+            stats->rows++;
+        }
+    }
+}

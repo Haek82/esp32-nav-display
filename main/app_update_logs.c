@@ -48,7 +48,7 @@ static const char *TAG = "logs";
 
 /* Files the logger writes (components/logger/README.md, SPEC 10). Anything else is not served. */
 static const char *const k_files[] = {
-    "nav.csv", "wind.csv", "energy.csv", "events.csv", "engine.csv", "ais.csv", "n2k.candump",
+    "nav.csv", "wind.csv", "energy.csv", "events.csv", "engine.csv", "climate.csv", "ais.csv", "n2k.candump",
 };
 #define N_FILES (sizeof k_files / sizeof k_files[0])
 

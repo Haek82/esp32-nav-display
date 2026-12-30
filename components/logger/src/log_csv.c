@@ -3,12 +3,13 @@
 #include <math.h>
 #include <stdarg.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 /* ---- names ---------------------------------------------------------------- */
 
 static const char *const s_file_names[LOG_FILE_COUNT] = {
-    "nav.csv", "wind.csv", "energy.csv", "events.csv", "engine.csv"
+    "nav.csv", "wind.csv", "energy.csv", "events.csv", "engine.csv", "climate.csv"
 };
 
 const char *log_file_name(log_file_t f)
@@ -251,6 +252,10 @@ size_t log_csv_header(log_file_t f, char *buf, size_t cap)
         return 0;
     }
     buf[0] = '\0';
+    if (f == LOG_FILE_CLIMATE) {
+        wb_str(&w, "utc_iso,mac,name,temp_c,rh_pct,pressure_hpa,batt_v,rssi_dbm,corr_hpa\n");
+        return wb_done(&w);
+    }
     wb_str(&w, "utc_iso,uptime_ms,pos_source");
     switch (f) {
     case LOG_FILE_NAV:
@@ -449,5 +454,134 @@ nd_err_t log_csv_parse_line(log_file_t f, const char *line, size_t len, log_pars
             return ND_ERR_FORMAT;
         }
     }
+    return ND_OK;
+}
+
+/* ---- climate.csv (RuuviTags) ------------------------------------------------ */
+
+#define CLIMATE_NUMS 6
+
+size_t log_csv_row_climate(const log_climate_t *r, char *buf, size_t cap)
+{
+    wb_t w = { buf, cap, 0, false };
+    char iso[28];
+    if (!buf || cap == 0 || !r || !log_utc_format(r->utc_ms, iso)) {
+        return 0;
+    }
+    buf[0] = '\0';
+    wb_str(&w, iso);
+    wb_fmt(&w, ",%02X:%02X:%02X:%02X:%02X:%02X,\"", r->mac[0], r->mac[1], r->mac[2],
+           r->mac[3], r->mac[4], r->mac[5]);
+    for (int i = 0; i < LOG_CLIMATE_NAME_MAX - 1 && r->name[i]; i++) {
+        const char c = (unsigned char)r->name[i] < 0x20 || r->name[i] == 0x7F ? ' ' : r->name[i];
+        if (c == '"') {
+            wb_ch(&w, '"');
+        }
+        wb_ch(&w, c);
+    }
+    wb_ch(&w, '"');
+    const double v[CLIMATE_NUMS] = { r->temp_c, r->rh_pct, r->pressure_hpa, r->batt_v, r->rssi_dbm, r->corr_hpa };
+    static const int dec[CLIMATE_NUMS] = { 2, 1, 1, 2, 0, 1 };
+    for (int i = 0; i < CLIMATE_NUMS; i++) {
+        wb_ch(&w, ',');
+        wb_double(&w, v[i], dec[i]);
+    }
+    wb_ch(&w, '\n');
+    return wb_done(&w);
+}
+
+static int hex_digit(char c)
+{
+    if (c >= '0' && c <= '9') return c - '0';
+    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+    return -1;
+}
+
+/* Empty cell = NAN; otherwise the whole cell must be a finite number. */
+static bool climate_num(const char *s, size_t n, double *out)
+{
+    char tmp[24];
+    if (n == 0) {
+        *out = NAN;
+        return true;
+    }
+    if (n >= sizeof tmp) {
+        return false;
+    }
+    memcpy(tmp, s, n);
+    tmp[n] = '\0';
+    char *end = NULL;
+    *out = strtod(tmp, &end);
+    return end == tmp + n && isfinite(*out);
+}
+
+nd_err_t log_csv_parse_climate(const char *line, size_t len, log_climate_t *out)
+{
+    if (!line || !out) {
+        return ND_ERR_ARG;
+    }
+    while (len && (line[len - 1] == '\n' || line[len - 1] == '\r')) {
+        len--;
+    }
+    if (len == 0 || (len >= 7 && memcmp(line, "utc_iso", 7) == 0)) {
+        return ND_ERR_INCOMPLETE;
+    }
+    log_climate_t r;
+    memset(&r, 0, sizeof r);
+    const char *end = line + len;
+    const char *p = memchr(line, ',', len);
+    if (!p || !log_utc_parse(line, (size_t)(p - line), &r.utc_ms) || r.utc_ms <= 0) {
+        return ND_ERR_FORMAT;
+    }
+    p++;
+    if (end - p < 19) {            /* MAC, comma, opening quote */
+        return ND_ERR_FORMAT;
+    }
+    for (int i = 0; i < 6; i++, p += 3) {
+        const int hi = hex_digit(p[0]), lo = hex_digit(p[1]);
+        if (hi < 0 || lo < 0 || p[2] != (i < 5 ? ':' : ',')) {
+            return ND_ERR_FORMAT;
+        }
+        r.mac[i] = (uint8_t)(hi * 16 + lo);
+    }
+    if (*p++ != '"') {
+        return ND_ERR_FORMAT;
+    }
+    size_t n = 0;
+    for (;;) {
+        if (p >= end) {
+            return ND_ERR_FORMAT;
+        }
+        if (*p == '"') {
+            if (p + 1 < end && p[1] == '"') {
+                p++;
+            } else {
+                p++;
+                break;
+            }
+        }
+        if (n >= sizeof r.name - 1) {
+            return ND_ERR_FORMAT;
+        }
+        r.name[n++] = *p++;
+    }
+    double *const v[CLIMATE_NUMS] = { &r.temp_c, &r.rh_pct, &r.pressure_hpa, &r.batt_v, &r.rssi_dbm, &r.corr_hpa };
+    for (int i = 0; i < CLIMATE_NUMS; i++) {
+        if (p >= end || *p != ',') {
+            return ND_ERR_FORMAT;
+        }
+        p++;
+        const char *q = memchr(p, ',', (size_t)(end - p));
+        const char *stop = q ? q : end;
+        if (!climate_num(p, (size_t)(stop - p), v[i])) {
+            return ND_ERR_FORMAT;
+        }
+        p = stop;
+    }
+    if (p != end) {
+        return ND_ERR_FORMAT;
+    }
+    *out = r;
     return ND_OK;
 }

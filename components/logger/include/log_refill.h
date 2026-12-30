@@ -47,6 +47,14 @@ typedef struct {
 nd_err_t log_refill(log_rings_t *r, const log_line_src_t src[LOG_FILE_SAMPLED_COUNT],
                     int64_t t_now_ms, log_refill_stats_t *stats);
 
+/**
+ * Feed every good climate.csv row of one source that lies in [oldest_ms,
+ * t_now_ms] to fn. Order does not matter. stats are ADDED to (not cleared).
+ */
+typedef void (*log_climate_fn)(void *ctx, const log_climate_t *row);
+void log_refill_climate(const log_line_src_t *src, int64_t oldest_ms, int64_t t_now_ms,
+                        log_climate_fn fn, void *ctx, log_refill_stats_t *stats);
+
 #ifdef __cplusplus
 }
 #endif

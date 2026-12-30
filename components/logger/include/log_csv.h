@@ -12,6 +12,8 @@
  *   energy.csv  10 s  meta, 14 energy channels
  *   events.csv        meta, event,a,b,c,u,f,g,lat,lon
  *   engine.csv  daily meta, date,runs,hours,nm_engine,nm_sail,ah_alternator
+ *   climate.csv 5 min, one row per RuuviTag, NO meta columns:
+ *               utc_iso,mac,name,temp_c,rh_pct,pressure_hpa,batt_v,rssi_dbm,corr_hpa
  *
  * Channel cells are the quantised ring values (log_channels.h), printed as
  * exact decimals, so parsing a row back gives the very int16 the ring held.
@@ -56,6 +58,20 @@ typedef struct {
     double   ah_alternator;      /**< Ah delivered by the Orion XS */
 } log_engine_day_t;
 
+#define LOG_CLIMATE_NAME_MAX 24    /**< bytes incl. NUL */
+
+/** One climate.csv row. NAN = no value (empty cell). */
+typedef struct {
+    int64_t utc_ms;
+    uint8_t mac[6];                      /**< text order */
+    char    name[LOG_CLIMATE_NAME_MAX];  /**< UTF-8 */
+    double  temp_c, rh_pct;
+    double  pressure_hpa;                /**< with the barometer correction */
+    double  batt_v;
+    double  rssi_dbm;
+    double  corr_hpa;                    /**< the correction in pressure_hpa (raw = pressure - corr) */
+} log_climate_t;
+
 /** Parsed channel row (nav/wind/energy). raw[] is LOG_NODATA for channels not in the file. */
 typedef struct {
     int64_t       utc_ms;      /**< 0 if the utc cell was empty */
@@ -76,6 +92,15 @@ size_t log_csv_row_snapshot(log_file_t f, const log_row_meta_t *m, const bd_snap
                             nd_time_ms_t now, char *buf, size_t cap);
 size_t log_csv_row_event(const log_row_meta_t *m, const nd_event_t *ev, char *buf, size_t cap);
 size_t log_csv_row_engine(const log_row_meta_t *m, const log_engine_day_t *d, char *buf, size_t cap);
+
+/**
+ * climate.csv row. The name is always quoted, '"' doubled, control characters
+ * replaced by spaces. Returns the length, 0 if cap is too small or utc unknown.
+ */
+size_t log_csv_row_climate(const log_climate_t *r, char *buf, size_t cap);
+
+/** Parse a climate.csv line. Same return codes as log_csv_parse_line. */
+nd_err_t log_csv_parse_climate(const char *line, size_t len, log_climate_t *out);
 
 /**
  * Parse one line (without or with trailing \r\n) of nav/wind/energy.csv.

@@ -178,6 +178,67 @@ void test_other_data_is_ignored(void)
     TEST_ASSERT_EQUAL_INT(0, ruu_tab_nearby(n, 2, 1000));
 }
 
+/* 3 h of the barometer tag, one advert per 5 min, pressure falling. */
+static nd_time_ms_t fall(const uint8_t mac[6], int from, int to)
+{
+    nd_time_ms_t t = 0;
+    for (int i = from; i < to; i++) {
+        t = 1000u + (nd_time_ms_t)i * 300000u;
+        adv(mac, 5.0, 50.0, (unsigned)(101000 - 10 * i), t);
+        ruu_svc_step(t);
+    }
+    return t;
+}
+
+void test_pressure_trend_from_the_barometer_tags_raw_history(void)
+{
+    int slot;
+    ruu_svc_clock(6000000LL * 300000, 1);
+    TEST_ASSERT_EQUAL(ND_OK, ruu_svc_add(A, "Cabin", SET_RUUVI_USE_CABIN, 1, &slot));
+    nd_time_ms_t t = fall(A, 0, 34);
+    TEST_ASSERT_FALSE(has(ND_F_PRESSURE_3H));                  /* not 3 h yet */
+    t = fall(A, 34, 44);
+    nd_src_t src;
+    TEST_ASSERT_TRUE(has(ND_F_PRESSURE_3H));
+    TEST_ASSERT_TRUE(val(ND_F_PRESSURE_3H, &src) < -20.0);
+    TEST_ASSERT_EQUAL(RUU_SRC(slot), src);
+    const double before = val(ND_F_PRESSURE_3H, NULL);
+
+    set_ruuvi_tag_t c;                                         /* a new correction changes nothing */
+    TEST_ASSERT_TRUE(set_ruuvi_get(slot, &c));
+    c.corr_hpa = 5.0;
+    TEST_ASSERT_EQUAL(ND_OK, ruu_svc_update(slot, &c, t));
+    ruu_svc_step(t + 60000u);
+    TEST_ASSERT_DOUBLE_WITHIN(3.0, before, val(ND_F_PRESSURE_3H, NULL));
+
+    double lo, hi, raw_lo, raw_hi;                             /* screens see the corrected pressure */
+    TEST_ASSERT_TRUE(ruu_svc_range(slot, RUU_Q_PRESSURE, RUU_SPAN_24H_MS, &lo, &hi));
+    TEST_ASSERT_TRUE(ruu_hist_range(slot, RUU_Q_PRESSURE, RUU_SPAN_24H_MS, &raw_lo, &raw_hi));
+    TEST_ASSERT_DOUBLE_WITHIN(0.1, raw_lo + 500.0, lo);
+    ruu_hist_point_t p[24];
+    size_t n = ruu_svc_series(slot, RUU_Q_PRESSURE, RUU_SPAN_24H_MS, p, 24);
+    TEST_ASSERT_TRUE(n > 0 && p[n - 1].v > 100500.0);
+
+    int other;                                                 /* another barometer: no history, no trend */
+    TEST_ASSERT_EQUAL(ND_OK, ruu_svc_add(B, "Fridge", SET_RUUVI_USE_NONE, t, &other));
+    TEST_ASSERT_TRUE(set_ruuvi_get(other, &c));
+    c.baro = true;
+    TEST_ASSERT_EQUAL(ND_OK, ruu_svc_update(other, &c, t));
+    TEST_ASSERT_FALSE(has(ND_F_PRESSURE_3H));
+    ruu_svc_step(t + 61000u);
+    TEST_ASSERT_FALSE(has(ND_F_PRESSURE_3H));
+}
+
+void test_pressure_trend_goes_when_the_tag_falls_silent(void)
+{
+    ruu_svc_clock(6000000LL * 300000, 1);
+    TEST_ASSERT_EQUAL(ND_OK, ruu_svc_add(A, "Cabin", SET_RUUVI_USE_CABIN, 1, NULL));
+    nd_time_ms_t t = fall(A, 0, 44);
+    TEST_ASSERT_TRUE(has(ND_F_PRESSURE_3H));
+    ruu_svc_step(t + 900000u);
+    TEST_ASSERT_FALSE(has(ND_F_PRESSURE_3H));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -190,5 +251,7 @@ int main(void)
     RUN_TEST(test_add_errors_and_counts);
     RUN_TEST(test_reset_all_is_applied);
     RUN_TEST(test_other_data_is_ignored);
+    RUN_TEST(test_pressure_trend_from_the_barometer_tags_raw_history);
+    RUN_TEST(test_pressure_trend_goes_when_the_tag_falls_silent);
     return UNITY_END();
 }

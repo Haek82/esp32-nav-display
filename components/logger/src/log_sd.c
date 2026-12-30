@@ -264,7 +264,9 @@ static void flush_all(bool sync)
 
 static int cmp_name(const void *a, const void *b) { return strcmp((const char *)a, (const char *)b); }
 
-static size_t list_days(const char *mount, char names[MAX_DAYS][11])
+/* Up to MAX_DAYS day directories, sorted. With more on the card: the newest ones
+ * (refill) or the oldest ones (cleanup), whatever order readdir returns them in. */
+static size_t list_days(const char *mount, char names[MAX_DAYS][11], bool newest)
 {
     char dir[96];
     snprintf(dir, sizeof dir, "%s/log", mount);
@@ -276,8 +278,21 @@ static size_t list_days(const char *mount, char names[MAX_DAYS][11])
     struct dirent *e;
     int64_t t;
     while ((e = readdir(d)) != NULL) {
-        if (strlen(e->d_name) == 10 && log_day_parse(e->d_name, 10, &t) && n < MAX_DAYS) {
+        if (strlen(e->d_name) != 10 || !log_day_parse(e->d_name, 10, &t)) {
+            continue;
+        }
+        if (n < MAX_DAYS) {
             strcpy(names[n++], e->d_name);
+            continue;
+        }
+        size_t out = 0;                     /* the one furthest from what is wanted */
+        for (size_t i = 1; i < n; i++) {
+            if ((strcmp(names[i], names[out]) < 0) == newest) {
+                out = i;
+            }
+        }
+        if ((strcmp(e->d_name, names[out]) > 0) == newest) {
+            strcpy(names[out], e->d_name);
         }
     }
     closedir(d);
@@ -321,7 +336,7 @@ static void cleanup_space(void)
             return;
         }
         char names[MAX_DAYS][11];
-        size_t n = list_days(g.cfg.mount, names);
+        size_t n = list_days(g.cfg.mount, names, false);
         if (n < 2) {
             return;                 /* keep today's directory */
         }
@@ -366,7 +381,9 @@ esp_err_t log_sd_start(const log_sd_cfg_t *cfg)
     g.stop = false;
     for (int k = 0; k < KIND_COUNT; k++) {
         batch_t *b = &g.batch[k];
-        b->cap = (k == KIND_RAW) ? g.cfg.raw_batch_bytes : g.cfg.batch_bytes;
+        /* climate.csv: at most 8 short rows every 5 min. */
+        b->cap = (k == KIND_RAW) ? g.cfg.raw_batch_bytes
+                 : (k == LOG_FILE_CLIMATE) ? 2048 : g.cfg.batch_bytes;
         b->active = 0;
         b->len[0] = b->len[1] = 0;
         /* PSRAM: 2 x (4 x 8 KB + 32 KB) = 128 KB would exhaust internal RAM; with a card
@@ -483,7 +500,7 @@ esp_err_t log_sd_refill(log_rings_t *r, const char *mount, int64_t t_now_utc_ms,
 {
     static const log_file_t kinds[LOG_FILE_SAMPLED_COUNT] = { LOG_FILE_NAV, LOG_FILE_WIND, LOG_FILE_ENERGY };
     char names[MAX_DAYS][11];
-    size_t n = list_days(mount, names);
+    size_t n = list_days(mount, names, true);
     size_t first = n > 8 ? n - 8 : 0;           /* 7 days + today */
     refill_src_t src[LOG_FILE_SAMPLED_COUNT];
     log_line_src_t ls[LOG_FILE_SAMPLED_COUNT];
@@ -507,4 +524,31 @@ esp_err_t log_sd_refill(log_rings_t *r, const char *mount, int64_t t_now_utc_ms,
         }
     }
     return e == ND_OK ? ESP_OK : ESP_FAIL;
+}
+
+esp_err_t log_sd_refill_climate(const char *mount, int64_t t_now_utc_ms, log_climate_fn fn, void *ctx,
+                                log_refill_stats_t *stats)
+{
+    if (!mount || !fn || !stats) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    memset(stats, 0, sizeof *stats);
+    char names[MAX_DAYS][11];
+    size_t n = list_days(mount, names, true);
+    size_t first = n > 8 ? n - 8 : 0;           /* 7 days + today */
+    refill_src_t src;
+    memset(&src, 0, sizeof src);
+    src.mount = mount;
+    src.file = log_file_name(LOG_FILE_CLIMATE);
+    src.ndays = n - first;
+    src.stride = 1;
+    for (size_t d = first; d < n; d++) {
+        strcpy(src.days[d - first], names[d]);
+    }
+    log_line_src_t ls = { refill_next, &src };
+    log_refill_climate(&ls, t_now_utc_ms - 7LL * 86400000, t_now_utc_ms, fn, ctx, stats);
+    if (src.fp) {
+        fclose(src.fp);
+    }
+    return ESP_OK;
 }

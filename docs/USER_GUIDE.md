@@ -404,6 +404,7 @@ The display writes logs to the microSD card in a folder for each day, `log/YYYY-
 | `ais.csv` | AIS target updates. |
 | `events.csv` | Alarms, GNSS state changes, manual fixes and settings changes. |
 | `engine.csv` | Daily engine summary. |
+| `climate.csv` | RuuviTags: temperature, humidity, pressure, battery and signal, one line per tag every 5 minutes. |
 | `n2k.candump` | Raw NMEA 2000 frames. Only when **Raw N2K capture** is on. |
 
 Each file has a `utc_iso` and an `uptime_ms` column. The logs are written in batches of about 10 seconds. A power cut loses at most about one minute of data. Old days are deleted when the card has less than 10 % free space. Raw capture stops by itself at 500 MB.

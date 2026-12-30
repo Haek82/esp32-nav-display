@@ -82,6 +82,13 @@ log_rings_t *log_rings_create_psram(const log_rings_cfg_t *cfg);
 esp_err_t log_sd_refill(log_rings_t *r, const char *mount, int64_t t_now_utc_ms,
                         unsigned old_day_stride, log_refill_stats_t *stats);
 
+/**
+ * Read the climate.csv files of the last 7 days, oldest first, and give every
+ * good row to fn. Holds no lock; call from the same low priority task.
+ */
+esp_err_t log_sd_refill_climate(const char *mount, int64_t t_now_utc_ms, log_climate_fn fn, void *ctx,
+                                log_refill_stats_t *stats);
+
 #ifdef __cplusplus
 }
 #endif

@@ -38,6 +38,7 @@ typedef enum {
     LOG_FILE_ENERGY,    /**< energy.csv 10 s */
     LOG_FILE_EVENTS,    /**< events.csv      */
     LOG_FILE_ENGINE,    /**< engine.csv daily summary */
+    LOG_FILE_CLIMATE,   /**< climate.csv RuuviTags, 5 min per tag */
     LOG_FILE_COUNT
 } log_file_t;
 

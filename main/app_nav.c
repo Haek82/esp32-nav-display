@@ -69,6 +69,7 @@ static void boot_refill_task(void *arg)
     ESP_LOGI(TAG, "ring refill from SD: %s, %lu rows (%lu bad, %lu skipped) in %.1f s (ring sampling paused meanwhile)",
              esp_err_to_name(e), (unsigned long)st.rows, (unsigned long)st.bad, (unsigned long)st.skipped,
              (double)(esp_timer_get_time() - t0) / 1e6);
+    app_ruuvi_refill(app_utc_now(nd_now_ms()));   /* without the rings lock */
     vTaskDelete(NULL);
 }
 
@@ -141,6 +142,7 @@ static void nav_task(void *arg)
                 log_rings_set_time_offset(g_app.rings, (int64_t)utc - (int64_t)now);
                 app_rings_unlock();
                 rings_offset_set = true;
+                app_ruuvi_clock(utc, now);
                 if (g_app.sd_ok) {   /* rebuild 24 h / 7 d graphs in the background */
                     xTaskCreatePinnedToCore(boot_refill_task, "log_refill", 6144,
                                             NULL, 2, NULL, 0);
@@ -187,7 +189,7 @@ static void nav_task(void *arg)
         }
 
         /* Settings: batched NVS writes, at most once a minute (NF-4). */
-        app_ruuvi_step(now);
+        app_ruuvi_step(now, utc);
         set_flush(now, false);
 
         if (tick % 600 == 0) {

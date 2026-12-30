@@ -1,6 +1,6 @@
 # ruuvi
 
-RuuviTag support (SPEC section 18, wave 7 R2). Pure C, host-tested; used by `main/app_ruuvi.c` (R3). Not yet tested on the board.
+RuuviTag support (SPEC section 18, waves 7 R2-R4). Pure C, host-tested; used by `main/app_ruuvi.c`. Not yet tested on the board.
 
 ## Format
 
@@ -29,6 +29,21 @@ counter, sequence and MAC are decoded; acceleration is skipped. Not supported: f
 writes boat data. Outside air tag: `ND_F_AIR_TEMP` + `ND_F_AIR_RH`; cabin tag: `ND_F_CABIN_TEMP` +
 `ND_F_CABIN_RH`; barometer: `ND_F_PRESSURE` with its correction. Tests: `test/host/test_ruu_svc.c`.
 
+## History and pressure trend (`include/ruu_hist.h`, R4)
+
+- 7 days of 5-minute averages per slot: temperature, humidity and RAW pressure, int16 (0.01 degC, 0.01 %,
+  0.02 hPa). 8 x 3 x 2016 x 2 B = 96768 B static in PSRAM. Every received value goes into the open bucket,
+  so stale values are never counted.
+- Time base as the logger rings: nothing is stored until UTC is known; time without data is a gap; a sample
+  older than the newest bucket (clock stepped back) is dropped. A slot's history is cleared when the slot
+  gets another MAC or is emptied (re-adding a tag starts empty until the next restart reloads the card).
+- Read: `ruu_svc_series` / `ruu_svc_range` (pressure with the slot's correction). Points are groups of equal
+  length aligned to the clock; the newest one holds the open bucket. Lowest/highest are of 5-min averages.
+- 3-h change (`ruu_hist_trend3h`): mean of the newest 3 buckets (15 min) minus the mean of the 3 buckets 3 h
+  earlier, from the barometer tag's raw history. Needs data in the open or previous bucket and in at least
+  one of the earlier three. `ruu_svc_step` writes `ND_F_PRESSURE_3H` once a minute, else invalidates it.
+- `ruu_hist_put` restores old values (SD reload, demo): empty cells only, live data wins.
+
 ## Units and limits
 
 - Temperature in kelvin, pressure in pascal, battery in volts, humidity as a fraction 0..1
@@ -45,11 +60,12 @@ writes boat data. Outside air tag: `ND_F_AIR_TEMP` + `ND_F_AIR_RH`; cabin tag: `
 
 ## Storage and threads
 
-Both tables are static with `EXT_RAM_BSS_ATTR` (PSRAM on the target, plain static on the host).
-No malloc in this component (the mutex comes from `nd_port`). Every table call takes one mutex.
+Tables and history are static with `EXT_RAM_BSS_ATTR` (PSRAM on the target, plain static on the host).
+No malloc in this component (the mutexes come from `nd_port`). The tag table and the history each have one
+leaf mutex; every call is short.
 
 ## Tests
 
 `test/host/test_ruu_parse.c` (the four official vectors, errors, lengths, dew point) and
 `test/host/test_ruu_tab.c` (slots, n/a handling, humidity limit, staleness, nearby list, movement).
-Run with `.\tools\test.ps1 ruuvi`.
+`test_ruu_hist.c` covers the history and the trend. Run with `.\tools\test.ps1 -Filter ruuvi`.
