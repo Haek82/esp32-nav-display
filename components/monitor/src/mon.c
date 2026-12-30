@@ -4,7 +4,11 @@
 #include <stdio.h>
 #include <string.h>
 
-typedef enum { C_OK, C_BAD, C_HOLD } cond_t;   /* HOLD: inside the hysteresis band */
+/* HOLD: inside the hysteresis band. PAUSE: no usable value (RuuviTag rules): nothing starts or
+ * counts, an active alarm stays. */
+typedef enum { C_OK, C_BAD, C_HOLD, C_PAUSE } cond_t;
+
+#define MON_DEG "\xC2\xB0" "C"    /* degree sign, UTF-8 */
 
 void mon_config_default(mon_config_t *c)
 {
@@ -33,6 +37,9 @@ void mon_config_default(mon_config_t *c)
     c->ais_unrel_hyst_m = 0.1 * 1852.0;
     c->data_en = true;
     c->underway_ms = 1.0 * ND_KN_TO_MS;
+    c->ruu_press_en = true;
+    c->ruu_press_pa = 400.0;
+    c->ruu_silent_en = true;
 }
 
 void mon_init(mon_t *m, const mon_config_t *cfg)
@@ -66,6 +73,7 @@ static const rule_alarm_t RULE_ALARM[MON_R_COUNT] = {
     [MON_R_DATA_DEPTH] = { ND_ALARM_DATA_MISSING, ND_F_DEPTH_TRANSDUCER },
     [MON_R_DRAFT]      = { ND_ALARM_DATA_MISSING, ND_F_DEPTH_KEEL },
     [MON_R_AIS_UNREL]  = { ND_ALARM_AIS_UNRELIABLE, 0 },
+    [MON_R_PRESS_FALL] = { ND_ALARM_PRESSURE_FALLING, 0 },
 };
 
 static void rule_off(mon_t *m, mon_rule_t ri, nd_time_ms_t now)
@@ -73,6 +81,87 @@ static void rule_off(mon_t *m, mon_rule_t ri, nd_time_ms_t now)
     mon_rule_state_t *r = &m->r[ri];
     if (r->on) alm_clear(RULE_ALARM[ri].id, RULE_ALARM[ri].key, now);
     memset(r, 0, sizeof *r);
+}
+
+/* ---- RuuviTag timers ------------------------------------------------------ */
+
+/**
+ * Remove the alarm at once (tag removed or replaced, rule switched off), so no
+ * cleared entry waits for an ACK, and forget the timer. A normal clear keeps the
+ * alarm listed until ACK (alarm rules), but this one must not.
+ */
+static void tim_clear(mon_tim_t *t, nd_alarm_id_t id, uint32_t key, nd_time_ms_t now)
+{
+    if (t->on) {
+        alm_clear(id, key, now);
+        alm_ack(id, key, now);      /* cleared and acknowledged = removed */
+    }
+    memset(t, 0, sizeof *t);
+}
+
+/** Restart the streak (a limit changed or the condition was lost). An alarm that is on keeps its state. */
+static void tim_restart(mon_tim_t *t)
+{
+    t->run = false;
+    t->have_last = false;
+    t->acc_ms = 0;
+}
+
+/**
+ * Raise after delay_ms of continuous BAD time (counted over steps that both have a value),
+ * clear at once on OK, keep state on HOLD and PAUSE. Raised alarms are refreshed every step.
+ */
+static void tim_apply(mon_tim_t *t, nd_alarm_id_t id, uint32_t key, cond_t c, uint64_t delay_ms,
+                      const char *text, nd_time_ms_t now)
+{
+    switch (c) {
+    case C_BAD:
+        if (!t->on) {
+            if (!t->run) { t->run = true; t->acc_ms = 0; t->have_last = false; }
+            if (t->have_last) t->acc_ms += now - t->last_t;
+            t->last_t = now;
+            t->have_last = true;
+            if (t->acc_ms >= delay_ms) t->on = true;
+        }
+        break;
+    case C_PAUSE:
+        t->have_last = false;       /* the time while there is no value is not counted */
+        break;
+    case C_HOLD:
+        if (!t->on) tim_restart(t);
+        break;
+    default:                        /* C_OK */
+        if (t->on) { t->on = false; alm_clear(id, key, now); }
+        tim_restart(t);
+        break;
+    }
+    /* On PAUSE there is no current value: keep the text with the last real one. */
+    if (t->on && c != C_PAUSE) alm_raise(id, key, alm_default_prio(id), text, now);
+}
+
+/** Clear every alarm and timer of one slot and forget its tag. */
+static void slot_clear(mon_t *m, size_t i, nd_time_ms_t now)
+{
+    mon_ruu_slot_t *s = &m->ruu[i];
+    const uint32_t k = (uint32_t)i;
+    tim_clear(&s->lo, ND_ALARM_TAG_TEMP_LOW, k, now);
+    tim_clear(&s->hi, ND_ALARM_TAG_TEMP_HIGH, k, now);
+    tim_clear(&s->rh, ND_ALARM_TAG_HUMID_HIGH, k, now);
+    tim_clear(&s->silent, ND_ALARM_TAG_SILENT, k, now);
+    tim_clear(&s->batt, ND_ALARM_TAG_BATT_LOW, k, now);
+    memset(s, 0, sizeof *s);
+}
+
+/** Copy a name for a text: at most 16 bytes, cut at a UTF-8 character boundary. */
+static void name16(char dst[17], const char *src)
+{
+    size_t n = strlen(src);
+    if (n > 16) {
+        n = 16;
+        while (n > 0 && ((unsigned char)src[n] & 0xC0u) == 0x80u) n--;
+    }
+    memcpy(dst, src, n);
+    dst[n] = '\0';
 }
 
 /** Debounced raise/clear. While on, alm_raise is repeated each step to refresh the text. */
@@ -140,6 +229,13 @@ void mon_set_config(mon_t *m, const mon_config_t *cfg, nd_time_ms_t now)
     if (!c->vicerr_en) { rule_off(m, MON_R_VIC_ORION, now); rule_off(m, MON_R_VIC_IP22, now); }
     if (!c->n2k_en)     rule_off(m, MON_R_N2K, now);
     if (!c->ais_unrel_en) rule_off(m, MON_R_AIS_UNREL, now);
+    if (!c->ruu_press_en) rule_off(m, MON_R_PRESS_FALL, now);
+    if (!c->ruu_silent_en) {
+        for (size_t i = 0; i < MON_RUU_SLOTS; i++) {
+            tim_clear(&m->ruu[i].silent, ND_ALARM_TAG_SILENT, (uint32_t)i, now);
+            tim_clear(&m->ruu[i].batt, ND_ALARM_TAG_BATT_LOW, (uint32_t)i, now);
+        }
+    }
     if (!c->data_en) {
         for (int i = MON_R_DATA_HDG; i <= MON_R_DATA_DEPTH; i++) rule_off(m, (mon_rule_t)i, now);
     }
@@ -275,6 +371,122 @@ void mon_step(mon_t *m, const bd_snapshot_t *s, uint32_t n2k_frames, nd_time_ms_
             bool stale = m->seen[D[i].f] && !fresh(s, D[i].f, now);
             cond_t cc = !stale ? C_OK : ((underway || m->r[D[i].r].on) ? C_BAD : C_HOLD);
             apply(m, D[i].r, cc, deb, D[i].txt, now);
+        }
+    }
+
+    /* ---- Barometer falling (SPEC F-RUU-6): 3 h change of the pressure, immediate.
+     * Not fresh counts as "no fall". ND_F_PRESSURE_3H is Pa, negative when falling. ---- */
+    if (c->ruu_press_en) {
+        const double fall = -s->f[ND_F_PRESSURE_3H].v;
+        cond_t cc = C_OK;
+        if (fresh(s, ND_F_PRESSURE_3H, now)) {
+            if (fall >= c->ruu_press_pa) cc = C_BAD;
+            else if (fall > c->ruu_press_pa - MON_RUU_PRESS_HYST_PA) cc = C_HOLD;
+        }
+        snprintf(txt, sizeof txt, "Pressure falling %.1f hPa in 3 h", fall / 100.0);
+        apply(m, MON_R_PRESS_FALL, cc, 0.0, txt, now);
+    }
+}
+
+/* ---- RuuviTag rules (SPEC F-RUU-6) ----------------------------------------- */
+
+void mon_ruu_step(mon_t *m, const mon_ruu_tag_t *tags, size_t n, nd_time_ms_t now)
+{
+    const mon_config_t *c = &m->cfg;
+    char txt[ALM_TEXT_MAX];
+    char nm[17];
+
+    if (n > MON_RUU_SLOTS) n = MON_RUU_SLOTS;
+    for (size_t i = 0; i < n; i++) {
+        const mon_ruu_tag_t *in = &tags[i];
+        mon_ruu_slot_t *s = &m->ruu[i];
+        const uint32_t k = (uint32_t)i;
+
+        /* Removed tag, or another MAC in the slot: the old tag's alarms and timers go at once. */
+        if (s->used && (!in->used || memcmp(s->mac, in->mac, sizeof s->mac) != 0)) slot_clear(m, i, now);
+        if (!in->used) continue;
+        if (!s->used) { s->used = true; memcpy(s->mac, in->mac, sizeof s->mac); }
+
+        name16(nm, in->name);
+        const bool silent = in->last_seen != 0 && now >= in->last_seen &&
+                            now - in->last_seen >= MON_RUU_SILENT_MS;
+
+        /* Limit or enable change: a rule that is not on restarts its streak at once. */
+        if (in->lo_en != s->lo_en || in->lo_c != s->lo_c) { if (!s->lo.on) tim_restart(&s->lo); }
+        if (in->hi_en != s->hi_en || in->hi_c != s->hi_c) { if (!s->hi.on) tim_restart(&s->hi); }
+        if (in->rh_en != s->rh_en || in->rh_limit_pct != s->rh_limit_pct) { if (!s->rh.on) tim_restart(&s->rh); }
+        s->lo_en = in->lo_en; s->lo_c = in->lo_c;
+        s->hi_en = in->hi_en; s->hi_c = in->hi_c;
+        s->rh_en = in->rh_en; s->rh_limit_pct = in->rh_limit_pct;
+
+        /* Temperature low: beyond the limit, clears 0.5 degC back inside. */
+        if (!in->lo_en) {
+            tim_clear(&s->lo, ND_ALARM_TAG_TEMP_LOW, k, now);
+        } else {
+            cond_t cc;
+            if (silent) cc = C_OK;
+            else if (!in->fresh_temp) cc = C_PAUSE;
+            else if (in->temp_c < in->lo_c) cc = C_BAD;
+            else if (in->temp_c >= in->lo_c + MON_RUU_TEMP_HYST_C) cc = C_OK;
+            else cc = C_HOLD;
+            snprintf(txt, sizeof txt, "%s %.1f " MON_DEG ": below %.1f " MON_DEG, nm, in->temp_c, in->lo_c);
+            tim_apply(&s->lo, ND_ALARM_TAG_TEMP_LOW, k, cc, MON_RUU_TEMP_MS, txt, now);
+        }
+
+        /* Temperature high: beyond the limit, clears 0.5 degC back inside. */
+        if (!in->hi_en) {
+            tim_clear(&s->hi, ND_ALARM_TAG_TEMP_HIGH, k, now);
+        } else {
+            cond_t cc;
+            if (silent) cc = C_OK;
+            else if (!in->fresh_temp) cc = C_PAUSE;
+            else if (in->temp_c > in->hi_c) cc = C_BAD;
+            else if (in->temp_c <= in->hi_c - MON_RUU_TEMP_HYST_C) cc = C_OK;
+            else cc = C_HOLD;
+            snprintf(txt, sizeof txt, "%s %.1f " MON_DEG ": above %.1f " MON_DEG, nm, in->temp_c, in->hi_c);
+            tim_apply(&s->hi, ND_ALARM_TAG_TEMP_HIGH, k, cc, MON_RUU_TEMP_MS, txt, now);
+        }
+
+        /* Humidity high: above the limit for 60 min, clears 3 % below. */
+        if (!in->rh_en) {
+            tim_clear(&s->rh, ND_ALARM_TAG_HUMID_HIGH, k, now);
+        } else {
+            cond_t cc;
+            if (silent) cc = C_OK;
+            else if (!in->fresh_rh) cc = C_PAUSE;
+            else if (in->rh_pct > in->rh_limit_pct) cc = C_BAD;
+            else if (in->rh_pct <= in->rh_limit_pct - MON_RUU_RH_HYST_PCT) cc = C_OK;
+            else cc = C_HOLD;
+            snprintf(txt, sizeof txt, "%s: humidity %.0f %%, above %.0f %%", nm, in->rh_pct, in->rh_limit_pct);
+            tim_apply(&s->rh, ND_ALARM_TAG_HUMID_HIGH, k, cc, MON_RUU_RH_MS, txt, now);
+        }
+
+        if (!c->ruu_silent_en) {
+            tim_clear(&s->silent, ND_ALARM_TAG_SILENT, k, now);
+            tim_clear(&s->batt, ND_ALARM_TAG_BATT_LOW, k, now);
+            continue;
+        }
+
+        /* Silent: heard at least once since start-up, then nothing for 15 min. Clears at the next advert. */
+        snprintf(txt, sizeof txt, "%s: no signal for 15 min", nm);
+        tim_apply(&s->silent, ND_ALARM_TAG_SILENT, k, silent ? C_BAD : C_OK, 0, txt, now);
+
+        /* Battery low: below 2.5 V (2.3 V under 0 degC, 2.0 V under -20 degC) for 60 min,
+         * clears 0.1 V above the limit in use. */
+        {
+            double thr = MON_RUU_BATT_V;
+            if (in->fresh_temp) {
+                if (in->temp_c < -20.0) thr = 2.0;
+                else if (in->temp_c < 0.0) thr = 2.3;
+            }
+            cond_t cc;
+            if (silent) cc = C_OK;
+            else if (!in->fresh_batt) cc = C_PAUSE;
+            else if (in->batt_v < thr) cc = C_BAD;
+            else if (in->batt_v >= thr + MON_RUU_BATT_HYST_V) cc = C_OK;
+            else cc = C_HOLD;
+            snprintf(txt, sizeof txt, "%s: battery low %.2f V", nm, in->batt_v);
+            tim_apply(&s->batt, ND_ALARM_TAG_BATT_LOW, k, cc, MON_RUU_BATT_MS, txt, now);
         }
     }
 }

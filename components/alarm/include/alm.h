@@ -42,6 +42,12 @@ typedef enum {
     ND_ALARM_HEADING_LOST,      /**< §6.9. High while in EP mode, otherwise Medium (caller passes) */
     ND_ALARM_DR_NOT_POSSIBLE,   /**< §6.9. High */
     ND_ALARM_AIS_UNRELIABLE,    /**< AIS CPA from an EP with large uncertainty (T42a finding). Medium */
+    ND_ALARM_TAG_TEMP_LOW,      /**< key = RuuviTag slot 0..7. Medium (SPEC F-RUU-6) */
+    ND_ALARM_TAG_TEMP_HIGH,     /**< key = slot 0..7. Medium */
+    ND_ALARM_TAG_HUMID_HIGH,    /**< key = slot 0..7. Medium */
+    ND_ALARM_TAG_SILENT,        /**< key = slot 0..7. Low: no advert for 15 min */
+    ND_ALARM_TAG_BATT_LOW,      /**< key = slot 0..7. Low */
+    ND_ALARM_PRESSURE_FALLING,  /**< key 0. barometer, 3 h change. Medium */
     ND_ALARM_COUNT
 } nd_alarm_id_t;
 

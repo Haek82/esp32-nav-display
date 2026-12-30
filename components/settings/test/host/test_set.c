@@ -444,11 +444,25 @@ void test_wifi_never_in_dump(void)
     TEST_ASSERT_NOT_NULL(strstr(out, "wx_en=false\n"));
 }
 
+/* F-RUU-6 alarm settings: on by default, 4.0 hPa limit stored in Pa, range 1..10 hPa */
+void test_ruuvi_alarm_settings(void)
+{
+    TEST_ASSERT_TRUE(set_get_b(SET_ALM_RUU_PRESS_EN));
+    TEST_ASSERT_EQUAL_DOUBLE(400.0, set_get_f(SET_ALM_RUU_PRESS_PA));
+    TEST_ASSERT_EQUAL_DOUBLE(100.0, set_def(SET_ALM_RUU_PRESS_PA)->min);
+    TEST_ASSERT_EQUAL_DOUBLE(1000.0, set_def(SET_ALM_RUU_PRESS_PA)->max);
+    TEST_ASSERT_TRUE(set_get_b(SET_ALM_RUU_SB_EN));
+    TEST_ASSERT_EQUAL(SET_ALM_RUU_PRESS_EN, set_id_from_key("alm_press_en"));
+    TEST_ASSERT_EQUAL(SET_ALM_RUU_SB_EN, set_id_from_key("alm_ruu_sb_en"));
+    TEST_ASSERT_EQUAL(ND_ERR_RANGE, set_put_f(SET_ALM_RUU_PRESS_PA, 2000.0));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
     RUN_TEST(test_table_keys_and_ranges);
     RUN_TEST(test_secrets_are_keys_and_router_credentials);
+    RUN_TEST(test_ruuvi_alarm_settings);
     RUN_TEST(test_defaults_match_spec);
     RUN_TEST(test_range_and_type_rejection);
     RUN_TEST(test_dirty_and_flush_rate_limit);

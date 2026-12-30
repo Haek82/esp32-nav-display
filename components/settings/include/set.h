@@ -174,6 +174,9 @@ typedef enum { SET_VIC_BMV = 0, SET_VIC_ORION = 1, SET_VIC_IP22 = 2, SET_VIC_SLO
     B(ALM_SERVICE_EN,  "alm_svc_en",   true, "Engine service due alarm (low priority)") \
     F(ALM_N2K_SILENT_S,"alm_n2k_s",    5.0, 1.0, 600.0, "s", "N2K bus silent after 5 s without frames") \
     F(ALM_TOUCH_S,     "alm_touch_s",  30.0, 0.0, 600.0, "s", "No page switch if touched within 30 s") \
+    B(ALM_RUU_PRESS_EN,"alm_press_en", true, "Pressure falling alarm (barometer tag, F-RUU-6)") \
+    F(ALM_RUU_PRESS_PA,"alm_press_pa", 400.0, 100.0, 1000.0, "Pa", "Pressure falling alarm: 4.0 hPa in 3 h (range 1..10 hPa)") \
+    B(ALM_RUU_SB_EN,   "alm_ruu_sb_en", true, "RuuviTag silent (15 min) or battery low alarm") \
     /* ---- Batteries (8, F-VIC-8) ---- */ \
     F(BAT_SOC_LOW,     "bat_soc_low",  0.20, 0.01, 0.99, "frac", "House SOC low < 20 %") \
     F(BAT_V_LOW,       "bat_v_low",    12.8, 8.0, 16.0, "V", "House LiFePO4 voltage low < 12.8 V") \
