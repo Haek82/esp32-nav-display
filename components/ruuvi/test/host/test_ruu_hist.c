@@ -70,21 +70,106 @@ void test_wraps_after_seven_days(void)
     TEST_ASSERT_FALSE(ruu_hist_range(0, RUU_Q_TEMP, RUU_SPAN_7D_MS, &lo, &hi));
 }
 
-void test_nothing_without_a_clock(void)
+static void ramp(int n, double pa_per_bucket)
+{
+    for (int i = 0; i < n; i++) add(0, i, 5, 0.5, 100000 + pa_per_bucket * i);
+}
+
+/* No ruu_hist_set_time: the provisional base. */
+static void no_utc(void)
 {
     ruu_hist_init();
     ruu_hist_set_slot(0, A);
+}
+
+/* Value `k` points before the newest of a 7-day, undecimated series. */
+static double back(ruu_q_t q, int k)
+{
+    size_t n = get(q, RUU_SPAN_7D_MS, RUU_HIST_BUCKETS);
+    TEST_ASSERT_EQUAL_UINT(RUU_HIST_BUCKETS, n);
+    return pts[n - 1 - (size_t)k].v;
+}
+
+void test_records_and_reads_without_utc(void)
+{
+    no_utc();
     add(0, 0, 5.0, 0.5, 100000);
-    ruu_hist_tick(at(3));
-    TEST_ASSERT_FALSE(ruu_hist_has_time());
-    TEST_ASSERT_EQUAL_INT64(0, ruu_hist_newest_ms());
-    TEST_ASSERT_EQUAL_UINT(0, get(RUU_Q_TEMP, RUU_SPAN_24H_MS, 288));
-    TEST_ASSERT_FALSE(ruu_hist_put(A, EPOCH, K(1), 0.5, 100000));
-    TEST_ASSERT_TRUE(isnan(ruu_hist_trend3h(0)));
-    ruu_hist_set_time(EPOCH, at(3));
-    add(0, 3, 6.0, 0.5, 100000);
-    TEST_ASSERT_DOUBLE_WITHIN(0.01, K(6.0), newest(RUU_Q_TEMP));
-    TEST_ASSERT_TRUE(isnan(pts[284].v));                   /* what came before is not invented */
+    add(0, 2, 6.0, 0.5, 100000);
+    TEST_ASSERT_FALSE(ruu_hist_has_utc());
+    TEST_ASSERT_EQUAL_UINT(288, get(RUU_Q_TEMP, RUU_SPAN_24H_MS, 288));   /* whole span from power-on */
+    TEST_ASSERT_EQUAL_INT64(ruu_hist_newest_ms(), pts[287].t_ms);
+    TEST_ASSERT_EQUAL_INT64(287 * M5, pts[287].t_ms - pts[0].t_ms);
+    TEST_ASSERT_DOUBLE_WITHIN(0.01, K(6), pts[287].v);
+    TEST_ASSERT_TRUE(isnan(pts[286].v));
+    TEST_ASSERT_DOUBLE_WITHIN(0.01, K(5), pts[285].v);
+    double lo, hi;
+    TEST_ASSERT_TRUE(ruu_hist_range(0, RUU_Q_TEMP, RUU_SPAN_24H_MS, &lo, &hi));
+    TEST_ASSERT_DOUBLE_WITHIN(0.01, K(5), lo);
+    TEST_ASSERT_FALSE(ruu_hist_put(A, EPOCH, K(1), 0.5, 100000));          /* an SD row is "future" */
+}
+
+void test_trend_without_utc(void)
+{
+    no_utc();
+    ramp(60, -10.0);
+    TEST_ASSERT_DOUBLE_WITHIN(3, -360, ruu_hist_trend3h(0));
+}
+
+/* 40 buckets recorded, then UTC: the values stay where they were in time. */
+static void rebase_with(int recorded, int64_t offset)
+{
+    no_utc();
+    for (int i = 0; i < recorded; i++) add(0, i, i * 0.01, 0.5, 100000 - i);
+    add(0, recorded - 1, (recorded - 1) * 0.01 + 1.0, 0.5, 100000);      /* 2nd sample, open bucket */
+    const double trend = ruu_hist_trend3h(0);
+    const nd_time_ms_t now = at(recorded - 1) + 500;
+    ruu_hist_set_time(offset, now);
+    TEST_ASSERT_TRUE(ruu_hist_has_utc());
+    TEST_ASSERT_EQUAL_INT64(((int64_t)now + offset) / M5 * M5, ruu_hist_newest_ms());
+    const int kept = recorded < RUU_HIST_BUCKETS ? recorded : RUU_HIST_BUCKETS;
+    TEST_ASSERT_DOUBLE_WITHIN(0.01, K((recorded - 1) * 0.01 + 0.5), back(RUU_Q_TEMP, 0));
+    for (int k = 1; k < kept; k++) TEST_ASSERT_DOUBLE_WITHIN(0.011, K((recorded - 1 - k) * 0.01), back(RUU_Q_TEMP, k));
+    for (int k = kept; k < RUU_HIST_BUCKETS; k++) TEST_ASSERT_TRUE(isnan(back(RUU_Q_TEMP, k)));
+    TEST_ASSERT_DOUBLE_WITHIN(1e-9, trend, ruu_hist_trend3h(0));
+    /* The open bucket goes on collecting. */
+    ruu_hist_add(0, K((recorded - 1) * 0.01 + 0.5), 0.5, 100000, now);
+    TEST_ASSERT_DOUBLE_WITHIN(0.01, K((recorded - 1) * 0.01 + 0.5), back(RUU_Q_TEMP, 0));
+}
+
+void test_rebase_keeps_the_history(void)
+{
+    rebase_with(40, EPOCH);
+    rebase_with(40, EPOCH + 1234 * M5 + 170000);           /* not a multiple of the ring or a bucket */
+    rebase_with(40, EPOCH + 3 * M5 * RUU_HIST_BUCKETS);    /* a multiple of the ring */
+}
+
+void test_rebase_after_more_than_seven_days(void)
+{
+    rebase_with(RUU_HIST_BUCKETS + 100, EPOCH + 777 * M5 + 299999);
+}
+
+void test_refill_after_rebase_does_not_overwrite_live_data(void)
+{
+    no_utc();
+    add(0, 0, 5.0, 0.5, 100000);
+    add(0, 1, 6.0, 0.5, 100000);
+    ruu_hist_set_time(EPOCH, at(1) + 1);
+    TEST_ASSERT_FALSE(ruu_hist_put(A, EPOCH, K(50), 0.9, 90000));
+    TEST_ASSERT_TRUE(ruu_hist_put(A, EPOCH - M5, K(4), 0.4, 99000));       /* before power-on */
+    TEST_ASSERT_DOUBLE_WITHIN(0.01, K(6), back(RUU_Q_TEMP, 0));
+    TEST_ASSERT_DOUBLE_WITHIN(0.01, K(5), back(RUU_Q_TEMP, 1));
+    TEST_ASSERT_DOUBLE_WITHIN(0.01, K(4), back(RUU_Q_TEMP, 2));
+}
+
+void test_rebase_of_an_empty_history(void)
+{
+    no_utc();
+    ruu_hist_set_time(EPOCH + 5 * M5, at(3));
+    double lo, hi;
+    TEST_ASSERT_FALSE(ruu_hist_range(0, RUU_Q_TEMP, RUU_SPAN_7D_MS, &lo, &hi));
+    TEST_ASSERT_EQUAL_INT64(EPOCH + 8 * M5, ruu_hist_newest_ms());
+    add(0, 3, 2.0, 0.5, 100000);
+    TEST_ASSERT_DOUBLE_WITHIN(0.01, K(2), back(RUU_Q_TEMP, 0));
 }
 
 void test_clock_steps(void)
@@ -171,11 +256,6 @@ void test_range_over_a_span(void)
     TEST_ASSERT_DOUBLE_WITHIN(2, 103000, hi);
 }
 
-static void ramp(int n, double pa_per_bucket)
-{
-    for (int i = 0; i < n; i++) add(0, i, 5, 0.5, 100000 + pa_per_bucket * i);
-}
-
 void test_trend_falling_and_rising(void)
 {
     ramp(60, -10.0);                                       /* 36 buckets = 360 Pa */
@@ -206,7 +286,12 @@ int main(void)
     RUN_TEST(test_bucket_average_and_open_bucket);
     RUN_TEST(test_gaps_are_no_data);
     RUN_TEST(test_wraps_after_seven_days);
-    RUN_TEST(test_nothing_without_a_clock);
+    RUN_TEST(test_records_and_reads_without_utc);
+    RUN_TEST(test_trend_without_utc);
+    RUN_TEST(test_rebase_keeps_the_history);
+    RUN_TEST(test_rebase_after_more_than_seven_days);
+    RUN_TEST(test_refill_after_rebase_does_not_overwrite_live_data);
+    RUN_TEST(test_rebase_of_an_empty_history);
     RUN_TEST(test_clock_steps);
     RUN_TEST(test_history_belongs_to_the_mac);
     RUN_TEST(test_put_fills_only_empty_cells_and_live_wins);

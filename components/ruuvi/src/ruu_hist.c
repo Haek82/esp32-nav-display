@@ -22,9 +22,12 @@ static nd_mutex_t *s_mu;
 static EXT_RAM_BSS_ATTR int16_t s_data[RUU_SLOTS][RUU_Q_COUNT][RUU_HIST_BUCKETS];
 static EXT_RAM_BSS_ATTR struct { float sum; uint32_t n; } s_acc[RUU_SLOTS][RUU_Q_COUNT];
 static EXT_RAM_BSS_ATTR struct { bool used; uint8_t mac[6]; } s_own[RUU_SLOTS];
+/* Provisional ring time = uptime + this, so buckets before power-on exist. */
+#define PROV_OFFSET  ((int64_t)RUU_HIST_BUCKETS * RUU_HIST_BUCKET_MS)
+
 static int64_t s_offset;
 static int64_t s_last;      /* absolute index of the open bucket */
-static bool s_timed;
+static bool s_utc;          /* s_offset is real */
 
 static void lock(void)   { nd_mutex_lock(s_mu); }
 static void unlock(void) { nd_mutex_unlock(s_mu); }
@@ -101,6 +104,32 @@ static bool advance(int64_t bucket)
     return true;
 }
 
+static void reverse(int16_t *a, unsigned i, unsigned j)     /* [i, j) */
+{
+    while (i + 1 < j) {
+        const int16_t t = a[i];
+        a[i++] = a[--j];
+        a[j] = t;
+    }
+}
+
+/* Renumber every bucket by +delta: the cells turn with it, in place. The open
+ * bucket's accumulator is not tied to a number. */
+static void rebase(int64_t delta)
+{
+    const unsigned k = (unsigned)(((delta % RUU_HIST_BUCKETS) + RUU_HIST_BUCKETS) % RUU_HIST_BUCKETS);
+    s_last += delta;
+    if (!k) return;
+    for (int s = 0; s < RUU_SLOTS; s++) {
+        for (int q = 0; q < RUU_Q_COUNT; q++) {
+            int16_t *a = s_data[s][q];
+            reverse(a, 0, RUU_HIST_BUCKETS);
+            reverse(a, 0, k);
+            reverse(a, k, RUU_HIST_BUCKETS);
+        }
+    }
+}
+
 /* Scaled value of a bucket inside the window; false = no data. */
 static bool read_cell(int slot, int q, int64_t bucket, double *raw)
 {
@@ -121,9 +150,9 @@ void ruu_hist_init(void)
     lock();
     clear_all();
     memset(s_own, 0, sizeof s_own);
-    s_offset = 0;
-    s_last = 0;
-    s_timed = false;
+    s_offset = PROV_OFFSET;
+    s_last = PROV_OFFSET / RUU_HIST_BUCKET_MS;
+    s_utc = false;
     unlock();
 }
 
@@ -131,32 +160,33 @@ void ruu_hist_set_time(int64_t offset_ms, nd_time_ms_t now)
 {
     if (!s_mu) return;
     lock();
-    s_offset = offset_ms;
     const int64_t bucket = ((int64_t)now + offset_ms) / RUU_HIST_BUCKET_MS;
-    if (!s_timed) {
-        clear_all();
-        s_last = bucket;
-        s_timed = true;
+    if (!s_utc) {
+        /* The bucket of `now` on the old base becomes the bucket of `now` in UTC. */
+        (void)advance(((int64_t)now + s_offset) / RUU_HIST_BUCKET_MS);
+        rebase(bucket - s_last);
+        s_utc = true;
     } else {
         (void)advance(bucket);
     }
+    s_offset = offset_ms;
     unlock();
 }
 
-bool ruu_hist_has_time(void)
+bool ruu_hist_has_utc(void)
 {
     if (!s_mu) return false;
     lock();
-    const bool t = s_timed;
+    const bool u = s_utc;
     unlock();
-    return t;
+    return u;
 }
 
 int64_t ruu_hist_newest_ms(void)
 {
     if (!s_mu) return 0;
     lock();
-    const int64_t t = s_timed ? s_last * RUU_HIST_BUCKET_MS : 0;
+    const int64_t t = s_last * RUU_HIST_BUCKET_MS;
     unlock();
     return t;
 }
@@ -165,7 +195,7 @@ void ruu_hist_tick(nd_time_ms_t now)
 {
     if (!s_mu) return;
     lock();
-    if (s_timed) (void)advance(((int64_t)now + s_offset) / RUU_HIST_BUCKET_MS);
+    (void)advance(((int64_t)now + s_offset) / RUU_HIST_BUCKET_MS);
     unlock();
 }
 
@@ -187,7 +217,7 @@ void ruu_hist_add(int slot, double temp_k, double rh, double pressure_pa, nd_tim
     if (!s_mu || slot < 0 || slot >= RUU_SLOTS) return;
     const double v[RUU_Q_COUNT] = { temp_k, rh, pressure_pa };
     lock();
-    if (s_timed && s_own[slot].used && advance(((int64_t)now + s_offset) / RUU_HIST_BUCKET_MS)) {
+    if (s_own[slot].used && advance(((int64_t)now + s_offset) / RUU_HIST_BUCKET_MS)) {
         for (int q = 0; q < RUU_Q_COUNT; q++) {
             if (!isnan(v[q])) {
                 s_acc[slot][q].sum += (float)scale(q, v[q]);
@@ -205,7 +235,7 @@ bool ruu_hist_put(const uint8_t mac[6], int64_t utc_ms, double temp_k, double rh
     bool stored = false;
     lock();
     const int64_t b = utc_ms / RUU_HIST_BUCKET_MS;
-    if (s_timed && b <= s_last && b > s_last - RUU_HIST_BUCKETS) {
+    if (b <= s_last && b > s_last - RUU_HIST_BUCKETS) {
         for (int s = 0; s < RUU_SLOTS; s++) {
             if (!s_own[s].used || memcmp(s_own[s].mac, mac, 6) != 0) continue;
             for (int q = 0; q < RUU_Q_COUNT; q++) {
@@ -238,26 +268,24 @@ size_t ruu_hist_series(int slot, ruu_q_t q, int64_t span_ms, ruu_hist_point_t *o
     if (!args_ok(slot, q, span_ms) || !out || max == 0) return 0;
     size_t np = 0;
     lock();
-    if (s_timed) {
-        const int64_t n = buckets_in(span_ms);
-        const int64_t from = s_last - n + 1 > 0 ? s_last - n + 1 : 0;
-        /* Smallest clock-aligned group that gives at most `max` points. */
-        int64_t group = (s_last - from + (int64_t)max) / (int64_t)max;
-        while (s_last / group - from / group + 1 > (int64_t)max) group++;
-        for (int64_t g = from / group; g <= s_last / group; g++) {
-            double sum = 0, raw;
-            int k = 0;
-            for (int64_t b = g * group; b < (g + 1) * group; b++) {
-                if (b >= from && read_cell(slot, q, b, &raw)) {
-                    sum += raw;
-                    k++;
-                }
+    const int64_t n = buckets_in(span_ms);
+    const int64_t from = s_last - n + 1 > 0 ? s_last - n + 1 : 0;
+    /* Smallest clock-aligned group that gives at most `max` points. */
+    int64_t group = (s_last - from + (int64_t)max) / (int64_t)max;
+    while (s_last / group - from / group + 1 > (int64_t)max) group++;
+    for (int64_t g = from / group; g <= s_last / group; g++) {
+        double sum = 0, raw;
+        int k = 0;
+        for (int64_t b = g * group; b < (g + 1) * group; b++) {
+            if (b >= from && read_cell(slot, q, b, &raw)) {
+                sum += raw;
+                k++;
             }
-            const int64_t start = g * group > from ? g * group : from;
-            out[np].t_ms = start * RUU_HIST_BUCKET_MS;
-            out[np].v = k ? unscale(q, sum / k) : NAN;
-            np++;
         }
+        const int64_t start = g * group > from ? g * group : from;
+        out[np].t_ms = start * RUU_HIST_BUCKET_MS;
+        out[np].v = k ? unscale(q, sum / k) : NAN;
+        np++;
     }
     unlock();
     return np;
@@ -268,12 +296,10 @@ bool ruu_hist_range(int slot, ruu_q_t q, int64_t span_ms, double *lo, double *hi
     if (!args_ok(slot, q, span_ms) || !lo || !hi) return false;
     double mn = INFINITY, mx = -INFINITY, raw;
     lock();
-    if (s_timed) {
-        for (int64_t b = s_last - buckets_in(span_ms) + 1; b <= s_last; b++) {
-            if (read_cell(slot, q, b, &raw)) {
-                if (raw < mn) mn = raw;
-                if (raw > mx) mx = raw;
-            }
+    for (int64_t b = s_last - buckets_in(span_ms) + 1; b <= s_last; b++) {
+        if (read_cell(slot, q, b, &raw)) {
+            if (raw < mn) mn = raw;
+            if (raw > mx) mx = raw;
         }
     }
     unlock();
@@ -290,17 +316,15 @@ double ruu_hist_trend3h(int slot)
     int now_n = 0, old_n = 0;
     bool recent = false;
     lock();
-    if (s_timed) {
-        for (int i = 0; i < TREND_AVG; i++) {
-            if (read_cell(slot, RUU_Q_PRESSURE, s_last - i, &raw)) {
-                now_sum += raw;
-                now_n++;
-                recent = recent || i < 2;
-            }
-            if (read_cell(slot, RUU_Q_PRESSURE, s_last - TREND_BACK - i, &raw)) {
-                old_sum += raw;
-                old_n++;
-            }
+    for (int i = 0; i < TREND_AVG; i++) {
+        if (read_cell(slot, RUU_Q_PRESSURE, s_last - i, &raw)) {
+            now_sum += raw;
+            now_n++;
+            recent = recent || i < 2;
+        }
+        if (read_cell(slot, RUU_Q_PRESSURE, s_last - TREND_BACK - i, &raw)) {
+            old_sum += raw;
+            old_n++;
         }
     }
     unlock();

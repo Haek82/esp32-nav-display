@@ -34,7 +34,9 @@ writes boat data. Outside air tag: `ND_F_AIR_TEMP` + `ND_F_AIR_RH`; cabin tag: `
 - 7 days of 5-minute averages per slot: temperature, humidity and RAW pressure, int16 (0.01 degC, 0.01 %,
   0.02 hPa). 8 x 3 x 2016 x 2 B = 96768 B static in PSRAM. Every received value goes into the open bucket,
   so stale values are never counted.
-- Time base as the logger rings: nothing is stored until UTC is known; time without data is a gap; a sample
+- Time base: provisional (uptime) until UTC is known, so graphs and the 3-h change work without GNSS from
+  power-on (`app_ruuvi_time_is_utc()` false: show ages, not clock times). The first UTC turns the rings to
+  the right buckets (one bucket of rounding); then as the logger rings. Time without data is a gap; a sample
   older than the newest bucket (clock stepped back) is dropped. A slot's history is cleared when the slot
   gets another MAC or is emptied (re-adding a tag starts empty until the next restart reloads the card).
 - Read: `ruu_svc_series` / `ruu_svc_range` (pressure with the slot's correction). Points are groups of equal

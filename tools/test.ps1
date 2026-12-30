@@ -33,7 +33,7 @@ if ($LASTEXITCODE -ne 0) {
     exit 1
 }
 
-$ctestArgs = @('--test-dir', $build, '--output-on-failure', '--no-tests=error')
+$ctestArgs = @('--test-dir', $build, '--output-on-failure', '--no-tests=error', '--parallel', '8')
 if ($Filter -ne '') {
     $ctestArgs += @('-R', $Filter)
 }

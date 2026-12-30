@@ -43,7 +43,7 @@ typedef struct {
 
 /** Reset the tag table and apply the saved tags. */
 void ruu_svc_init(nd_time_ms_t now);
-/** UTC became known (utc_ms at uptime `now`): starts the history. Once is enough. */
+/** UTC became known (utc_ms at uptime `now`): re-bases the history. Once is enough. */
 void ruu_svc_clock(int64_t utc_ms, nd_time_ms_t now);
 /**
  * Call about once a second: applies the saved tags if they changed (e.g. Reset

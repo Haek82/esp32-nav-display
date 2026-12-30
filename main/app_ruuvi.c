@@ -67,7 +67,7 @@ void app_ruuvi_step(nd_time_ms_t now, nd_utc_ms_t utc)
 {
     static int64_t s_row_period;
 
-    if (utc > 0 && !ruu_hist_has_time()) {
+    if (utc > 0 && !ruu_hist_has_utc()) {
         ruu_svc_clock((int64_t)utc, now);
     }
     ruu_svc_step(now);
@@ -102,6 +102,11 @@ void app_ruuvi_refill(nd_utc_ms_t now_utc)
     ESP_LOGI(TAG, "history refill from SD: %s, %lu rows (%lu bad, %lu skipped) in %lu ms",
              esp_err_to_name(e), (unsigned long)st.rows, (unsigned long)st.bad, (unsigned long)st.skipped,
              (unsigned long)(nd_now_ms() - t0));
+}
+
+bool app_ruuvi_time_is_utc(void)
+{
+    return ruu_hist_has_utc();
 }
 
 size_t app_ruuvi_series(int slot, ruu_q_t q, int64_t span_ms, ruu_hist_point_t *out, size_t max)
@@ -204,13 +209,13 @@ static void demo_tick(void *arg)
     }
 }
 
-static volatile bool s_demo_fill;       /* history still to be made up (waits for UTC) */
+static volatile bool s_demo_fill;       /* history still to be made up */
 
 /* 7 days of made-up 5-min history for the demo tags, matching the live demo at
  * age 0, with a one hour gap. Memory only: nothing goes to the card or NVS. */
 static void demo_history(void)
 {
-    if (!s_demo_fill || !ruu_hist_has_time()) {
+    if (!s_demo_fill) {
         return;
     }
     s_demo_fill = false;

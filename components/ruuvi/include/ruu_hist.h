@@ -6,11 +6,13 @@
  * Temperature, humidity and RAW (uncorrected) pressure, int16, static in PSRAM
  * on the target (8 x 3 x 2016 x 2 B = 96768 B).
  *
- * Time base as in the logger's rings: ring time = now + offset = UTC ms, set
- * with ruu_hist_set_time once UTC is known. Until then nothing is stored and
- * reads return nothing. Buckets are absolute (ring time / 5 min); time without
- * data is a gap. A sample older than the newest bucket (clock stepped back) is
- * dropped. The history of a slot belongs to its MAC.
+ * Time base: ring time = now + offset. Until UTC is known it is provisional
+ * (uptime + 7 days, so the whole window exists from power-on) and only the
+ * differences between times mean anything. The first ruu_hist_set_time moves
+ * everything recorded so far to UTC (to within one bucket); from then on ring
+ * time = UTC ms, as in the logger's rings. Buckets are absolute (ring time /
+ * 5 min); time without data is a gap. A sample older than the newest bucket
+ * (clock stepped back) is dropped. The history of a slot belongs to its MAC.
  *
  * Thread safe: one mutex, a leaf lock. Every call is short (the longest reads
  * one slot's 2016 cells), so the BLE host task is not held up.
@@ -36,17 +38,21 @@ typedef enum { RUU_Q_TEMP = 0, RUU_Q_RH, RUU_Q_PRESSURE, RUU_Q_COUNT } ruu_q_t;
 
 /** One point of a series. */
 typedef struct {
-    int64_t t_ms;   /**< start of the point's time range, UTC ms */
+    int64_t t_ms;   /**< start of the point's time range, ring time ms (UTC once known) */
     double  v;      /**< temperature K, humidity 0..1 or pressure Pa; NAN = no data */
 } ruu_hist_point_t;
 
-/** Forget everything, the clock and the slot owners included; creates the mutex. */
+/** Forget everything, UTC and the slot owners included; creates the mutex. */
 void ruu_hist_init(void);
 
-/** Set ring time = now + offset_ms and open the bucket of `now`. */
+/**
+ * UTC is known: ring time = now + offset_ms. The first call re-bases the
+ * recorded history; later calls only move the clock (forward = gap).
+ */
 void ruu_hist_set_time(int64_t offset_ms, nd_time_ms_t now);
-bool ruu_hist_has_time(void);
-/** Start of the newest (open) bucket, UTC ms; 0 while the clock is unknown. */
+/** false: times are on the provisional base, not clock times. */
+bool ruu_hist_has_utc(void);
+/** Start of the newest (open) bucket, ring time ms. */
 int64_t ruu_hist_newest_ms(void);
 /** Move to the bucket of `now` (so time without adverts shows as a gap). */
 void ruu_hist_tick(nd_time_ms_t now);
@@ -60,8 +66,9 @@ void ruu_hist_add(int slot, double temp_k, double rh, double pressure_pa, nd_tim
 /**
  * Restore an old value (SD refill, demo): fills only cells that are still empty,
  * in the bucket of utc_ms, within the last 7 days and not newer than the open
- * bucket. Live data of the same bucket wins.
- * @return false when nothing was stored (no clock, unknown MAC, out of range).
+ * bucket. Live data of the same bucket wins. utc_ms is ring time (UTC once
+ * known; before that, relative to ruu_hist_newest_ms).
+ * @return false when nothing was stored (unknown MAC, out of range).
  */
 bool ruu_hist_put(const uint8_t mac[6], int64_t utc_ms, double temp_k, double rh, double pressure_pa);
 
@@ -70,7 +77,7 @@ bool ruu_hist_put(const uint8_t mac[6], int64_t utc_ms, double temp_k, double rh
  * `max` points. Buckets are averaged in groups of equal length aligned to the
  * clock; a group without data gives NAN. The newest point contains the open
  * bucket. Values are as stored: pressure is RAW.
- * @return number of points; 0 for bad arguments or while the clock is unknown.
+ * @return number of points; 0 for bad arguments.
  */
 size_t ruu_hist_series(int slot, ruu_q_t q, int64_t span_ms, ruu_hist_point_t *out, size_t max);
 
