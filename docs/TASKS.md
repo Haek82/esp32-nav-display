@@ -145,7 +145,7 @@ Requirements: [SPEC.md §18](SPEC.md). Mockup v0.12 (approved). The board is not
 | ID | Task | Depends on | Model | Acceptance criteria |
 |---|---|---|---|---|
 | R1 | Mockup and spec, iterated with the owner | — | orchestrator | **Done**: approved 2026-12-30 |
-| R2 | `components/ruuvi`: parser for format 5, tag table (pure C) | R1 | Haiku | Host tests with Ruuvi's official test vectors (valid, max, min, invalid) and truncated data |
+| R2 | `components/ruuvi`: parser for format 5, tag table (pure C) | R1 | Haiku | Host tests with Ruuvi's official test vectors (valid, max, min, invalid) and truncated data . **Done 2026-12-30**: 37 tests; tables 1.8 KB in PSRAM |
 | R3 | Scanner passes Ruuvi packets to the new component; settings for 8 tags; nearby list with "moved"; new cabin field added at the END of `nd_field_t` (Dash tiles are stored by field number); BLE status counts tags | R2 | Sonnet | The owner's tags are received on the desk next to Victron scanning; internal RAM within 2 KB of today |
 | R4 | 5-min history in PSRAM, `climate.csv`, reload after restart, 3-h pressure trend | R3 | Sonnet | Host tests; history survives a restart; file appears in the log download |
 | R5 | Alarms: per-tag limits, falling pressure, silent tag, low battery | R3 | Haiku | Host tests incl. hysteresis and delays |
