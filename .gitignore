@@ -13,3 +13,6 @@ config.json
 
 # Local secrets (router Wi-Fi for tools/wifitest), never committed
 .env
+
+# PC UI renderer
+tools/uisim/build/
