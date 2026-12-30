@@ -6,9 +6,9 @@
 set -e
 SRC="${1:-.}"
 cd "$(dirname "$0")"
-# Numbers: digits and punctuation, N E S W, unit letters. Sizes 42/52/76 stay numeric only.
+# Numbers: digits and punctuation, N E S W, unit letters. Sizes 42/52/62/76 stay numeric only.
 NUMSYM=' %+-.,:/0123456789°NESWVAhkmnstfdCF'
-for s in 42 52 76; do
+for s in 42 52 62 76; do
   npx --yes lv_font_conv --font "$SRC/BarlowCondensed-SemiBold.ttf" --size $s --bpp 4 --no-compress --no-kerning \
     --symbols "$NUMSYM" --format lvgl --lv-include lvgl.h --lv-font-name nd_num_$s -o nd_num_$s.c
 done

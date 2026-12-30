@@ -13,6 +13,9 @@
  * 24 / 48 h view or the theme changes, or the "now" marker has moved (every 2.5 min). Everything else is a fixed set
  * of labels that only change text when the text changes.
  *
+ * Forecast | On board (wave 7, SPEC 18): the switch at the top left swaps this page's content for the RuuviTag
+ * view (ui_page_onboard.c); the choice is kept until the display restarts.
+ *
  * Times on the page are local time (the time-zone setting, like the status bar), except "MEPS run 06 UTC".
  * The page needs UTC (GNSS) to place "now"; without it, or without a forecast, a state panel is shown instead.
  */
@@ -29,7 +32,7 @@
 #include "log_channels.h"
 #include "log_rings.h"
 #include "nm_units.h"
-#include "ui_priv.h"
+#include "ui_ruuvi.h"
 
 static const char *TAG = "ui_weather";
 
@@ -68,7 +71,8 @@ typedef struct {
     /* widgets */
     lv_obj_t *page;
     lv_obj_t *main, *empty;
-    lv_obj_t *badge, *src, *seg[2], *seg_l[2];
+    lv_obj_t *src, *seg[2], *seg_l[2];
+    lv_obj_t *p_leg, *p_leg_sw;
     lv_obj_t *wpanel, *wbadge, *whead, *wnear;
     lv_obj_t *cpanel, *c_ttl, *c_sw[4], *c_leg[3], *c_diff, *plot;
     lv_obj_t *tile[4], *t_val[4], *t_unit[4], *t_gust[4], *t_l2[4], *t_lbl[4];
@@ -85,7 +89,6 @@ typedef struct {
     /* state */
     view_t   view;
     int      span_h;              /* 24 or 48 */
-    int      badge_var;           /* -1 none, 0 ok, 1 warn */
     bool     warn_active;
     bool     have_snap, ep;
     nd_time_ms_t next_get, fb_until, meas_next;
@@ -106,6 +109,10 @@ typedef struct {
 } wx_ui_t;
 
 static wx_ui_t s_w;
+static bool s_onboard;                /* Forecast | On board; kept while the display is on */
+static ui_seg_t s_view;
+static EXT_RAM_BSS_ATTR ruu_hist_point_t s_baro_hist[288];        /* 4.6 KB, PSRAM: barometer, last 24 h */
+static int s_nbaro;
 static EXT_RAM_BSS_ATTR aw_snapshot_t s_aw;               /* 7.5 KB, PSRAM */
 static EXT_RAM_BSS_ATTR log_point_t   s_meas[MEAS_N];     /* 1.5 KB, PSRAM */
 static lv_style_t s_prs_style;
@@ -495,7 +502,26 @@ static void prs_draw(lv_event_t *e)
         f = f < 0.0f ? 0.0f : (f > 1.0f ? 1.0f : f);
         float y = (float)(a.y1 + T + ih) - f * (float)ih;
         if (!isnan(px)) {
-            d_line(layer, th->tx, 2, px, py, x, y, 0, 0);
+            d_line(layer, th->acc, 2, px, py, x, y, 0, 0);
+        }
+        px = x;
+        py = y;
+    }
+    /* measured by the barometer tag, placed by age (also right with a provisional history clock) */
+    px = NAN;
+    const int64_t hend = s_nbaro ? s_baro_hist[s_nbaro - 1].t_ms : 0;
+    for (int i = 0; i < s_nbaro; i++) {
+        const double t = (double)s_w.now_s - (double)(hend - s_baro_hist[i].t_ms) / 1000.0;
+        if (isnan(s_baro_hist[i].v) || t < (double)s_w.t0) {
+            px = NAN;
+            continue;
+        }
+        float x = (float)(a.x1 + L) + (float)(t - (double)s_w.t0) / span * (float)iw;
+        float f = ((float)(s_baro_hist[i].v / 100.0) - s_w.pmin) / range;
+        f = f < 0.0f ? 0.0f : (f > 1.0f ? 1.0f : f);
+        float y = (float)(a.y1 + T + ih) - f * (float)ih;
+        if (!isnan(px)) {
+            d_line(layer, th->tx, 3, px, py, x, y, 0, 0);
         }
         px = x;
         py = y;
@@ -543,6 +569,15 @@ static void prepare(void)
         float r = fc(WX_FC_RAIN, t);
         if (!isnan(r) && r > rmax) rmax = r;
     }
+    const int64_t hend = s_nbaro ? s_baro_hist[s_nbaro - 1].t_ms : 0;
+    for (int i = 0; i < s_nbaro; i++) {          /* the pressure scale holds the measured line too */
+        if (!isnan(s_baro_hist[i].v) &&
+            (double)s_w.now_s - (double)(hend - s_baro_hist[i].t_ms) / 1000.0 >= (double)s_w.t0) {
+            const float p = (float)(s_baro_hist[i].v / 100.0);
+            if (p < pl) pl = p;
+            if (p > ph) ph = p;
+        }
+    }
     for (int i = 0; i < s_w.nmeas; i++) {
         if (!isnan(s_meas[i].avg) && (uint32_t)(s_meas[i].t_ms / 1000) >= s_w.t0) {
             float v = (float)ui_wind_disp(nm_kn_to_ms(s_meas[i].avg));
@@ -565,8 +600,24 @@ static void prepare(void)
     s_w.pmax = hi;
 }
 
+/* The barometer tag's last 24 h (read with the measured wind: every 5 min and when the view opens). */
+static void baro_refresh(void)
+{
+    s_nbaro = 0;
+    ruu_info_t in;
+    for (int i = 0; i < RUU_SLOTS; i++) {
+        if (app_ruuvi_get(i, &in) && in.cfg.used && in.cfg.baro) {
+            s_nbaro = (int)app_ruuvi_series(i, RUU_Q_PRESSURE, RUU_SPAN_24H_MS, s_baro_hist, 288);
+            break;
+        }
+    }
+    set_hidden(s_w.p_leg, s_nbaro == 0);
+    set_hidden(s_w.p_leg_sw, s_nbaro == 0);
+}
+
 static void meas_refresh(nd_time_ms_t now)
 {
+    baro_refresh();
     s_w.meas_dirty = false;
     s_w.meas_next = now + 300000;
     s_w.nmeas = 0;
@@ -593,23 +644,19 @@ static void meas_refresh(nd_time_ms_t now)
 }
 
 /* ---- Text ---------------------------------------------------------------------------------------------- */
-static void src_line(char *b, size_t n, bool with_pos)
+static void src_line(char *b, size_t n)
 {
-    char a[96] = "", f[16], age[24], pos[40] = "";
-    if (with_pos && s_aw.forecast.analysis_utc) {
+    char a[32] = "", f[16], age[24];
+    if (s_aw.forecast.analysis_utc) {
         time_t t = (time_t)s_aw.forecast.analysis_utc;
         struct tm g;
         gmtime_r(&t, &g);
-        snprintf(a, sizeof a, "MEPS run %02d UTC " MID_DOT " ", g.tm_hour);
+        snprintf(a, sizeof a, "MEPS %02d UTC " MID_DOT " ", g.tm_hour);
     }
     uint32_t fu = s_aw.forecast_fetch_utc;
     hm_text(f, sizeof f, fu);
     age_text(age, sizeof age, s_w.now_s > fu ? s_w.now_s - fu : 0);
-    if (with_pos && s_aw.have_pos) {
-        snprintf(pos, sizeof pos, " " MID_DOT " %.2f %c %.2f %c", fabs(s_aw.lat), s_aw.lat < 0 ? 'S' : 'N',
-                 fabs(s_aw.lon), s_aw.lon < 0 ? 'W' : 'E');
-    }
-    snprintf(b, n, "%sfetched %s (%s)%s%s", a, f, age, pos, s_w.ep ? " (EP)" : "");
+    snprintf(b, n, "%sfetched %s (%s)%s", a, f, age, s_w.ep ? " " MID_DOT " EP" : "");
 }
 
 static const char *state_title(const aw_snapshot_t *s)
@@ -685,15 +732,6 @@ static void seg_apply(void)
     }
 }
 
-static void badge_apply(int var, const char *text)
-{
-    const ui_theme_t *th = ui_theme();
-    set_txt(s_w.badge, text);
-    lv_obj_set_style_bg_color(s_w.badge, var == 0 ? th->ok_bg : th->warn_bg, 0);
-    lv_obj_set_style_text_color(s_w.badge, var == 0 ? th->ok : th->warn, 0);
-    s_w.badge_var = var;
-}
-
 static void legend_apply(void)
 {
     const ui_theme_t *th = ui_theme();
@@ -701,6 +739,7 @@ static void legend_apply(void)
     lv_obj_set_style_bg_color(s_w.c_sw[1], th->warn, 0);
     lv_obj_set_style_bg_color(s_w.c_sw[2], th->warn, 0);
     lv_obj_set_style_bg_color(s_w.c_sw[3], th->tx, 0);
+    lv_obj_set_style_bg_color(s_w.p_leg_sw, th->tx, 0);
     lv_obj_set_style_bg_color(s_w.wbadge, th->warn_bg, 0);
     lv_obj_set_style_text_color(s_w.wbadge, th->warn, 0);
     lv_obj_set_style_border_color(s_w.wpanel, s_w.warn_active ? th->warn : th->line, 0);
@@ -978,32 +1017,28 @@ static void update_stations(void)
 
 static void update_status_line(void)
 {
-    char b[160];
-    int var = 0;
-    const char *badge = "FORECAST";
+    char b[200], l[180];
+    bool offline = false;
     switch (s_aw.state) {
     case AW_OK:
     case AW_FETCHING:
     case AW_IDLE:           /* restored data, waiting for the next fetch: not a failure (W7: showed OFFLINE after a restart) */
         break;
     default:
-        var = 1;
-        badge = "OFFLINE";
+        offline = true;
         break;
     }
-    if (var != s_w.badge_var || strcmp(lv_label_get_text(s_w.badge), badge) != 0) {
-        badge_apply(var, badge);
-    }
-    bool why = var == 1 && s_aw.state == AW_FAILED && s_aw.last_error[0];
-    src_line(b, sizeof b, !why);        /* a failure reason needs the room of model run and position (W7: it was cut off) */
-    if (why) {
-        size_t u = strlen(b);
-        snprintf(b + u, sizeof b - u, " " MID_DOT " %s", s_aw.last_error);
-    } else if (s_aw.state == AW_FETCHING) {
-        size_t u = strlen(b);
-        snprintf(b + u, sizeof b - u, " " MID_DOT " updating" ELLIPS);
+    src_line(l, sizeof l);
+    if (offline) {                         /* two lines, amber: what is wrong, then how old the data is */
+        const char *why = s_aw.state == AW_FAILED && s_aw.last_error[0] ? s_aw.last_error : state_title(&s_aw);
+        const char *age = strstr(l, "fetched");
+        snprintf(b, sizeof b, "OFFLINE " MID_DOT " %.70s\n%.100s", why, age ? age : l);
+    } else {
+        snprintf(b, sizeof b, "%s%s", l, s_aw.state == AW_FETCHING ? " " MID_DOT " updating" ELLIPS : "");
     }
     set_txt(s_w.src, b);
+    ui_set_tone(s_w.src, offline ? UI_TONE_WARN : UI_TONE_DIM);
+    lv_obj_set_y(s_w.src, offline ? 5 : 13);
 }
 
 static void update_buttons(nd_time_ms_t now)
@@ -1171,6 +1206,56 @@ static void upd_cb(lv_event_t *e)
     update_buttons(now);
 }
 
+static void view_apply(void)
+{
+    ui_seg_set(&s_view, s_onboard, 0);
+    ui_onboard_set_visible(s_onboard);
+    if (s_onboard) {
+        set_hidden(s_w.main, true);
+        set_hidden(s_w.empty, true);
+        ov_close();
+    } else {
+        set_hidden(s_w.main, s_w.view != VIEW_MAIN);
+        set_hidden(s_w.empty, s_w.view == VIEW_MAIN);
+        s_w.dirty = true;
+        s_w.meas_dirty = true;
+        s_w.meas_next = 0;
+    }
+    s_w.next_get = 0;
+}
+
+static void weather_update(const bd_snapshot_t *snap, nd_time_ms_t now);
+static const bd_snapshot_t *s_last_snap;
+
+static void view_cb(lv_event_t *e)
+{
+    const bool on = (int)(intptr_t)lv_event_get_user_data(e) == 1;
+    if (on != s_onboard) {
+        s_onboard = on;
+        view_apply();
+        if (s_last_snap) {
+            weather_update(s_last_snap, s_w.now_ms);
+        }
+    }
+}
+
+void ui_weather_show_onboard(void)
+{
+    s_onboard = true;
+    if (s_w.main) {
+        ui_onboard_show_list();
+        view_apply();
+    }
+}
+
+void ui_weather_show_forecast(void)
+{
+    s_onboard = false;
+    if (s_w.main) {
+        view_apply();
+    }
+}
+
 static void stn_cb(lv_event_t *e)
 {
     (void)e;
@@ -1208,16 +1293,11 @@ static void tile_arrow_draw(lv_event_t *e)
 
 static void create_left(lv_obj_t *m)
 {
-    /* source line + 24/48 h */
-    s_w.badge = ui_label(m, &nd_ui_12, UI_TONE_OK, "FORECAST");
-    lv_obj_set_style_bg_opa(s_w.badge, LV_OPA_COVER, 0);
-    lv_obj_set_style_radius(s_w.badge, 6, 0);
-    lv_obj_set_style_pad_hor(s_w.badge, 10, 0);
-    lv_obj_set_style_pad_ver(s_w.badge, 4, 0);
-    lv_obj_set_style_text_align(s_w.badge, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_set_pos(s_w.badge, 0, 11);
-    s_w.badge_var = -1;
-    s_w.src = mk_lbl(m, &nd_ui_14, UI_TONE_DIM, 110, 13, LEFT_W - 110 - 128);
+    /* source line (right of the Forecast | On board switch) + 24/48 h */
+    s_w.src = ui_label(m, &nd_ui_14, UI_TONE_DIM, "");
+    lv_label_set_long_mode(s_w.src, LV_LABEL_LONG_MODE_DOTS);
+    lv_obj_set_pos(s_w.src, 200, 13);
+    lv_obj_set_width(s_w.src, LEFT_W - 200 - 132);
     for (int i = 0; i < 2; i++) {
         s_w.seg[i] = mk_btn(m, LEFT_W - 124 + i * 64, 0, 60, 44, &nd_ui_15, i ? "48 h" : "24 h", span_cb, i ? 48 : 24,
                             &s_w.seg_l[i]);
@@ -1293,6 +1373,14 @@ static void create_right(lv_obj_t *m)
     lv_obj_t *t = ui_label(s_w.ppanel, &nd_ui_12, UI_TONE_DIM, "PRESSURE hPa " MID_DOT " RAIN");
     lv_obj_add_style(t, ui_st()->lbl, 0);
     lv_obj_set_pos(t, 12, 8);
+    s_w.p_leg_sw = ui_obj(s_w.ppanel);
+    lv_obj_set_pos(s_w.p_leg_sw, RIGHT_W - 90, 15);
+    lv_obj_set_size(s_w.p_leg_sw, 14, 2);
+    lv_obj_set_style_bg_opa(s_w.p_leg_sw, LV_OPA_COVER, 0);
+    s_w.p_leg = ui_label(s_w.ppanel, &nd_ui_12, UI_TONE_TX, "measured");
+    lv_obj_set_pos(s_w.p_leg, RIGHT_W - 72, 8);
+    set_hidden(s_w.p_leg_sw, true);
+    set_hidden(s_w.p_leg, true);
     s_w.prs = ui_obj(s_w.ppanel);
     lv_obj_set_pos(s_w.prs, 8, 26);
     lv_obj_set_size(s_w.prs, PRS_W, PRS_H);
@@ -1356,22 +1444,29 @@ static void weather_create(lv_obj_t *parent)
     create_left(s_w.main);
     create_right(s_w.main);
 
-    s_w.empty = mk_panel(parent, 0, 0, 1000, 464);
+    s_w.empty = mk_panel(parent, 0, 54, 1000, 410);
     s_w.e_title = ui_label(s_w.empty, &nd_num_34, UI_TONE_TX, "");
-    lv_obj_set_pos(s_w.e_title, 40, 90);
+    lv_obj_set_pos(s_w.e_title, 40, 56);
     s_w.e_detail = ui_label(s_w.empty, &nd_ui_18, UI_TONE_DIM, "");
-    lv_obj_set_pos(s_w.e_detail, 40, 148);
+    lv_obj_set_pos(s_w.e_detail, 40, 114);
     lv_obj_set_width(s_w.e_detail, 800);
     lv_label_set_long_mode(s_w.e_detail, LV_LABEL_LONG_MODE_WRAP);
-    s_w.e_status = mk_lbl(s_w.empty, &nd_ui_15, UI_TONE_DIM, 40, 250, 800);
-    s_w.e_btn = mk_btn(s_w.empty, 40, 300, 260, 56, &nd_ui_18, "Update now", upd_cb, 0, &s_w.e_btn_l);
+    s_w.e_status = mk_lbl(s_w.empty, &nd_ui_15, UI_TONE_DIM, 40, 216, 800);
+    s_w.e_btn = mk_btn(s_w.empty, 40, 256, 260, 56, &nd_ui_18, "Update now", upd_cb, 0, &s_w.e_btn_l);
     lv_obj_t *fn = ui_label(s_w.empty, &nd_ui_12, UI_TONE_DIM, "Source: FMI open data, CC BY 4.0 " MID_DOT " guidance only");
-    lv_obj_set_pos(fn, 40, 420);
+    lv_obj_set_pos(fn, 40, 370);
     set_hidden(s_w.empty, true);
+
+    /* the switch is shared by both views; the On board view lies above it and leaves it free */
+    static const char *const VIEW[2] = { "Forecast", "On board" };
+    static const int VW[2] = { 92, 95 };
+    ui_seg_create(&s_view, parent, 0, 0, VW, 44, VIEW, 2, view_cb);
+    ui_onboard_create(parent);
 
     s_w.view = VIEW_MAIN;
     seg_apply();
     legend_apply();
+    view_apply();
     s_w.dirty = true;
     ESP_LOGI(TAG, "page created, PSRAM free %u KB, internal free %u KB",
              (unsigned)(heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024),
@@ -1386,6 +1481,7 @@ static void weather_update(const bd_snapshot_t *snap, nd_time_ms_t now)
         return;
     }
     s_w.now_ms = now;
+    s_last_snap = snap;
     /* position source: EP while GNSS is rejected / lost */
     double st = 0.0;
     s_w.ep = ui_get(snap, ND_F_INTEGRITY_STATE, now, &st) &&
@@ -1394,10 +1490,12 @@ static void weather_update(const bd_snapshot_t *snap, nd_time_ms_t now)
     /* snapshot at most every GET_MS, or right after a button press */
     if (!s_w.have_snap || now >= s_w.next_get) {
         s_w.next_get = now + GET_MS;
-        if (!app_weather_get(&s_aw)) {
-            return;
+        if (app_weather_get(&s_aw)) {
+            s_w.have_snap = true;
         }
-        s_w.have_snap = true;
+    }
+    if (!s_w.have_snap && !s_onboard) {
+        return;
     }
     s_w.now_s = (uint32_t)(ui_utc() / 1000);
 #if CONFIG_ND_PERF   /* UI test aid: without GNSS time the synthetic demo snapshot supplies the clock */
@@ -1405,6 +1503,10 @@ static void weather_update(const bd_snapshot_t *snap, nd_time_ms_t now)
         s_w.now_s = s_aw.forecast_fetch_utc + 900u;
     }
 #endif
+    if (s_onboard) {
+        ui_onboard_update(snap, now, s_w.have_snap ? &s_aw : NULL, s_w.now_s);
+        return;
+    }
     wxkey_t k = { .state = (uint8_t)s_aw.state, .n_warn = s_aw.n_warn, .n_obs = s_aw.obs.n,
                 .fc = s_aw.forecast_fetch_utc, .wv = s_aw.waves_fetch_utc, .ob = s_aw.obs_fetch_utc,
                 .wn = s_aw.warn_fetch_utc, .attempt = s_aw.last_attempt_utc, .fetches = s_aw.fetches,
@@ -1486,6 +1588,8 @@ static void refresh_content(void)
 
 static void weather_on_show(void)
 {
+    ui_onboard_set_visible(false);                 /* hidden and shown again: history is read afresh */
+    ui_onboard_set_visible(s_onboard);
     s_w.next_get = 0;
     s_w.dirty = true;
     s_w.meas_dirty = true;
@@ -1505,9 +1609,8 @@ static void weather_on_theme(void)
     }
     seg_apply();
     legend_apply();
-    if (s_w.badge_var >= 0) {
-        badge_apply(s_w.badge_var, lv_label_get_text(s_w.badge));
-    }
+    ui_seg_apply(&s_view);
+    ui_onboard_theme();
     if (s_w.ov) {
         lv_obj_invalidate(s_w.ov);
     }

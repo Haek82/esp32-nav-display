@@ -30,7 +30,7 @@
 #include "app_ota.h"
 #include "app_weather.h"
 #include "app_update.h"
-#include "ui_priv.h"
+#include "ui_ruuvi.h"
 #include "ui_settings.h"
 
 #define PICK_MAX    12
@@ -42,15 +42,15 @@
 #define SAFETY_TEXT "The display is an aid. It never replaces the chartplotter, paper chart, lookout or a watchkeeper's judgement."
 
 enum {
-    SEC_BOAT, SEC_ALARMS, SEC_SOURCES, SEC_N2K, SEC_VICTRON, SEC_WIFI, SEC_DISPLAY, SEC_DR, SEC_LOGGING,
+    SEC_BOAT, SEC_ALARMS, SEC_SOURCES, SEC_N2K, SEC_VICTRON, SEC_RUUVI, SEC_WIFI, SEC_DISPLAY, SEC_DR, SEC_LOGGING,
     SEC_ADVANCED, SEC_ABOUT, SEC_COUNT
 };
 
 static const char *TAG = "ui_settings";
 
 static const char *const SEC_NAME[SEC_COUNT] = {
-    "Boat", "Alarms", "Data sources", "NMEA 2000 bus", "Victron devices", "Wi-Fi & weather", "Display & units",
-    "DR calibration", "Logging", "Advanced", "About",
+    "Boat", "Alarms", "Data sources", "NMEA 2000 bus", "Victron devices", "RuuviTags", "Wi-Fi & weather",
+    "Display & units", "DR calibration", "Logging", "Advanced", "About",
 };
 
 /* ---- Weak placeholders for the T37b sections ---------------------------------------- */
@@ -74,6 +74,7 @@ static const ui_set_section_t *const s_ext[SEC_COUNT] = {
     [SEC_N2K] = &ui_set_sec_n2k,
     [SEC_VICTRON] = &ui_set_sec_victron,
     [SEC_DR] = &ui_set_sec_drcal,
+    [SEC_RUUVI] = &ui_set_sec_ruuvi,
 };
 
 /* ---- Item tables --------------------------------------------------------------------- */
@@ -143,6 +144,10 @@ static const item_t IT_ALARMS[] = {
     { SET_BAT_V_HIGH,      "House voltage high limit" },
     { SET_ALM_STARTER_EN,  "Starter battery low alarm" },
     { SET_STARTER_V_LOW,   "Starter voltage low limit" },
+    { IT_GROUP, "Air pressure and RuuviTags" },
+    { SET_ALM_RUU_PRESS_EN, "Pressure falling" },
+    { SET_ALM_RUU_PRESS_PA, "Pressure falling limit" },
+    { SET_ALM_RUU_SB_EN,    "RuuviTag silent or battery low" },
     { IT_GROUP, "Other" },
     { SET_ALM_GNSS_REJ_EN,  "GNSS rejected / lost" },
     { SET_ALM_GNSS_SUSP_EN, "GNSS suspect" },
@@ -191,6 +196,9 @@ static const item_t IT_WIFI[] = {
 };
 
 static const struct { int id; const char *desc; } DESC_OVR[] = {
+    { SET_ALM_RUU_PRESS_EN, "From the RuuviTag barometer" },
+    { SET_ALM_RUU_PRESS_PA, "Fall within 3 hours that raises the alarm" },
+    { SET_ALM_RUU_SB_EN, "A tag not heard for 15 min, or with a weak battery" },
     { IT_WIFI_NET, "Joined only for a few seconds per fetch. Password stored on the display, never shown again" },
     { SET_WX_ENABLE, "Point forecast, wave forecast, sea warnings and station observations for the current "
                      "position (EP while GNSS is rejected)" },
@@ -378,6 +386,8 @@ static void get_disp(int id, const set_def_t *d, disp_t *o)
         o->unit = DEG_SIGN "/min"; o->scale = 60.0 / SET_DEG; o->step = 1.0;
     } else if (strcmp(ut, "frac") == 0) {
         o->unit = "%"; o->scale = 100.0; o->step = 1.0;
+    } else if (strcmp(ut, "Pa") == 0) {
+        o->unit = "hPa"; o->scale = 0.01; o->step = 0.5;
     } else if (strcmp(ut, "V") == 0) {
         o->unit = "V"; o->step = 0.1;
     } else if (strcmp(ut, "dB") == 0 || strcmp(ut, "dBHz") == 0) {
@@ -977,9 +987,11 @@ static void row_build(lv_obj_t *parent, int id, const char *label, row_t *r)
     switch (r->kind) {
     case RK_NUM: {
         lv_obj_t *vb = ui_obj(ctl);
-        /* Fixed 170 px: fits "100 %", "12.80 V", "Europe/Helsinki" (18 px) and "No timer".
+        /* Fixed widths: the content-sized group kept the width it had before the buttons were added, and the
+         * value was cut off at the left. 134 px fits "12.80 V", "~2.5 days", "0 months" and "No timer".
          * Labels are CLIP, not WRAP: a wrapped number was breaking into single digits. */
-        lv_obj_set_size(vb, 170, LV_SIZE_CONTENT);
+        lv_obj_set_width(ctl, 134 + 2 * (8 + 52));
+        lv_obj_set_size(vb, 134, LV_SIZE_CONTENT);
         lv_obj_set_flex_flow(vb, LV_FLEX_FLOW_ROW);
         lv_obj_set_flex_align(vb, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
         lv_obj_set_style_pad_column(vb, 4, 0);
@@ -1625,6 +1637,17 @@ static void settings_on_show(void)
 static void settings_on_hide(void)
 {
     leave_section();
+}
+
+/* "+ Add tag" and "Settings..." on the Weather page. */
+void ui_settings_open_ruuvi(int slot)
+{
+    ui_set_ruuvi_want(slot < 0 ? UI_RUU_LIST : UI_RUU_EDIT, slot);
+    s_want = SEC_RUUVI;
+    ui_page_select(UI_PAGE_SETTINGS, true);
+    if (s_right && ui_page_current() == UI_PAGE_SETTINGS) {
+        show_section(SEC_RUUVI);                /* already there, on another section */
+    }
 }
 
 #if CONFIG_ND_PERF   /* T41 UI exerciser: step through every section (create + destroy) */

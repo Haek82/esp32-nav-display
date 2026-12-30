@@ -238,6 +238,8 @@ static void usage(void)
          "  --utc SECONDS      Unix time at start (default 2027-06-08 09:00 UTC)\n"
          "  --no-ruuvi         no RuuviTags\n"
          "  --alarms           demo alarms (dangerous AIS target, falling pressure): banner shown\n"
+         "  --no-utc           no GNSS time (history axes show ages)\n"
+         "  --silent S         the \"Outside\" RuuviTag stops sending S seconds after start\n"
          "  --verbose          firmware log lines\n"
          "actions, in order:\n"
          "  tap X,Y | long X,Y | drag X1,Y1:X2,Y2 | tapt \"label text\" | wait MS | shot FILE.png | dump [FILE.txt] | check\n"
@@ -263,6 +265,8 @@ int main(int argc, char **argv)
         else if (!strcmp(a, "--utc")) { NEED(); sim_utc0 = (nd_utc_ms_t)strtoll(v, NULL, 10) * 1000; }
         else if (!strcmp(a, "--no-ruuvi")) sim_demo_ruuvi = false;
         else if (!strcmp(a, "--alarms")) sim_demo_alarms = true;
+        else if (!strcmp(a, "--no-utc")) sim_no_utc = true;
+        else if (!strcmp(a, "--silent")) { NEED(); sim_silent_s = atoi(v); }
         else if (!strcmp(a, "--verbose")) sim_verbose = 1;
         else if (!strcmp(a, "tap") || !strcmp(a, "long")) {
             NEED();

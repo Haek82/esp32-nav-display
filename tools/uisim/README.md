@@ -28,6 +28,8 @@ powershell -ExecutionPolicy Bypass -File $sim --page settings drag 600,500:600,1
 | `--utc SECONDS` | start time (default 2027-06-08 09:00 UTC); local time is always EET/EEST |
 | `--alarms` | dangerous AIS target and falling pressure (banner) |
 | `--no-ruuvi`, `--verbose` | no tags; firmware log lines |
+| `--no-utc` | no GNSS time (the RuuviTag graphs label their time axis with ages) |
+| `--silent S` | the "Outside" RuuviTag stops sending S seconds after start (no-signal marks 3 min later) |
 
 | Action (in order) | |
 |---|---|

@@ -30,6 +30,7 @@
 #include "brd.h"
 #include "nd_port.h"
 #include "ui_priv.h"
+#include "ui_ruuvi.h"
 #include "ui_settings.h"
 #if CONFIG_ND_REPLAY
 #include "replay.h"
@@ -236,16 +237,62 @@ void ui_perf_section(int sec, bool dialog)
     ui_unlock();
 }
 
-/* UI exerciser (ui_lock held): Dash .. Graphs, then Settings with every section in turn. */
+/* "PERF RUUVIEW ..." and the exerciser (ui_lock held): the RuuviTag views without touching the screen. */
+static int first_tag_slot(void)
+{
+    ruu_info_t in;
+    for (int i = 0; i < RUU_SLOTS; i++) {
+        if (app_ruuvi_get(i, &in) && in.cfg.used) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+static void ruu_view(const char *v, int slot, bool week)
+{
+    if (slot < 0) {
+        slot = first_tag_slot();
+    }
+    if (!strcmp(v, "LIST") || !strcmp(v, "ADD") || !strcmp(v, "EDIT")) {
+        const ui_ruu_view_t view = v[0] == 'L' ? UI_RUU_LIST : v[0] == 'A' ? UI_RUU_ADD : UI_RUU_EDIT;
+        ui_set_ruuvi_want(view, slot);
+        ui_settings_open_ruuvi(-1);
+        ui_set_ruuvi_perf(view, slot);
+    } else {                                    /* BOARD, TAG */
+        ui_page_select(UI_PAGE_WEATHER, false);
+        ui_weather_show_onboard();
+        ui_onboard_set_span(week);
+        if (!strcmp(v, "TAG")) {
+            ui_onboard_show_tag(slot);
+        }
+    }
+}
+
+void ui_perf_ruuvi(const char *view, int slot, bool week)
+{
+    ui_lock();
+    ruu_view(view, slot, week);
+    ui_unlock();
+}
+
+/* UI exerciser (ui_lock held): Dash .. Weather, then Settings with every section in turn, then the RuuviTag
+ * views (On board, tag graph, Add, Edit). */
 static void exer_step(void)
 {
+    static const char *const RUU[] = { "BOARD", "TAG", "ADD", "EDIT" };
     unsigned nsec = (unsigned)ui_settings_exercise_count();
-    unsigned k = s_exer_step++ % (UI_PAGE_SETTINGS + nsec);
+    unsigned k = s_exer_step++ % (UI_PAGE_SETTINGS + nsec + 4u);
     if (k < UI_PAGE_SETTINGS) {
+        if (k == UI_PAGE_WEATHER) {
+            ui_weather_show_forecast();
+        }
         ui_page_select((int)k, false);
-    } else {
+    } else if (k < UI_PAGE_SETTINGS + nsec) {
         ui_page_select(UI_PAGE_SETTINGS, false);
         ui_settings_exercise_show((int)(k - UI_PAGE_SETTINGS));
+    } else {
+        ruu_view(RUU[k - UI_PAGE_SETTINGS - nsec], -1, false);
     }
 }
 #endif
@@ -461,6 +508,12 @@ static int tab_for_alarm(nd_alarm_id_t id)
     case ND_ALARM_STARTER_BATT_LOW:
     case ND_ALARM_VICTRON_ERROR:
     case ND_ALARM_SERVICE_DUE:        return UI_PAGE_ENERGY;
+    case ND_ALARM_TAG_TEMP_LOW:
+    case ND_ALARM_TAG_TEMP_HIGH:
+    case ND_ALARM_TAG_HUMID_HIGH:
+    case ND_ALARM_TAG_SILENT:
+    case ND_ALARM_TAG_BATT_LOW:
+    case ND_ALARM_PRESSURE_FALLING:   return UI_PAGE_WEATHER;
     case ND_ALARM_N2K_BUS_SILENT:
     case ND_ALARM_N2K_DEVICE_MISSING: return UI_PAGE_SETTINGS;
     default:                          return -1;
@@ -670,6 +723,9 @@ static void ui_task(void *arg)
         }
         if (jump >= 0) {
             ui_page_select(jump, false);   /* alarm page jump (already filtered by the 30 s touch rule) */
+            if (jump == UI_PAGE_WEATHER) {
+                ui_weather_show_onboard();   /* only tag and pressure alarms lead here */
+            }
         }
 #if CONFIG_ND_PERF
         if (s_pf_page_req >= 0) {

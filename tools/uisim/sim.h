@@ -20,6 +20,8 @@ void sim_app_step_1hz(void);           /* one nav-loop iteration */
 /* sim_demo.c: ALL demo data */
 extern nd_utc_ms_t sim_utc0;           /* UTC at uptime 0 */
 extern bool sim_demo_ruuvi;
+extern bool sim_no_utc;                 /* --no-utc: no GNSS time (RuuviTag history, "-4 h" labels) */
+extern int  sim_silent_s;               /* --silent S: the "Outside" tag stops after S seconds */
 extern bool sim_demo_alarms;            /* --alarms: a dangerous AIS target and falling pressure */
 void sim_demo_init(void);              /* settings, Victron, AIS, N2K devices, RuuviTags */
 void sim_demo_history(void);           /* fill the graph rings */

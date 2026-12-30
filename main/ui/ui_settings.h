@@ -4,7 +4,7 @@
  *        in their own files (T37b). Owned by the orchestrator.
  *
  * The Settings page (ui_page_settings.c, T37a) shows a section list on the left
- * (mockup: Boat, Alarms, Data sources, NMEA 2000 bus, Victron devices,
+ * (mockup: Boat, Alarms, Data sources, NMEA 2000 bus, Victron devices, RuuviTags,
  * Display & units, DR calibration, Logging, Advanced, About) and the selected
  * section on the right.
  *
@@ -53,6 +53,7 @@ typedef struct {
 extern const ui_set_section_t ui_set_sec_n2k;
 extern const ui_set_section_t ui_set_sec_victron;
 extern const ui_set_section_t ui_set_sec_drcal;
+extern const ui_set_section_t ui_set_sec_ruuvi;          /* ui_page_settings_ruuvi.c (wave 7) */
 
 /* ui_page_settings_wifi.c (W6b): router network + password entry dialog (Settings > Wi-Fi & weather). */
 void ui_wifi_entry_open(void);

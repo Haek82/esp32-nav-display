@@ -173,6 +173,9 @@ static const demo_t k_demo[] = {
 
 static esp_timer_handle_t s_demo_timer;
 static uint32_t s_demo_tick;
+static volatile bool s_demo_silent;     /* "Outside" stops sending */
+
+void app_ruuvi_perf_silence(bool on) { s_demo_silent = on; }
 
 static void demo_mac(int i, uint8_t mac[6])
 {
@@ -192,6 +195,9 @@ static void demo_tick(void *arg)
     const uint32_t t = ++s_demo_tick;            /* seconds */
     for (int i = 0; i < DEMO_N; i++) {
         const demo_t *d = &k_demo[i];
+        if (s_demo_silent && d->use == SET_RUUVI_USE_OUTSIDE) {
+            continue;
+        }
         const double w = sin(t / 600.0 * 6.2831853 + i);
         const double temp = d->temp_c + d->swing_c * w;
         const double rh = d->rh_pct - 2.0 * w;
@@ -243,6 +249,7 @@ static void demo_history(void)
 
 void app_ruuvi_perf_demo(bool on)
 {
+    s_demo_silent = false;
     if (on) {
         for (int i = 0; i < DEMO_N; i++) {
             if (!k_demo[i].name) continue;

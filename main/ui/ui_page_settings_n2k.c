@@ -1187,7 +1187,10 @@ static void n2k_create(lv_obj_t *parent)
         r->addr = mk_lbl(r->row, &nd_ui_15, UI_TONE_TX, 8, 14, 44);
         r->dev = mk_lbl(r->row, &nd_ui_15, UI_TONE_TX, 54, 6, 174);
         r->dev2 = mk_lbl(r->row, &nd_ui_12, UI_TONE_DIM, 54, 27, 174);
+        lv_obj_set_height(r->dev, nd_ui_15.line_height);    /* one line: a long name ends in an ellipsis */
+        lv_obj_set_height(r->dev2, nd_ui_12.line_height);   /* instead of running into the version */
         r->func = mk_lbl(r->row, &nd_ui_14, UI_TONE_TX, 232, 15, 104);
+        lv_obj_align(r->func, LV_ALIGN_LEFT_MID, 232, 0);   /* two lines stay inside the row */
         r->pg = mk_lbl(r->row, &nd_ui_12, UI_TONE_DIM, 340, 8, 150);
         lv_label_set_long_mode(r->pg, LV_LABEL_LONG_MODE_WRAP);
         lv_obj_set_height(r->pg, 32);

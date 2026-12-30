@@ -3,7 +3,9 @@
  * quantity; the choice is stored in SET_DASH_0..8 (flushed by the nav loop).
  *
  * Per tile RAM: one 60-entry ring (1 sample per second = 60 s window), owned here and
- * handed to the lv_chart as its external y-array, so the chart draws the ring directly. */
+ * handed to the lv_chart as its external y-array, so the chart draws the ring directly.
+ * Wave 7: pressure, outside and cabin temperature that come from a RuuviTag show the tag's last
+ * 24 h in the same ring instead (they change too slowly for a 60 s window), read again every 5 min. */
 #include <math.h>
 #include <stdio.h>
 #include <stdint.h>
@@ -13,7 +15,7 @@
 #include "esp_attr.h"
 #include "nd_fields.h"
 #include "nm_units.h"
-#include "ui_priv.h"
+#include "ui_ruuvi.h"
 
 #define DASH_TILES      9
 #define RING_N          60            /* samples */
@@ -22,8 +24,8 @@
 #define RANGE_MIN_SPAN  10            /* ring units (value x 10): at least 1.0 span */
 #define DEG             "\xC2\xB0"    /* degree sign; keep split from following letters */
 
-typedef enum { K_SPEED, K_DEPTH, K_TEMP, K_BEARING, K_SIGNED, K_SIDE, K_PCT, K_VOLT, K_HMS } kind_t;
-typedef enum { X_NONE, X_TRUE_HDG, X_BEAUFORT, X_SIDE, X_BATT_V } extra_t;
+typedef enum { K_SPEED, K_DEPTH, K_TEMP, K_BEARING, K_SIGNED, K_SIDE, K_PCT, K_VOLT, K_HMS, K_PRESS } kind_t;
+typedef enum { X_NONE, X_TRUE_HDG, X_BEAUFORT, X_SIDE, X_BATT_V, X_RH, X_TREND } extra_t;
 
 typedef struct {
     const char *name;     /**< tile label and picker button, upper case */
@@ -54,6 +56,10 @@ static const quantity_t QTY[] = {
     { "PITCH",       "Orca",   ND_F_PITCH,        K_SIGNED,  DEG,          X_NONE },
     { "STARTER V",   "BMV-712",ND_F_STARTER_V,    K_VOLT,    "V",          X_NONE },
     { "ENGINE RUN",  "Calc",   ND_F_ENGINE_RUN_S, K_HMS,     "",           X_NONE },
+    /* wave 7: RuuviTags (or NMEA 2000) */
+    { "PRESSURE",    "",       ND_F_PRESSURE,     K_PRESS,   "hPa",        X_TREND },
+    { "OUTSIDE TEMP","",       ND_F_AIR_TEMP,     K_TEMP,    NULL,         X_RH },
+    { "CABIN TEMP",  "",       ND_F_CABIN_TEMP,   K_TEMP,    NULL,         X_RH },
 };
 #define QTY_N ((int)(sizeof QTY / sizeof QTY[0]))
 
@@ -71,6 +77,10 @@ typedef struct {
     bool       long_fired;
     bool       depth_surface;          /**< DEPTH tile currently shows depth below surface */
     char       unit_buf[8];
+    /* RuuviTag quantities */
+    lv_obj_t  *trend, *tri, *trend_l;
+    int        hist_slot;              /**< tag whose 24 h the ring holds, -1 = the 60 s window */
+    uint32_t   hist_bucket;
 } tile_t;
 
 static EXT_RAM_BSS_ATTR struct {
@@ -80,6 +90,8 @@ static EXT_RAM_BSS_ATTR struct {
     lv_obj_t  *pick_lbl[QTY_N];
     int        pick_tile;            /**< -1 = picker closed */
 } s;
+
+static EXT_RAM_BSS_ATTR ruu_hist_point_t s_hist[RING_N];   /* work buffer, PSRAM */
 
 /* ---- Small helpers ------------------------------------------------------------ */
 static void set_text(lv_obj_t *l, const char *t)
@@ -277,6 +289,7 @@ static void tile_create(tile_t *t, lv_obj_t *grid, int idx)
     lv_obj_align(t->src, LV_ALIGN_TOP_RIGHT, -14, 8);
 
     lv_obj_t *row = ui_obj(t->tile);
+    lv_obj_remove_flag(row, LV_OBJ_FLAG_CLICKABLE);   /* a long press on the number must reach the tile */
     lv_obj_set_size(row, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
     lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
@@ -309,6 +322,19 @@ static void tile_create(tile_t *t, lv_obj_t *grid, int idx)
     t->rmax = 0;
     lv_chart_set_axis_range(t->chart, LV_CHART_AXIS_PRIMARY_Y, 0, RANGE_MIN_SPAN);
 
+    /* 3-h pressure change, top right under the source (mockup); hidden on other quantities */
+    t->trend = ui_obj(t->tile);
+    lv_obj_set_size(t->trend, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    lv_obj_remove_flag(t->trend, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_flex_flow(t->trend, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(t->trend, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(t->trend, 8, 0);
+    lv_obj_align(t->trend, LV_ALIGN_TOP_RIGHT, -14, 26);
+    t->tri = ui_ruu_triangle(t->trend);
+    t->trend_l = ui_label(t->trend, &nd_num_24, UI_TONE_DIM, "");
+    set_hidden(t->trend, true);
+    t->hist_slot = -1;
+
     t->q = -1;
     t->sample_due = true;
     t->last_sample = 0;
@@ -322,6 +348,50 @@ static void tile_select(tile_t *t, int q)
     set_text(t->lbl, QTY[q].name);
     lv_chart_set_all_values(t->chart, t->ser, LV_CHART_POINT_NONE);
     t->sample_due = true;
+    t->hist_slot = -1;
+    /* the pressure tile has a narrower graph: it must not run into "hPa" */
+    lv_obj_set_size(t->chart, QTY[q].kind == K_PRESS ? 84 : 120, QTY[q].kind == K_PRESS ? 26 : 34);
+    set_hidden(t->trend, true);
+}
+
+/* The tag that stands behind a quantity: the one whose value is shown, or (no fresh value) the one with that
+ * use. *n2k = the shown value is not from a tag. */
+static int tag_for(nd_field_t f, const bd_snapshot_t *snap, nd_time_ms_t now, bool *n2k)
+{
+    *n2k = false;
+    if (ui_get(snap, f, now, NULL)) {
+        const nd_src_t src = snap->f[f].src;
+        if (src >= RUU_SRC(0) && src < RUU_SRC(RUU_SLOTS)) {
+            return (int)(src - RUU_SRC(0));
+        }
+        *n2k = true;
+        return -1;
+    }
+    ruu_info_t in;
+    for (int i = 0; i < RUU_SLOTS; i++) {
+        if (app_ruuvi_get(i, &in) && in.cfg.used &&
+            (f == ND_F_PRESSURE ? in.cfg.baro
+                                : in.cfg.use == (f == ND_F_AIR_TEMP ? SET_RUUVI_USE_OUTSIDE : SET_RUUVI_USE_CABIN))) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+/* Fill the ring with the tag's last 24 h (display units x 10), newest at the right. */
+static void tile_history(tile_t *t, int slot, bool press)
+{
+    const int n = (int)app_ruuvi_series(slot, press ? RUU_Q_PRESSURE : RUU_Q_TEMP, RUU_SPAN_24H_MS, s_hist, RING_N);
+    for (int i = 0; i < RING_N; i++) {
+        t->ring[i] = LV_CHART_POINT_NONE;
+    }
+    lv_chart_set_all_values(t->chart, t->ser, LV_CHART_POINT_NONE);   /* also: draw from index 0 */
+    for (int i = 0; i < n; i++) {
+        const double v = press ? s_hist[i].v / 100.0 : ui_ruu_temp(s_hist[i].v);
+        t->ring[RING_N - n + i] = isnan(v) ? LV_CHART_POINT_NONE : (int32_t)lround(v * 10.0);
+    }
+    tile_range(t);
+    lv_chart_refresh(t->chart);
 }
 
 static void tile_update(tile_t *t, int idx, const bd_snapshot_t *snap, nd_time_ms_t now)
@@ -368,6 +438,7 @@ static void tile_update(tile_t *t, int idx, const bd_snapshot_t *snap, nd_time_m
         break;
     case K_PCT:     fresh = ui_fmt_pct(buf, sizeof buf, snap, Q->field, now); break;
     case K_VOLT:    fresh = ui_fmt_num(buf, sizeof buf, snap, Q->field, now, 1.0, 2); break;
+    case K_PRESS:   fresh = ui_fmt_num(buf, sizeof buf, snap, Q->field, now, 0.01, 1); break;
     case K_HMS: {
         double sec = 0.0;
         fresh = ui_get(snap, Q->field, now, &sec);
@@ -442,6 +513,33 @@ static void tile_update(tile_t *t, int idx, const bd_snapshot_t *snap, nd_time_m
         }
         break;
     }
+    case X_RH: {
+        char v[8];
+        const nd_field_t rh = Q->field == ND_F_AIR_TEMP ? ND_F_AIR_RH : ND_F_CABIN_RH;
+        if (ui_get(snap, rh, now, NULL)) {
+            ui_fmt_pct(v, sizeof v, snap, rh, now);
+            snprintf(eb, sizeof eb, "%s %%", v);
+            show = true;
+        }
+        break;
+    }
+    case X_TREND: {
+        double pa;
+        const bool have = fresh && ui_get(snap, ND_F_PRESSURE_3H, now, &pa) &&
+                          snap->f[ND_F_PRESSURE].src >= RUU_SRC(0) && snap->f[ND_F_PRESSURE].src < RUU_SRC(RUU_SLOTS);
+        set_hidden(t->trend, !have);
+        if (have) {
+            const double d = pa / 100.0;
+            const bool warn = ui_ruu_trend_warn(d);
+            char v[24];
+            snprintf(v, sizeof v, "%.1f / 3 h", fabs(d));
+            set_text(t->trend_l, v);
+            ui_set_tone(t->trend_l, warn ? UI_TONE_WARN : UI_TONE_DIM);
+            set_hidden(t->tri, fabs(d) < 0.5);
+            ui_ruu_triangle_set(t->tri, d < 0, warn);
+        }
+        break;
+    }
     default:
         break;
     }
@@ -467,7 +565,31 @@ static void tile_update(tile_t *t, int idx, const bd_snapshot_t *snap, nd_time_m
             }
         }
     }
+    int slot = -1;
+    if (Q->kind == K_PRESS || Q->extra == X_RH) {
+        bool n2k;
+        slot = tag_for(Q->field, snap, now, &n2k);
+        src = slot >= 0 ? "Ruuvi " RUU_MIDDOT " 24 h" : n2k ? "N2K" : "";
+    }
     set_text(t->src, src);
+
+    if (slot >= 0) {                        /* slow values: 24 h from the tag's history */
+        const uint32_t bucket = (uint32_t)(now / 300000);
+        if (t->sample_due || slot != t->hist_slot || bucket != t->hist_bucket ||
+            (now - t->last_sample) >= 60000) {
+            t->sample_due = false;
+            t->last_sample = now;
+            t->hist_slot = slot;
+            t->hist_bucket = bucket;
+            tile_history(t, slot, Q->kind == K_PRESS);
+        }
+        return;
+    }
+    if (t->hist_slot >= 0) {                /* the tag is no longer the source: back to the 60 s window */
+        t->hist_slot = -1;
+        lv_chart_set_all_values(t->chart, t->ser, LV_CHART_POINT_NONE);
+        t->sample_due = true;
+    }
 
     /* Sparkline: one sample per second, value x 10; gap when stale. */
     if (t->sample_due || (now - t->last_sample) >= SAMPLE_MS) {

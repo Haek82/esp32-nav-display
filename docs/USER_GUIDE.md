@@ -24,7 +24,7 @@ The status bar is always at the top. The tab bar is always at the bottom.
 | Alarm count | `NO ALARMS`, `N ALARM` or `N ALARMS`, `N NOTICE` or `N NOTICES`, or `N ACKED`. See Alarms. |
 | `AIS MUTED` | Harbour mode is on. Shown on every page. See the AIS section. |
 | `ENGINE h:mm` | The engine is running, with the run time so far. See Engine hours and service. |
-| N2K, BLE, SD | Small LEDs. N2K is on when fresh data arrives from the NMEA 2000 bus. BLE shows the number of Victron devices with fresh data, as `BLE n/3`. SD is on when the microSD card is mounted. If the driver for a link has failed, its LED shows an error colour. |
+| N2K, BLE, SD | Small LEDs. N2K is on when fresh data arrives from the NMEA 2000 bus. BLE shows how many of the set-up Victron devices and RuuviTags are heard, as `BLE n/m`. SD is on when the microSD card is mounted. If the driver for a link has failed, its LED shows an error colour. |
 | Theme button | Shows the current theme. Tap it to change the theme. See Themes. |
 
 ### Tab bar
@@ -47,6 +47,13 @@ The default tiles are: SOG, STW, HEADING (magnetic), COG, TWS, AWA, DEPTH, HEEL 
 4. Tap **Cancel** to keep the tile as it was.
 
 A tile shows `---` when its value is stale or missing. Stale numbers are never shown as if they were current.
+
+Three quantities come from RuuviTags (or from NMEA 2000 instruments):
+
+- **PRESSURE** (hPa), with the change over the last 3 hours at the top right. It turns amber when the pressure is falling.
+- **OUTSIDE TEMP** and **CABIN TEMP**, with humidity.
+
+With `Ruuvi · 24 h` as the source, the small graph covers the last 24 hours, not the last minute. With `N2K` it is the usual one-minute graph.
 
 ## Nav
 
@@ -243,13 +250,15 @@ The display keeps the last hour at 1-second resolution, the last 24 hours at 10-
 
 ## Weather
 
-The Weather tab shows FMI (Finnish Meteorological Institute) weather for the boat's position. It is guidance only. The display fetches the data over the boat's router every 30 minutes, saves it to the SD card and shows the last good data with its age if the router is not there. Without an SD card the page says `SD card needed`.
+The Weather tab has two views, chosen at the top left: **Forecast** and **On board** (the RuuviTags, see below). The display keeps your choice until it restarts. When the tab has a red dot for a tag or pressure alarm, tapping it opens On board.
 
-- **Top line.** Model run time, when the data was fetched (local time, with its age) and the position it is for. `(EP)` means the position is the estimated one because GNSS is rejected. The **24 h / 48 h** buttons change the time range of both charts. `OFFLINE` instead of `FORECAST` means the last fetch failed; the old data is still shown.
+The Forecast view shows FMI (Finnish Meteorological Institute) weather for the boat's position. It is guidance only. The display fetches the data over the boat's router every 30 minutes, saves it to the SD card and shows the last good data with its age if the router is not there. Without an SD card the page says `SD card needed`.
+
+- **Top line.** Model run time and when the data was fetched (local time, with its age). `EP` means the forecast is for the estimated position because GNSS is rejected. The **24 h / 48 h** buttons change the time range of both charts. An amber `OFFLINE` line with the reason means the last fetch failed or cannot run; the old data is still shown.
 - **FMI warning line.** The sea or gale warning for the position. `nearest area` means the position is in an inner bay or harbour outside FMI's sea areas, and the warning is the one for the nearest area within 15 km. When there is none it says `No FMI sea warning for this position`.
 - **Wind chart.** Forecast wind (blue line), gusts (dashed, shaded band) and your own measured true wind for the last hours (white line, from the display's own history), with `now` marked. The small arrows show where the wind blows to, every 3 hours. The shaded area on the right is `beyond forecast`: FMI's model reaches about 2.5 days ahead. The text above the chart compares measured wind with the forecast.
 - **Tiles.** Now, +3 h, +6 h and +12 h: wind, gust, direction and wave height.
-- **Pressure and rain.** Forecast pressure (line) and rain (bars), with the strongest 3-hour change ahead.
+- **Pressure and rain.** Forecast pressure (blue line) and rain (bars), with the strongest 3-hour change ahead. With a RuuviTag barometer, the white `measured` line shows your own pressure for the last hours.
 - **Waves.** Wave height, period and direction now, and the highest wave in the chart range.
 - **Stations.** Observations from FMI coastal and lighthouse stations within the radius, nearest first: distance and bearing, where the wind blows from (arrow) and wind with gust, in your wind unit. The header shows when they were observed. Tap the box for all stations, with temperature and pressure.
 - **Update now** fetches at once. It says `Update requested` and the page changes when the data arrives (about 20 to 25 seconds).
@@ -258,13 +267,44 @@ Times on the page are local time (the time zone of **Display & units**). Wind, t
 
 If there is no forecast yet the page shows what it is waiting for: `Weather is off`, `No router network set`, `SD card needed`, `Waiting for GNSS time` (the clock comes from GNSS, there is no internet time), `Waiting for the first fetch`, `Fetching`, or `Fetch failed` with the reason.
 
-**When the router is not there.** The page keeps the last good data and shows it with its age. The badge reads `OFFLINE` instead of `FORECAST` and the top line gives the reason (for example `router not reached`). The display then tries again after 1 minute, then after longer and longer pauses up to 30 minutes, and goes back to the normal interval when a fetch works. Forecast, waves, stations and warnings are saved on the SD card, so they are still there after a restart, with their age. Old data is not hidden: look at the age before you rely on it. Warnings whose end time has passed disappear by themselves.
+**When the router is not there.** The page keeps the last good data and shows it with its age. The top line turns amber, reads `OFFLINE` and gives the reason (for example `router not reached`). The display then tries again after 1 minute, then after longer and longer pauses up to 30 minutes, and goes back to the normal interval when a fetch works. Forecast, waves, stations and warnings are saved on the SD card, so they are still there after a restart, with their age. Old data is not hidden: look at the age before you rely on it. Warnings whose end time has passed disappear by themselves.
 
 **Beyond forecast.** FMI's model reaches about 2.5 days (66 hours) ahead of its run. On the 48 h view the part of the chart after that is shaded and marked `beyond forecast`.
 
 **Nearest area.** FMI warns for sea areas. In an inner bay or a harbour (for example Tammisaari) the position can be outside every area. The page then shows the warning of the nearest sea area that has a warning in force, if it is within 15 km, marked `nearest area` with the area name and the distance. If no area with a warning is that close, it says `No FMI sea warning for this position`. This is not a statement that the warning does not apply, so judge the distance yourself.
 
 **Source.** The page carries the line `Source: FMI open data, CC BY 4.0 · guidance only`. The data is from the Finnish Meteorological Institute (open data licence CC BY 4.0, https://creativecommons.org/licenses/by/4.0/); the display only reformats it for the screen. FMI does not endorse this product. The retrieval time is on the top line and in the files on the SD card. Forecasts are guidance only and never a replacement for the skipper's own judgement or for FMI's official warnings and marine forecasts.
+
+## RuuviTags
+
+RuuviTags are small Bluetooth sensors for temperature, humidity and air pressure. The display hears them without pairing or keys, up to 8 of them. They need the current tag firmware (data format 5).
+
+### Add a tag
+
+1. Put the tag (with its battery in) near the display.
+2. Open **Weather**, **On board**, and tap **+ Add tag** (or **Settings**, **RuuviTags**).
+3. Under `Found nearby, not added`, find your tag. Shake it: it is marked `MOVED JUST NOW`. Other boats' tags can show up too; they are ignored unless you add them.
+4. Tap **Add**, choose where the tag is (or **Other name…** and type it), optionally choose its use, and tap **Add tag**.
+
+### Uses
+
+| Use | What it does |
+|---|---|
+| **Outside air** | The Dash tile OUTSIDE TEMP; also the air temperature in Graphs and nav.csv. |
+| **Cabin** | The Dash tile CABIN TEMP. |
+| **Barometer** | The boat's air pressure: barometer panel, Dash tile PRESSURE, Graphs, nav.csv and the falling-pressure alarm. The first tag you add becomes the barometer. |
+
+One tag for each. Change the use, the barometer and its correction with **Edit…** on the tag's row. Choosing a use that another tag has moves it here. Set the correction (steps of 0.1 hPa) against a barometer you trust. **Rename…** changes the name; **Remove this tag** (it asks first) forgets the tag, its alarms and its graphs.
+
+### On board
+
+- **Barometer:** the pressure, the change over 3 hours in words (`steady`, `falling slowly`, `falling`, `falling quickly`, `falling very quickly`; amber from `falling` on), a graph of the last 24 h with FMI's forecast pressure for the next 24 h (dashed), or of the last 7 d, and the nearest FMI station's pressure for comparison. The 3-hour change needs 3 hours of history.
+- **One card per tag:** temperature, humidity, a small graph, lowest … highest of the shown span, and the dew point. Marks: `HIGH`, `LOW`, `HUMID` (beyond an alarm limit that is switched on), `BATTERY` (weak battery) and `NO SIGNAL`. A value older than 3 minutes is shown as `---` with the time the tag was last heard.
+- **Graph:** tap a card. Temperature (left axis) and humidity (right axis) for 24 h or 7 d, with the alarm limits as dashed lines. A gap means nothing was received. **Settings…** opens that tag's edit page.
+
+The history is kept for 7 days and saved to the SD card (`climate.csv`), so it is still there after a restart.
+
+**Without GNSS time** (for example at a desk, or in winter in a shed) the tags and graphs still work, but the time axes show ages (`-12 h`, `now`) instead of clock times, nothing is written to the SD card, and no forecast is drawn in the barometer graph.
 
 ## Alarms
 
@@ -273,8 +313,8 @@ If there is no forecast yet the page shows what it is waiting for: `Weather is o
 | Priority | How it looks | Alarms |
 |---|---|---|
 | **High** | Full-width red banner that flashes once a second. An **ACK** button. The backlight goes up while the alarm is unacknowledged. The display jumps to the page of the alarm, unless you touched the screen in the last 30 seconds. | AIS DANGER, AIS PROXIMITY, AIS SART / MOB (cannot be turned off), GNSS REJECTED, GNSS LOST, SHALLOW WATER, DR NOT POSSIBLE, HEADING LOST while in EP mode |
-| **Medium** | Steady amber `WARNING` banner. No page jump. | GNSS SUSPECT, BATTERY SOC LOW, BATTERY VOLTAGE LOW, BATTERY VOLTAGE HIGH, STARTER BATTERY LOW, VICTRON ERROR, N2K BUS SILENT, HEADING LOST when not in EP mode, DEEP WATER (off by default) |
-| **Low** | Status bar only. | SERVICE DUE, DATA MISSING, N2K DEVICE MISSING (High for the Orca) |
+| **Medium** | Steady amber `WARNING` banner. No page jump. | GNSS SUSPECT, BATTERY SOC LOW, BATTERY VOLTAGE LOW, BATTERY VOLTAGE HIGH, STARTER BATTERY LOW, PRESSURE FALLING, RuuviTag TEMPERATURE LOW / HIGH and HUMIDITY HIGH, VICTRON ERROR, N2K BUS SILENT, HEADING LOST when not in EP mode, DEEP WATER (off by default) |
+| **Low** | Status bar only. | RuuviTag silent or battery low, SERVICE DUE, DATA MISSING, N2K DEVICE MISSING (High for the Orca) |
 
 The backlight boost and the page jump are the designed behaviour. They are not yet confirmed on the board. The priorities are the defaults. You can switch individual alarms on or off under **Settings**, **Alarms**.
 
@@ -301,7 +341,9 @@ The banner shows `+N MORE` when more alarms are waiting.
 
 ### Turning alarms on and off
 
-Open **Settings**, then **Alarms**. The section groups the alarms into AIS, Depth, House batteries and starter, and the rest. SART, MOB and EPIRB cannot be turned off.
+Open **Settings**, then **Alarms**. The section groups the alarms into AIS, Depth, House batteries and starter, air pressure and RuuviTags, and the rest. SART, MOB and EPIRB cannot be turned off.
+
+**RuuviTag alarms.** Pressure falling (on by default, 4.0 hPa in 3 hours, adjustable) and tag silent for 15 minutes or battery low (on) are under **Settings**, **Alarms**. The temperature and humidity limits are per tag, under **Settings**, **RuuviTags**, **Edit…**, and are off until you switch them on: below the low or above the high temperature limit for 10 minutes, or above the humidity limit for 60 minutes.
 
 ## Themes
 
@@ -319,7 +361,7 @@ Set the backlight for each theme under **Settings**, **Display & units**, **Back
 
 ## Settings
 
-Settings are in eleven sections, shown in a list on the left of the page.
+Settings are in twelve sections, shown in a list on the left of the page.
 
 | Section | What it holds |
 |---|---|
@@ -328,6 +370,7 @@ Settings are in eleven sections, shown in a list on the left of the page.
 | Data sources | Shows the source chosen for GNSS, heading, speed through water, depth and apparent wind. Read only. To pin a source, use **NMEA 2000 bus**. |
 | NMEA 2000 bus | Mode (listen-only or address claim), bus summary, device list, PGN monitor, raw recording to the SD card, and Request device info. |
 | Victron devices | Slots for BMV-712, Orion XS and IP22. Seen nearby devices. MAC address and key entry. |
+| RuuviTags | The added tags and those found nearby, adding, and each tag's name, use, barometer correction and alarms. See RuuviTags. |
 | Wi-Fi & weather | The router network and password, weather on or off, fetch interval (10 to 360 min, default 30), forecast range (about 2.5 days), the radius for observation stations (5 to 50 NM, default 25), how many days of weather are kept on the SD card (default 30), and the result of the last fetch with **Update now**. |
 | Display & units | Theme, backlight per theme, units (speed, distance, depth, temperature, wind speed), coordinates, heading shown (magnetic or true), time zone. |
 | DR calibration | Current DR leg, the error of past legs, and the median error. |

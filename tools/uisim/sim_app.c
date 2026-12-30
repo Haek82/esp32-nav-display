@@ -30,7 +30,7 @@ bool app_rings_trylock(void) { return true; }
 void app_rings_lock(void) {}
 void app_rings_unlock(void) {}
 
-nd_utc_ms_t app_utc_now(nd_time_ms_t now) { return sim_utc0 + (nd_utc_ms_t)now; }
+nd_utc_ms_t app_utc_now(nd_time_ms_t now) { return sim_no_utc ? 0 : sim_utc0 + (nd_utc_ms_t)now; }
 
 void app_event_sink(const nd_event_t *ev, void *ctx) { (void)ev; (void)ctx; }
 void app_events_stats(uint32_t *dropped, uint32_t *hwm)
@@ -104,7 +104,9 @@ void sim_app_step_1hz(void)
     if (!offset_set) {
         log_rings_set_time_offset(g_app.rings, sim_utc0);
         offset_set = true;
-        app_ruuvi_clock(utc, now);
+        if (!sim_no_utc) {
+            app_ruuvi_clock(utc, now);
+        }
         sim_demo_history();
     }
     log_rings_sample(g_app.rings, &snap, now);

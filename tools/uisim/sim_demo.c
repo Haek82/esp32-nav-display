@@ -20,8 +20,11 @@
 nd_utc_ms_t sim_utc0 = 1812445200000LL;     /* 2027-06-08 09:00 UTC (12:00 in Finland) */
 bool sim_demo_ruuvi = true;
 bool sim_demo_alarms;
+bool sim_no_utc;
+int  sim_silent_s = -1;
 
 void app_ruuvi_perf_demo(bool on);       /* declared in app_ruuvi.h only for CONFIG_ND_PERF */
+void app_ruuvi_perf_silence(bool on);
 
 #define OWN_LAT 60.1400
 #define OWN_LON 24.9600
@@ -173,6 +176,9 @@ void sim_demo_step(nd_time_ms_t now)
 {
     static unsigned n;
     const double t = now / 1000.0;
+    if (sim_silent_s >= 0 && t >= sim_silent_s) {
+        app_ruuvi_perf_silence(true);
+    }
     demo_values(t, put_live, &now);
     victron(t, now);
     if (n++ % 10 == 0) {

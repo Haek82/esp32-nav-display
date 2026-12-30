@@ -132,7 +132,17 @@ void replay_text_cmd(const char *line)
         app_weather_perf_demo(atoi(a + 7) != 0);
         ESP_LOGW(TAG, "weather demo data %s", atoi(a + 7) != 0 ? "ON" : "OFF");
     } else if (strncmp(a, "RUUDEMO ", 8) == 0) {
-        app_ruuvi_perf_demo(atoi(a + 8) != 0);
+        const int m = atoi(a + 8);             /* 0 off, 1 demo tags, 2 = 1 with "Outside" gone silent */
+        if (m == 2) {
+            app_ruuvi_perf_silence(true);
+        } else {
+            app_ruuvi_perf_demo(m != 0);
+        }
+    } else if (strncmp(a, "RUUVIEW ", 8) == 0) {      /* PERF RUUVIEW BOARD|TAG|LIST|ADD|EDIT [slot] [7D] */
+        char v[8] = "";
+        int slot = -1;
+        (void)sscanf(a + 8, "%7s %d", v, &slot);
+        ui_perf_ruuvi(v, slot, strstr(a, "7D") != NULL);
     } else if (strncmp(a, "WXVIEW ", 7) == 0) {
         ui_weather_perf_view(atoi(a + 7), strstr(a, "OV") != NULL);
     } else if (strncmp(a, "THEME ", 6) == 0) {

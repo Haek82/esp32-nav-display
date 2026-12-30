@@ -76,6 +76,8 @@ void app_ruuvi_count(nd_time_ms_t now, int *heard, int *added);
  * a restart). They do not take a use away from a real tag.
  */
 void app_ruuvi_perf_demo(bool on);
+/** "PERF RUUDEMO 2": the demo "Outside" tag stops sending (its "---" and no-signal marks after 3 min). */
+void app_ruuvi_perf_silence(bool on);
 #endif
 
 #ifdef __cplusplus

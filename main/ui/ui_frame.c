@@ -333,7 +333,13 @@ static void icon_draw_cb(lv_event_t *e)
 /* ---- Events ---------------------------------------------------------------------- */
 static void tab_click_cb(lv_event_t *e)
 {
-    ui_page_select((int)(intptr_t)lv_event_get_user_data(e), true);
+    const int idx = (int)(intptr_t)lv_event_get_user_data(e);
+    /* The Weather tab's alarm dot means a RuuviTag or pressure alarm: show what it is about. Those alarms
+     * are not High priority, so this tap (not a page jump) is how the user gets there. */
+    if (idx == UI_PAGE_WEATHER && !lv_obj_has_flag(s_tab_dot[idx], LV_OBJ_FLAG_HIDDEN)) {
+        ui_weather_show_onboard();
+    }
+    ui_page_select(idx, true);
 }
 static void theme_click_cb(lv_event_t *e) { (void)e; ui_core_req_theme_next(); }
 static void ack_click_cb(lv_event_t *e)   { (void)e; ui_core_req_ack(); }
