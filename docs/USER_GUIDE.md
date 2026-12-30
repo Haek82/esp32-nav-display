@@ -246,7 +246,7 @@ The Graphs page draws history graphs for up to two channels.
 
 The graph shows the minimum and maximum of each period as a shaded band.
 
-The display keeps the last hour at 1-second resolution, the last 24 hours at 10-second resolution, and the last 7 days at 1-minute resolution. After a restart it reloads the history from the SD card, so the graphs survive a reboot. If there is no history yet, the page says `No history yet`.
+The display keeps the last hour at 1-second resolution, the last 24 hours at 15-second resolution, and the last 7 days at 5-minute resolution. After a restart it reloads the history from the SD card, so the graphs survive a reboot. If there is no history yet, the page says `No history yet`.
 
 ## Weather
 

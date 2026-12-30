@@ -60,7 +60,7 @@ void test_size_default(void)
 /* T41: T3 bucket length is configurable (the target uses 5 min for 7 days = 2016 slots). */
 void test_t3_slot_length(void)
 {
-    log_rings_cfg_t cfg = { 48, 32, 10, 6, 4, 300 };
+    log_rings_cfg_t cfg = { 48, 32, 10, 6, 4, 300, 0 };
     TEST_ASSERT_EQUAL(4 * 32 * 6, log_rings_bytes_t3(&cfg));
     void *mem;
     log_rings_t *r = make(&cfg, &mem);
@@ -76,6 +76,32 @@ void test_t3_slot_length(void)
     TEST_ASSERT_TRUE(log_rings_get(r, LOG_TIER_3, CH_STW, 1, v));
     TEST_ASSERT_EQUAL_INT16(300, v[0]);
     TEST_ASSERT_EQUAL_INT16(599, v[2]);
+    free(r);
+    free(mem);
+}
+
+/* R7: T2 bucket length is configurable (the target uses 15 s for 24 h = 5760 slots). */
+void test_t2_slot_length(void)
+{
+    log_rings_cfg_t cfg = log_rings_default_cfg();
+    cfg.t1_slots = 10;
+    cfg.t2_slots = 24 * 60 * 4;
+    cfg.t2_slot_s = 15;
+    TEST_ASSERT_EQUAL(1105920, log_rings_bytes_t2(&cfg));
+    void *mem;
+    log_rings_t *r = make(&cfg, &mem);
+    for (int s = 0; s < 3600; s += 10) {        /* energy rows after a refill: one per 10 s */
+        put1(r, s, CH_STW, (int16_t)s);
+    }
+    int16_t v[3];
+    for (int k = 0; k < 239; k++) {             /* every 15-s bucket gets a row: no gaps */
+        TEST_ASSERT_TRUE(log_rings_get(r, LOG_TIER_2, CH_STW, k, v));
+        TEST_ASSERT_TRUE(v[0] >= 15 * k && v[2] < 15 * (k + 1));
+    }
+    TEST_ASSERT_TRUE(log_rings_get(r, LOG_TIER_2, CH_STW, 2, v));   /* 30 and 40 */
+    TEST_ASSERT_EQUAL_INT16(30, v[0]);
+    TEST_ASSERT_EQUAL_INT16(35, v[1]);
+    TEST_ASSERT_EQUAL_INT16(40, v[2]);
     free(r);
     free(mem);
 }
@@ -99,7 +125,7 @@ void test_scale_values_and_saturation(void)
 
 void test_t1_wraparound(void)
 {
-    log_rings_cfg_t cfg = { 48, 32, 10, 6, 4, 0 };
+    log_rings_cfg_t cfg = { 48, 32, 10, 6, 4, 0, 0 };
     void *mem;
     log_rings_t *r = make(&cfg, &mem);
     for (int s = 100; s < 125; s++) {
@@ -120,7 +146,7 @@ void test_t1_wraparound(void)
 
 void test_t2_t3_wraparound(void)
 {
-    log_rings_cfg_t cfg = { 48, 32, 10, 6, 4, 0 };
+    log_rings_cfg_t cfg = { 48, 32, 10, 6, 4, 0, 0 };
     void *mem;
     log_rings_t *r = make(&cfg, &mem);
     for (int s = 0; s <= 1000; s++) {
@@ -154,7 +180,7 @@ void test_t2_t3_wraparound(void)
 
 void test_aggregation_with_stale_gaps(void)
 {
-    log_rings_cfg_t cfg = { 48, 32, 100, 20, 10, 0 };
+    log_rings_cfg_t cfg = { 48, 32, 100, 20, 10, 0, 0 };
     void *mem;
     log_rings_t *r = make(&cfg, &mem);
     /* bucket 0: secs 0..9, values 10..19, seconds 2,3,4,5 stale */
@@ -199,7 +225,7 @@ void test_aggregation_with_stale_gaps(void)
 
 void test_circular_aggregation(void)
 {
-    log_rings_cfg_t cfg = { 48, 32, 100, 20, 10, 0 };
+    log_rings_cfg_t cfg = { 48, 32, 100, 20, 10, 0, 0 };
     void *mem;
     log_rings_t *r = make(&cfg, &mem);
     const int16_t vals[4] = { 3550, 3590, 10, 50 };    /* 355.0, 359.0, 1.0, 5.0 deg */
@@ -217,7 +243,7 @@ void test_circular_aggregation(void)
 
 void test_time_backwards_dropped(void)
 {
-    log_rings_cfg_t cfg = { 48, 32, 100, 20, 10, 0 };
+    log_rings_cfg_t cfg = { 48, 32, 100, 20, 10, 0, 0 };
     void *mem;
     log_rings_t *r = make(&cfg, &mem);
     put1(r, 500, CH_STW, 1);
@@ -233,7 +259,7 @@ void test_time_backwards_dropped(void)
 
 void test_sample_from_snapshot(void)
 {
-    log_rings_cfg_t cfg = { 48, 32, 100, 20, 10, 0 };
+    log_rings_cfg_t cfg = { 48, 32, 100, 20, 10, 0, 0 };
     void *mem;
     log_rings_t *r = make(&cfg, &mem);
     log_rings_set_time_offset(r, 1700000000000LL);
@@ -358,6 +384,7 @@ int main(void)
     RUN_TEST(test_t1_wraparound);
     RUN_TEST(test_t2_t3_wraparound);
     RUN_TEST(test_t3_slot_length);
+    RUN_TEST(test_t2_slot_length);
     RUN_TEST(test_aggregation_with_stale_gaps);
     RUN_TEST(test_circular_aggregation);
     RUN_TEST(test_time_backwards_dropped);

@@ -74,6 +74,8 @@ void sim_app_init(void)
     log_rings_cfg_t rc = log_rings_default_cfg();
     rc.t3_slot_s = 300;                 /* as main.c */
     rc.t3_slots = 7 * 24 * 12;
+    rc.t2_slot_s = 15;
+    rc.t2_slots = 24 * 60 * 4;
     static log_rings_t rings;
     const size_t n = log_rings_size(&rc);
     log_rings_init(&rings, &rc, calloc(1, n), n);

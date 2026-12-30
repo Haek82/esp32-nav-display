@@ -149,6 +149,11 @@ static void init_logic(nd_time_ms_t now)
      * shows 240 points (42 min each), so 5-min buckets still give 8 samples per point. */
     rc.t3_slot_s = 300;
     rc.t3_slots = 7 * 24 * 12;
+    /* R7: T2 (24 h) in 15-s buckets instead of 10 s: 1.11 MB instead of 1.66 MB. With the weather and RuuviTag
+     * pages all opened, Settings > Advanced left only 5 KB of PSRAM in the test image. The 24-hour graph
+     * shows 6 min per point, the 6-hour graph 90 s. */
+    rc.t2_slot_s = 15;
+    rc.t2_slots = 24 * 60 * 4;
     g_app.rings = log_rings_create_psram(&rc);
     if (!g_app.rings) {
         ESP_LOGE(TAG, "log rings alloc failed (%u B PSRAM needed)", (unsigned)log_rings_size(&rc));

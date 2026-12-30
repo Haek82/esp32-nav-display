@@ -84,6 +84,9 @@ Not logged as channels: GNSS UTC, log total, Victron error / alarm bit fields, A
 running and opening all pages ran LVGL out of memory. The 7-day graph draws 240 points (42 min each), so
 nothing visible changes. `t3_slot_s = 0` keeps the 1-min default above (host tests).
 
+**T2 uses 15-s buckets on the target since R7 (2026-12-30)** (`t2_slot_s = 15`, 5760 slots = 24 h, 1,105,920 B; total
+1,838,592 B): with the weather and RuuviTag pages the UI exerciser left only 5 KB of PSRAM. `t2_slot_s = 0` = 10 s.
+
 `log_rings_t` itself (about 2.5 KB incl. open-bucket accumulators) lives in internal RAM. Sizing
 functions: `log_rings_size`, `log_rings_bytes_t1/2/3`, so integration can trade channels for memory
 (`log_rings_cfg_t`). Allocation on target: `log_rings_create_psram`.

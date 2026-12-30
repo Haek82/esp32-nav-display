@@ -468,7 +468,7 @@ Each logged channel is stored as int16 (scaled) in three tiered ring buffers:
 | Tier | Resolution | Span | Size for 48 channels |
 |---|---|---|---|
 | T1 | 1 s | 1 h | 3600 × 48 × 2 B ≈ 345 KB |
-| T2 | 10 s (min/avg/max) | 24 h | 8640 × 48 × 6 B ≈ 2.5 MB → reduced to 32 channels for T2 ≈ 1.6 MB |
+| T2 | **15 s** (min/avg/max) | 24 h | 5760 × 32 × 6 B ≈ 1.1 MB (2026-12-30, R7: 10 s used 1.66 MB and left too little PSRAM with all pages open; the 24-hour graph shows 6 min per point, the 6-hour graph 90 s) |
 | T3 | **5 min** (min/avg/max) | 7 days | 2016 × 32 × 6 B ≈ 387 KB (decided 2026-11-16, T41: 1 min used 1.9 MB and ran PSRAM out; the 7-day graph shows 240 points either way, and the 1 s CSVs on SD keep full detail) |
 
 Budget check (8 MB PSRAM): framebuffers 2 × 1.2 MB = 2.4 MB, LVGL heap/draw ~1 MB, AIS 300 × ~200 B = 60 KB, history ~3.9 MB → **≈ 7.4 MB. Tight**; the final channel count is set in M1 after measuring. Fallback: T3 is read from the SD card on demand instead of kept in RAM.
