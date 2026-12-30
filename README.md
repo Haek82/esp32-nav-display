@@ -15,6 +15,7 @@ The display is an aid. It never replaces the chartplotter, the paper chart, the 
 - Runs 11 GNSS integrity checks for jamming and spoofing signs.
 - Lists AIS targets nearest first, with CPA and TCPA, and raises collision and proximity alarms.
 - Reads the Victron BMV-712, Orion XS and Blue Smart IP22 over Bluetooth (Instant Readout). It counts engine run time and reminds you of engine service.
+- Receives up to 8 RuuviTags: temperature, humidity and a barometer with its 3-hour change, with 7 days of graphs and alarms.
 - Logs the data to a microSD card and draws history graphs on screen.
 - Listens to the N2K bus only by default. It transmits nothing in listen-only mode.
 - Has three themes: Day, Dusk and Night.
