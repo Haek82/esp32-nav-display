@@ -347,7 +347,7 @@ static void summary_update(const bd_snapshot_t *snap, nd_time_ms_t now)
 
     double soc = 0.0;
     if (ui_get(snap, ND_F_HOUSE_SOC, now, &soc)) {
-        num_field(b, sizeof b, snap, ND_F_HOUSE_SOC, now, 0, "");
+        ui_fmt_pct(b, sizeof b, snap, ND_F_HOUSE_SOC, now);   /* the field is 0..1 */
         long pct = lround(soc * 100.0);
         lv_bar_set_value(s.soc_bar, (int32_t)(pct < 0 ? 0 : (pct > 100 ? 100 : pct)), LV_ANIM_OFF);
     } else {
@@ -739,6 +739,11 @@ static void energy_create(lv_obj_t *parent)
     s.soc_bar = lv_bar_create(blk);
     lv_obj_set_size(s.soc_bar, LV_PCT(100), 16);
     lv_bar_set_range(s.soc_bar, 0, 100);
+    /* No default theme: without these the bar is transparent. */
+    lv_obj_set_style_bg_opa(s.soc_bar, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_opa(s.soc_bar, LV_OPA_COVER, LV_PART_INDICATOR);
+    lv_obj_set_style_radius(s.soc_bar, 4, 0);
+    lv_obj_set_style_radius(s.soc_bar, 4, LV_PART_INDICATOR);
     lv_obj_set_style_bg_color(s.soc_bar, k->panel2, 0);
     lv_obj_set_style_bg_color(s.soc_bar, k->ok, LV_PART_INDICATOR);
     s.today = ui_label(blk, &nd_ui_14, UI_TONE_DIM, "");
