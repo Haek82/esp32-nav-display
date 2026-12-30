@@ -220,6 +220,9 @@ void app_cfg_monitor(mon_config_t *c)
     c->n2k_en        = SB(ALM_N2K_EN);
     c->n2k_silent_s  = SF(ALM_N2K_SILENT_S);
     c->data_en       = SB(ALM_DATA_EN);
+    c->ruu_press_en  = SB(ALM_RUU_PRESS_EN);
+    c->ruu_press_pa  = SF(ALM_RUU_PRESS_PA);
+    c->ruu_silent_en = SB(ALM_RUU_SB_EN);
 }
 
 /* ---- Display ------------------------------------------------------------------ */

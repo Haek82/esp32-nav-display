@@ -22,6 +22,9 @@ An alarm instance is `(id, key)`. Up to 32 are active at once. `key` is 0 for si
 | DATA_MISSING | `nd_field_t` | Low | DASH | on |
 | HEADING_LOST | 0 | High in EP mode, otherwise Medium (caller passes) | NAV | on |
 | DR_NOT_POSSIBLE | 0 | High | NAV | on |
+| TAG_TEMP_LOW, TAG_TEMP_HIGH, TAG_HUMID_HIGH | RuuviTag slot 0..7 | Medium | DASH | on (per tag: off unless set) |
+| TAG_SILENT, TAG_BATT_LOW | RuuviTag slot 0..7 | Low | DASH | on (one setting for both) |
+| PRESSURE_FALLING | 0 | Medium | DASH | on (setting) |
 
 The priority is an argument to `alm_raise` (`alm_default_prio()` gives the table value). Page jumps only happen for High.
 

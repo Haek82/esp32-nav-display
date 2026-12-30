@@ -25,6 +25,24 @@ All thresholds are in `mon_config_t` (SI). `debounce_s` (default 5) applies to r
 | N2K_BUS_SILENT (0) | the `n2k_frames` argument unchanged for `n2k_silent_s` (5 s); no extra debounce | counter moves | Medium |
 | DATA_MISSING (`ND_F_HDG_MAG`, `ND_F_STW`, `ND_F_AWA`, `ND_F_DEPTH_TRANSDUCER`) | field was heard from once (no instrument = no alarm), is stale now, and `BEST_SOG` or `STW` > 1 kn (underway). Once raised it stays until the data is back. | field fresh | Low |
 
+### RuuviTag rules (SPEC F-RUU-6), `mon_ruu_step`
+
+Input: one `mon_ruu_tag_t` per slot (plain data, filled by `app_monitor.c` from `app_ruuvi_get`; the monitor does not depend on ruuvi or settings). Per-tag limits and enables come from the saved tag. Global switches are in `mon_config_t`: `ruu_press_en` / `ruu_press_pa` (default on, 400 Pa = 4 hPa in 3 h) and `ruu_silent_en` (one setting for silent and battery low).
+
+| Alarm (key = slot) | Raised when | Clears when | Prio |
+|---|---|---|---|
+| TAG_TEMP_LOW | temp < limit for 10 min (continuous) | temp >= limit + 0.5 degC (at once) | Medium |
+| TAG_TEMP_HIGH | temp > limit for 10 min | temp <= limit - 0.5 degC | Medium |
+| TAG_HUMID_HIGH | humidity > limit for 60 min | humidity <= limit - 3 % | Medium |
+| TAG_SILENT | heard at least once since start-up, then no advert for 15 min | next advert (at once) | Low |
+| TAG_BATT_LOW | below 2.5 V (2.3 V under 0 degC, 2.0 V under -20 degC) for 60 min | 0.1 V above the limit in use | Low |
+| PRESSURE_FALLING (0) | `ND_F_PRESSURE_3H` fresh and fall >= limit (immediate) | fall <= limit - 1 hPa, or not fresh | Medium |
+
+- A value that is not fresh (`fresh_*` false) pauses its timer: nothing starts and no time is counted across the gap; an active alarm stays. When the tag goes silent, its value alarms clear and TAG_SILENT takes over.
+- Turning a rule off, removing a tag, or putting another MAC in the slot removes its alarm and timers at once (no cleared entry waits for ACK).
+- Changing a limit restarts the streak of a rule that is not on. A raised alarm stays while the value is still beyond the new limit, and clears at once if it is inside the new band.
+- Texts use the tag name cut to 16 bytes and °C (the monitor has no unit setting).
+
 `n2k_frames` is any value that changes whenever the bus delivers data; the monitor does not depend on the n2k component. `alm_set_enabled` is separate: a disabled alarm id refuses the raise, and the monitor's `*_en` flags additionally stop evaluating and clear the alarm.
 
 `mon_rule_active(m, MON_R_*)` tells whether a rule currently holds its alarm.

@@ -161,6 +161,9 @@ Ids are `SET_<Id>`. Defaults are the SPEC values converted to SI. Where the SPEC
 | `ALM_SERVICE_EN` | `alm_svc_en` | bool | true | - |  | Engine service due alarm (low priority) |
 | `ALM_N2K_SILENT_S` | `alm_n2k_s` | float | 5 | 1 .. 600 | s | N2K bus silent after 5 s without frames |
 | `ALM_TOUCH_S` | `alm_touch_s` | float | 30 | 0 .. 600 | s | No page switch if touched within 30 s |
+| `ALM_RUU_PRESS_EN` | `alm_press_en` | bool | true | - |  | Pressure falling alarm (barometer tag, F-RUU-6) |
+| `ALM_RUU_PRESS_PA` | `alm_press_pa` | float | 400 | 100 .. 1000 | Pa | Pressure falling alarm: 4.0 hPa in 3 h (range 1..10 hPa) |
+| `ALM_RUU_SB_EN` | `alm_ruu_sb_en` | bool | true | - |  | RuuviTag silent (15 min) or battery low alarm |
 | `BAT_SOC_LOW` | `bat_soc_low` | float | 0.2 | 0.01 .. 0.99 | frac | House SOC low < 20 % |
 | `BAT_V_LOW` | `bat_v_low` | float | 12.8 | 8 .. 16 | V | House LiFePO4 voltage low < 12.8 V |
 | `BAT_V_HIGH` | `bat_v_high` | float | 14.6 | 12 .. 18 | V | House LiFePO4 voltage high > 14.6 V |

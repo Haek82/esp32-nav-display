@@ -441,6 +441,26 @@ void test_null_callbacks(void)
     TEST_ASSERT_TRUE(b.valid);
 }
 
+void test_ruuvi_and_pressure_ids(void)
+{
+    /* SPEC F-RUU-6: new ids come after the old ones, default on, with the table priorities */
+    TEST_ASSERT_EQUAL_INT(ND_ALARM_AIS_UNRELIABLE + 1, ND_ALARM_TAG_TEMP_LOW);
+    TEST_ASSERT_EQUAL_INT(ND_ALARM_PRESSURE_FALLING + 1, ND_ALARM_COUNT);
+    TEST_ASSERT_EQUAL(ALM_PRIO_MEDIUM, alm_default_prio(ND_ALARM_TAG_TEMP_LOW));
+    TEST_ASSERT_EQUAL(ALM_PRIO_MEDIUM, alm_default_prio(ND_ALARM_TAG_TEMP_HIGH));
+    TEST_ASSERT_EQUAL(ALM_PRIO_MEDIUM, alm_default_prio(ND_ALARM_TAG_HUMID_HIGH));
+    TEST_ASSERT_EQUAL(ALM_PRIO_LOW, alm_default_prio(ND_ALARM_TAG_SILENT));
+    TEST_ASSERT_EQUAL(ALM_PRIO_LOW, alm_default_prio(ND_ALARM_TAG_BATT_LOW));
+    TEST_ASSERT_EQUAL(ALM_PRIO_MEDIUM, alm_default_prio(ND_ALARM_PRESSURE_FALLING));
+    TEST_ASSERT_TRUE(alm_is_enabled(ND_ALARM_TAG_SILENT));
+    TEST_ASSERT_TRUE(alm_is_enabled(ND_ALARM_PRESSURE_FALLING));
+    TEST_ASSERT_EQUAL_STRING("tag_batt_low", alm_id_name(ND_ALARM_TAG_BATT_LOW));
+    TEST_ASSERT_EQUAL(ND_OK, alm_raise(ND_ALARM_TAG_TEMP_LOW, 3, ALM_PRIO_MEDIUM, "Fridge 7.9 C: below 8.0 C", 1000));
+    TEST_ASSERT_EQUAL(ND_OK, alm_raise(ND_ALARM_TAG_TEMP_LOW, 5, ALM_PRIO_MEDIUM, "Cabin", 1000));
+    alm_counts_t c; alm_counts(&c);
+    TEST_ASSERT_EQUAL_INT(2, c.total);     /* one key per tag slot */
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -470,5 +490,6 @@ int main(void)
     RUN_TEST(test_ack_all);
     RUN_TEST(test_double_clear_and_ack_idempotent);
     RUN_TEST(test_null_callbacks);
+    RUN_TEST(test_ruuvi_and_pressure_ids);
     return UNITY_END();
 }
